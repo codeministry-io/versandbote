@@ -29,6 +29,8 @@ def in_two_workers(step) -> list:
 		frappe.init(site=site, sites_path=sites_path)
 		frappe.connect()
 		try:
+			# A fresh transaction, as a request or a job starts with one.
+			frappe.db.commit()  # nosemgrep: frappe-manual-commit -- nothing is written yet
 			barrier.wait()
 			results[index] = step()
 			frappe.db.commit()  # nosemgrep: frappe-manual-commit -- a worker of its own, as a job is

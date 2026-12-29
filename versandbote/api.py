@@ -2,8 +2,9 @@
 frappe.get_attr("versandbote.api.send") once "versandbote" is among the installed apps; none of them commits."""
 
 import frappe
+from frappe import _
 
-from versandbote import dispatching
+from versandbote import dispatching, messages
 from versandbote.channels import contract, registry
 from versandbote.core import status as dispatch_status
 from versandbote.core.addresses import split
@@ -29,6 +30,9 @@ def send(
 	"""Sends one document now, by a rule or through a channel, and returns its Dispatch document."""
 	if (rule is None) == (channel is None):
 		raise refusal("rule_or_channel")
+	if rule is not None:
+		# Before anything else is read, so that a second request that waited here reads what the first committed.
+		dispatching.lock_rule(rule)
 	document = frappe.get_doc(doctype, name)
 	if not ignore_permissions:
 		document.check_permission("email")
@@ -60,7 +64,10 @@ def _send_by_rule(document, rule):
 		return frappe.get_doc(DISPATCH, found)
 	dispatch = dispatching.record_for_rule(rule, document)
 	if dispatch is None:
-		return frappe.get_doc(DISPATCH, dispatching.existing(rule.name, document, lock=True))
+		found = dispatching.existing(rule.name, document)
+		if not found:
+			raise frappe.QueryDeadlockError(_(messages.SEND_PROBLEMS["sending_concurrent"]))
+		return frappe.get_doc(DISPATCH, found)
 	dispatching.hand_over(dispatch)
 	return dispatch
 

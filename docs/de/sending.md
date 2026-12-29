@@ -1,4 +1,4 @@
-<!-- translated from docs/en/sending.md sha256 f29e0e3bf5ba7d0f420dbb82e191c13ec6ae53967b71f2d0a5a6ead7321676e7 -->
+<!-- translated from docs/en/sending.md sha256 6d9e62c952d6aa11d76b12129706ea97050ae9ac47bcedcc0fee5add78ff7f69 -->
 # Versand
 
 [English](../en/sending.md)
@@ -52,7 +52,7 @@ Betreff und Text gehören zur Regel, sodass ein Versandbote Manager sie mit ihr 
 3. Der E-Mail-Kanal hält die E-Mail als Kommunikation in der Zeitleiste des Dokuments fest, wie es die Benachrichtigung von Frappe tut, und stellt sie mit dem Konto der Regel und dieser Kommunikation in die E-Mail-Warteschlange von Frappe, sodass eine Antwort dem Dokument zugeordnet wird. Frappe versendet sie, wiederholt sie und wendet die eigenen Einstellungen der Site zu Fußzeile, Signatur, Nachverfolgung und Abmeldung an.
 4. Der Versand hält jeden Empfänger mit seiner Art (An, CC, BCC) fest, Betreff und Text genau so, wie sie der Warteschlange übergeben wurden, jeden Anhang mit Datei, SHA-256 und Größe, einen Hash über die ganze Nachricht und den Versuch mit dem Eintrag der Warteschlange und dem Zeitpunkt. Er erhält den Status In Warteschlange.
 
-Eine Regel versendet ein Dokument **einmal**: Der Versand trägt einen Schlüssel, der für Regel und Dokument eindeutig ist, und das Dokument wird gesperrt, während der Versand festgehalten wird, sodass ein zweiter Auftrag, ein zweites Ereignis, zwei Personen, die gleichzeitig klicken, oder die Anfrage einer anderen App den vorhandenen Versand finden und nichts erneut versenden. Ein berichtigtes Dokument ist ein neues Dokument und wird von seiner Regel erneut versendet. Der Empfänger ist der Kontakt zur Zeit des Versands, nicht zur Zeit des Buchens.
+Eine Regel versendet ein Dokument **einmal**: Der Versand trägt einen Schlüssel, der für Regel und Dokument eindeutig ist, und die Regel wird gesperrt, während der Versand festgehalten wird, sodass ein zweiter Auftrag, ein zweites Ereignis, zwei Personen, die gleichzeitig klicken, oder die Anfrage einer anderen App den vorhandenen Versand finden und nichts erneut versenden. Ein berichtigtes Dokument ist ein neues Dokument und wird von seiner Regel erneut versendet. Der Empfänger ist der Kontakt zur Zeit des Versands, nicht zur Zeit des Buchens.
 
 ## Status
 

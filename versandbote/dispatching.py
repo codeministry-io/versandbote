@@ -100,18 +100,22 @@ def new_record(document, channel: str, **values):
 	)
 
 
-def existing(rule: str, document, *, lock: bool = False) -> str | None:
-	"""The dispatch of a rule for a document. A locking read sees what another transaction committed meanwhile."""
+def existing(rule: str, document) -> str | None:
 	return frappe.db.get_value(
-		DISPATCH, {"rule_key": fingerprint.rule_key(rule, document.doctype, document.name)}, for_update=lock
+		DISPATCH, {"rule_key": fingerprint.rule_key(rule, document.doctype, document.name)}
 	)
 
 
+def lock_rule(rule: str) -> None:
+	"""Locks the row of a rule, which no sending changes, so that two sendings by the same rule take turns."""
+	frappe.db.get_value(RULE, rule, "name", for_update=True)
+
+
 def record_for_rule(rule, document):
-	"""The Waiting Dispatch of a rule for a document; None when the rule made one before. The row of the document is
-	locked first, so that two requests for the same document take turns and the second finds the first one's dispatch."""
-	frappe.db.get_value(document.doctype, document.name, "name", for_update=True)
-	if existing(rule.name, document, lock=True):
+	"""The Waiting Dispatch of a rule for a document; None when the rule made one before. The unique rule key refuses a
+	second one even when another transaction made the first one meanwhile."""
+	lock_rule(rule.name)
+	if existing(rule.name, document):
 		return None
 	dispatch = new_record(
 		document,
@@ -119,7 +123,6 @@ def record_for_rule(rule, document):
 		rule=rule.name,
 		rule_key=fingerprint.rule_key(rule.name, document.doctype, document.name),
 		origin=RULE_ORIGIN,
-		**extra_values(rule),
 	)
 	savepoint = f"versandbote_{frappe.generate_hash(length=8)}"
 	frappe.db.savepoint(savepoint)
@@ -129,11 +132,6 @@ def record_for_rule(rule, document):
 		frappe.db.rollback(save_point=savepoint)
 		return None
 	return dispatch
-
-
-def extra_values(rule) -> dict:
-	"""Values of a new dispatch that come from its rule besides the rule itself."""
-	return {}
 
 
 def schedule(dispatch: str) -> None:
@@ -510,7 +508,8 @@ def hand_over(dispatch) -> None:
 		sent_before = already_sent(dispatch)
 		keep_message(dispatch, message, sent_before)
 		remaining = without(message, sent_before)
-		sent = contract.check_sent(channel.send(remaining)) if remaining["recipients"] else None
+		left = any(remaining[field] for _kind, field in KINDS)
+		sent = contract.check_sent(channel.send(remaining)) if left else None
 	except NotReady:
 		frappe.db.rollback(save_point=savepoint)
 		dispatch.status = dispatch_status.WAITING

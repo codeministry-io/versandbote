@@ -596,8 +596,9 @@ class RuleTest(DispatchTestCase):
 
 	def test_only_a_system_manager_writes_the_condition(self):
 		manager = helpers.make_user("versandbote-rules@example.com", ["Versandbote Manager"])
+		made = rule(title="By the manager")
 		with helpers.as_user(manager):
-			made = rule(title="By the manager")
-			made.condition = "doc.grand_total > 0"
-			made.save()
+			edited = frappe.get_doc("Dispatch Rule", made.name)
+			edited.condition = "doc.grand_total > 0"
+			edited.save()
 		self.assertFalse(frappe.db.get_value("Dispatch Rule", made.name, "condition"))

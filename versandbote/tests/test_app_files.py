@@ -142,7 +142,7 @@ class HooksTest(TestCase):
 		dispatch = json.loads((MODULE / "doctype" / "dispatch" / "dispatch.json").read_text(encoding="utf-8"))
 		self.assertEqual(
 			sorted(permission["role"] for permission in dispatch["permissions"]),
-			["All", "System Manager", "Versandbote Manager"],
+			["Desk User", "System Manager", "Versandbote Manager"],
 		)
 		for permission in dispatch["permissions"]:
 			with self.subTest(role=permission["role"]):

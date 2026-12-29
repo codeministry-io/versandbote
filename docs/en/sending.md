@@ -51,7 +51,7 @@ The subject and the text are part of the rule, so a Versandbote Manager keeps th
 3. The e-mail channel records the e-mail as a Communication on the timeline of the document, as Frappe's Notification does, and puts it into Frappe's e-mail queue with the rule's account and that Communication, so that a reply is filed to the document. Frappe sends it, retries it, and applies the site's own settings of footer, signature, tracking and unsubscribing.
 4. The Dispatch records each recipient with its kind (To, CC, BCC), the subject and the text exactly as they were handed to the queue, each attachment with its file, SHA-256 and size, a hash over the whole message, and the attempt with the entry of the queue and the time. It gets the status Queued.
 
-A rule sends a document **once**: the Dispatch carries a key that is unique for the rule and the document, and the document is locked while the dispatch is recorded, so a second job, a second event, two people clicking at once or a request by another app find the Dispatch that exists and send nothing again. An amended document is a new document and is sent again by its rule. The recipient is the contact at the time of the sending, not at the time of the submit.
+A rule sends a document **once**: the Dispatch carries a key that is unique for the rule and the document, and the rule is locked while the dispatch is recorded, so a second job, a second event, two people clicking at once or a request by another app find the Dispatch that exists and send nothing again. An amended document is a new document and is sent again by its rule. The recipient is the contact at the time of the sending, not at the time of the submit.
 
 ## Status
 

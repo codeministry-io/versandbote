@@ -1,4 +1,4 @@
-<!-- translated from docs/en/interfaces.md sha256 5228bcad3e5e3c3fe40e92e8c0877c8ae5679866bebe49d7bb2f59dcf9ffac55 -->
+<!-- translated from docs/en/interfaces.md sha256 92be02f4f81a6d3d9b129e68b83834fd4bdfc9fe6e1a3ddfde0867816799c608 -->
 # Schnittstellen
 
 [English](../en/interfaces.md)
@@ -29,6 +29,7 @@ Versandbote importiert keine andere App der Familie, und keine App der Familie i
 - Genau eines von `rule` und `channel` ist angegeben.
 - **Rechte.** Die Person der Sitzung braucht das Recht `email` am Dokument, es sei denn, der Aufrufer übergibt `ignore_permissions=True` für einen Versand, den er selbst freigegeben hat.
 - **Transaktion.** Die Funktion schreibt in der Transaktion des Aufrufers und schließt sie nie ab und rollt sie nie zurück; der Versand und was der Kanal in die Warteschlange gestellt hat, werden zusammen mit der Arbeit des Aufrufers festgeschrieben oder zurückgerollt. Ein Fehler des Kanals wird bis zu einem Sicherungspunkt der Funktion zurückgerollt, als Versand mit dem Status Failed und seinem Fehler festgehalten und zurückgegeben; er wird nicht ausgelöst.
+- **Zwei Anfragen zugleich.** Die Funktion sperrt zuerst die Regel. Zwei Aufrufe für dieselbe Regel und dasselbe Dokument im selben Augenblick geben denselben Versand zurück; ein Aufruf, dessen Transaktion die Datenbank gelesen hat, bevor der andere festgeschrieben war, löst stattdessen `frappe.QueryDeadlockError` aus und gibt den vorhandenen Versand zurück, wenn er in einer neuen Transaktion wiederholt wird.
 - **Ablehnungen** lösen aus: `frappe.DoesNotExistError` für ein Dokument, eine Regel oder einen Kanal, den es nicht gibt, `frappe.PermissionError` ohne das Recht und `frappe.ValidationError` für jede andere Anfrage, die sich nicht versenden lässt, etwa eine Regel, deren Bedingung nicht gilt, oder einen Versand ohne Empfänger.
 - **Bei der Übergabe** prüft Versandbote Regel und Dokument erneut; eine Regel, die deaktiviert ist oder nicht mehr gilt, ein storniertes Dokument oder ein Entwurf beenden den Versand als `Not Sent` mit dem Grund in `error`.
 - **Eine gespeicherte Datei, die noch nicht da ist.** Hängt eine Regel eine Datei an, die in einem Feld des Dokuments gespeichert ist, und ist das Feld noch leer, wird der Versand mit dem Status Waiting zurückgegeben; Versandbote versendet ihn, sobald die Datei angehängt ist, spätestens mit seinem Durchlauf alle fünf Minuten.

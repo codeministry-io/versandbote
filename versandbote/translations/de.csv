@@ -154,6 +154,7 @@ The template uses something the sandbox of templates refuses: {0},"Die Vorlage v
 Only a Versandbote Manager or a System Manager sends a dispatch again.,Nur ein Versandbote Manager oder ein System Manager sendet einen Versand erneut.
 "Versandbote keeps {0} dispatches, which may be records a company has to keep. Export them first; to remove the app with them, set versandbote_remove_dispatches to 1 in the configuration of the site.","Versandbote hält {0} Versände, die Unterlagen sein können, die ein Unternehmen aufbewahren muss. Exportieren Sie sie zuerst; um die App mit ihnen zu entfernen, setzen Sie versandbote_remove_dispatches in der Konfiguration der Site auf 1."
 Send Again on Request,Auf Anfrage erneut senden
+Another request sent this document by the rule at the same moment; try again.,Eine andere Anfrage hat dieses Dokument im selben Augenblick nach der Regel versendet; versuchen Sie es erneut.
 Document Type,Dokumenttyp,Dispatch
 Document,Dokument,Dispatch
 Dispatch Rule,Versandregel,Dispatch

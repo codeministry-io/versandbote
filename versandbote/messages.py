@@ -36,6 +36,7 @@ SEND_PROBLEMS = {
 	"stored_file_missing": "The stored file is not attached yet.",
 	"reason_missing": "Say why the document is sent again.",
 	"not_sent_again": "Only a dispatch that reached its end can be sent again on request.",
+	"sending_concurrent": "Another request sent this document by the rule at the same moment; try again.",
 }
 
 TEXT_PROBLEMS = {
