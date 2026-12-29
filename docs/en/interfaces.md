@@ -1,0 +1,86 @@
+# Interfaces
+
+[Deutsch](../de/interfaces.md)
+
+This page is the contract between Versandbote and the other apps on a site, interface version 1. It names what other apps may rely on, what Versandbote reads of other apps, and what it changes on a site beyond its own DocTypes. Each interface carries its state: **available** since the version named, or **planned**, which means it is decided but not built yet and nothing may rely on it. A change to an interface changes this page in the same pull request.
+
+Versandbote imports no other app of the family, and no app of the family imports Versandbote at module import time. An app that uses Versandbote checks `"versandbote" in frappe.get_installed_apps()` and looks the function up at call time with `frappe.get_attr`; an app that offers a channel names it in a hook, which Versandbote reads.
+
+## Overview
+
+| Interface | Kind | Direction | State |
+|---|---|---|---|
+| [Send a document](#send-a-document) | `versandbote.api.send` | other apps call Versandbote | planned |
+| [Send a failed dispatch again](#send-a-failed-dispatch-again) | `versandbote.api.retry` | other apps call Versandbote | planned |
+| [Register a channel](#register-a-channel) | hook `versandbote_channels` | other apps offer, Versandbote reads | planned |
+| [The Dispatch record](#the-dispatch-record) | DocType `Dispatch` | other apps read | planned |
+| [Dispatch targets](#dispatch-targets) | DocType `Dispatch Target`, `versandbote.api.target_endpoint` | channels read | planned |
+| [The direct-debit declaration of a mode of payment](#the-direct-debit-declaration-of-a-mode-of-payment) | field of `Mode of Payment`, read by name | Versandbote reads | planned |
+| [The e-mail dialog](#the-e-mail-dialog) | `override_whitelisted_methods` | Versandbote changes the site | planned |
+
+## Send a document
+
+`versandbote.api.send(doctype, name, *, rule=None, channel=None, recipients=None, bcc=None, subject=None, message=None, attachments=None, print_format=None, sender_account=None, target=None, ignore_permissions=False)` sends one document now and returns its `Dispatch` document. State: planned.
+
+- **With a rule** (`rule`: the name of a `Dispatch Rule`): the rule decides recipients, sender, text and attachments; no other of the optional arguments may be given. The rule must be enabled, be a rule of the document's DocType, and its condition must hold for the document. A document is sent at most once by the same rule: when a Dispatch of this rule and document exists, it is returned unchanged, whatever its status.
+- **With a channel** (`channel`: the name of a registered channel, such as `email`): the arguments say what is sent. `recipients` is a list of addresses; without it the channel's contact of the document is used. `subject` and `message` are the text (HTML for e-mail). `attachments` is a list of names of `File` documents attached to the document; `print_format` adds a PDF of the document in that print format. `sender_account` is the outgoing `Email Account` for the e-mail channel. `target` is the name of a `Dispatch Target` for a channel that needs one. Each call is a new Dispatch.
+- Exactly one of `rule` and `channel` is given.
+- **Rights.** The person of the session needs the right `email` on the document, unless the caller passes `ignore_permissions=True` for a sending it has authorised itself.
+- **Transaction.** The function writes in the caller's transaction and never commits or rolls it back; the Dispatch and what the channel queued are committed or rolled back together with the caller's work. A failure of the channel is rolled back to a savepoint of the function, recorded as a Dispatch with the status Failed and its error, and returned; it is not raised.
+- **Refusals** raise: `frappe.DoesNotExistError` for a document, rule, channel or target that does not exist, `frappe.PermissionError` without the right, and `frappe.ValidationError` for any other request that cannot be sent, such as a rule whose condition does not hold or a sending without a recipient.
+- **A stored file that is not there yet.** When a rule attaches a file stored in a field of the document and the field is still empty, the Dispatch is returned with the status Waiting; Versandbote sends it as soon as the file is attached.
+
+## Send a failed dispatch again
+
+`versandbote.api.retry(dispatch, *, ignore_permissions=False)` sends a Dispatch with the status Failed again, as the same Dispatch, and returns it; a Dispatch in any other status is returned unchanged. It needs the right `email` on the document of the Dispatch, and writes in the caller's transaction like `send`. State: planned.
+
+## Register a channel
+
+An app offers a channel by naming an object in its `hooks.py`: `versandbote_channels = ["<app>.<module>.CHANNEL"]`. Versandbote reads `frappe.get_hooks("versandbote_channels")` and resolves each entry with `frappe.get_attr` when it sends, so the app that offers the channel imports nothing of Versandbote. State: planned.
+
+The object has these attributes:
+
+| Attribute | Type | Meaning |
+|---|---|---|
+| `name` | str | the key of the channel, lower-case letters, digits and `_`, unique on the site, such as `email`; it is stored in rules and dispatches and never changes |
+| `label` | str | the English name the desk shows and translates, such as `E-Mail` |
+| `uses_target` | bool | whether a sending through the channel names a `Dispatch Target` |
+| `send(message)` | callable | hands one message to the channel and returns a dict (below); raises when it cannot |
+| `status(reference_type, reference_name)` | callable | the status of a message handed over earlier: a dict (below), or `None` while nothing changed |
+| `contact(document)` | callable | the recipients the channel takes from the contact of a document, as a list of strings; an empty list when there are none |
+
+`message` is a dict: `dispatch` (the name of the Dispatch), `document_type`, `document_name`, `recipients` (list of str), `bcc` (list of str), `subject` (str), `message` (str), `attachments` (list of dicts with `file`, the name of the `File`, `file_name` and `sha256`, the SHA-256 of its content in lower-case hexadecimal), `sender_account` (str or `None`) and `target` (str or `None`).
+
+`send` returns a dict with `status` (`"Queued"` or `"Sent"`), `reference_type` and `reference_name` (the DocType and name of the channel's own record of the message, such as an `Email Queue`, or `None`) and optionally `sender_account`, the account the channel used. `status` returns a dict with `status` (`"Queued"`, `"Sent"` or `"Failed"`) and optionally `error` (str). Versandbote checks both shapes and records a channel that answers otherwise as failed.
+
+## The Dispatch record
+
+Each sending leaves one `Dispatch` document. Other apps read it by name; only Versandbote writes it, and nobody deletes it. State: planned.
+
+| Field | Meaning |
+|---|---|
+| `document_type`, `document_name` | the document that was sent |
+| `rule` | the `Dispatch Rule` it was sent by, empty for a sending through a channel |
+| `channel` | the name of the channel |
+| `status` | `Waiting` (for a stored file), `Queued`, `Sent` or `Failed` |
+| `recipients`, `bcc` | the addresses, one per line |
+| `sender_account` | the outgoing `Email Account` |
+| `subject`, `message` | the text as it was sent |
+| `attachments` | one line per attachment: its SHA-256 and its file name |
+| `content_hash` | the SHA-256 over subject, message and the hashes of the attachments |
+| `reference_type`, `reference_name` | the channel's own record of the message, such as the `Email Queue` entry |
+| `queued_on`, `sent_on` | when the message was handed to the channel and when the channel reported it sent |
+| `error` | why it failed |
+| `attempts` | how often it was handed to the channel |
+
+## Dispatch targets
+
+A `Dispatch Target` holds an endpoint a channel sends to, with an encrypted secret. A channel that sets `uses_target` reads a target with `versandbote.api.target_endpoint(name)`, which returns the base URL, the header name and the secret, on the server only. State: planned.
+
+## The direct-debit declaration of a mode of payment
+
+Versandbote reads one field that the sibling app Forderungsbote adds to ERPNext's `Mode of Payment`: the check that declares a mode of payment as collected by SEPA direct debit. Versandbote reads it by name only when the field exists, and gives templates the variable `payment_wording`: `direct_debit` when every row of the payment schedule of the document has a mode of payment with the check set, `transfer` otherwise, and `neutral` when the field does not exist on the site. State: planned.
+
+## The e-mail dialog
+
+To send the stored file of a document instead of a new print from the e-mail dialog of the desk, Versandbote wraps Frappe's whitelisted method `frappe.core.doctype.communication.email.make` through the hook `override_whitelisted_methods`. Only one app on a site can override a method; an app that overrides the same method conflicts with Versandbote. State: planned.

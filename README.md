@@ -50,6 +50,7 @@ bench --site <site> install-app versandbote
 ## Documentation
 
 - [Documentation](docs/en/index.md)
+- [Interfaces](docs/en/interfaces.md)
 - [Development](docs/en/development.md)
 - [Changelog](CHANGELOG.md)
 

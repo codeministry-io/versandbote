@@ -1,4 +1,4 @@
-<!-- translated from docs/en/architecture.md sha256 86dfaa15bfe87f9486199eaf2d007f3ea77f65ae08f7b2d0e872b07feaa922a7 -->
+<!-- translated from docs/en/architecture.md sha256 5d8b7c2ca81f467e173c13ff4d062c762c09e528d33a3c90a3840c1247537e10 -->
 # Architektur
 
 [English](../en/architecture.md)
@@ -9,7 +9,7 @@ Versandbote versendet Dokumente von ERPNext über einen Kanal und hält jeden Ve
 
 ## Platz in der Familie
 
-Versandbote setzt nur ERPNext voraus. Die App importiert keine andere App der Familie; wo sie Daten einer anderen App nutzt, liest sie sie beim Namen, wenn diese App installiert ist, und jede solche Schnittstelle steht in ihrer Dokumentation. Andere Apps nutzen Versandbote nur über die Schnittstellen, die sie dokumentiert.
+Versandbote setzt nur ERPNext voraus. Die App importiert keine andere App der Familie; wo sie Daten einer anderen App nutzt, liest sie sie beim Namen, wenn diese App installiert ist, und jede solche Schnittstelle steht in ihrer Dokumentation. Andere Apps nutzen Versandbote nur über die Schnittstellen, die sie dokumentiert ([Schnittstellen](interfaces.md)).
 
 ## Teile
 

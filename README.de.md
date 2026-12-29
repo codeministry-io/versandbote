@@ -1,4 +1,4 @@
-<!-- translated from README.md sha256 4cee2d3dafb510a0334572f6b6f2505689928bbbe43b6b472236508d57c0f39f -->
+<!-- translated from README.md sha256 4cdc28a9bc4f64ae43d55e63109fc5410d29553ae7f5c4fbd1a46686e7b01b7d -->
 <div align="center">
 
 <img src="docs/bilder/versandbote-logo.svg" alt="Das Zeichen von Versandbote: ein Brief auf dem Weg" width="96">
@@ -51,6 +51,7 @@ bench --site <site> install-app versandbote
 ## Dokumentation
 
 - [Dokumentation](docs/de/index.md)
+- [Schnittstellen](docs/de/interfaces.md)
 - [Entwicklung](docs/de/development.md)
 - [Änderungen](CHANGELOG.de.md)
 
