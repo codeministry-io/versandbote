@@ -36,6 +36,7 @@ def leave_records_on_the_site():
 	that the removal has to take them away."""
 	from versandbote import api
 	from versandbote.tests import helpers
+	from versandbote.tests.pdfs import minimal_pdf
 
 	helpers.make_data()
 	helpers.make_user("versandbote-manager@example.com", [ROLE])
@@ -46,13 +47,14 @@ def leave_records_on_the_site():
 		channel="email",
 		recipients=["a@example.com"],
 		subject="x",
+		sender_account=helpers.ACCOUNT,
 		ignore_permissions=True,
 	)
 	frappe.get_doc(
 		{
 			"doctype": "File",
 			"file_name": "kept.pdf",
-			"content": b"%PDF-1.7 kept",
+			"content": minimal_pdf("Kept"),
 			"is_private": 1,
 			"attached_to_doctype": "Dispatch",
 			"attached_to_name": dispatch.name,

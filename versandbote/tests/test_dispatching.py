@@ -15,6 +15,7 @@ from versandbote import api, dispatching
 from versandbote.core import fingerprint
 from versandbote.tests import helpers
 from versandbote.tests.helpers import ACCOUNT, CONTACT, PDF, invoice, rule, store_pdf
+from versandbote.tests.pdfs import minimal_pdf
 
 setUpModule, tearDownModule = helpers.site_guard()
 
@@ -220,7 +221,8 @@ class SubmitTest(DispatchTestCase):
 
 class AttachmentsTest(DispatchTestCase):
 	def test_a_print_format_is_rendered_once_and_kept_with_the_dispatch(self):
-		rendered = {"fname": "Sales Invoice.pdf", "fcontent": b"%PDF-1.7 rendered"}
+		content = minimal_pdf("Rendered")
+		rendered = {"fname": "Sales Invoice.pdf", "fcontent": content}
 		sending = rule(
 			event="Manual",
 			attachment_source="Print Format",
@@ -248,7 +250,7 @@ class AttachmentsTest(DispatchTestCase):
 		)
 		document = invoice()
 		first = store_pdf(document)
-		second = store_pdf(document, b"%PDF-1.7 a second invented file")
+		second = store_pdf(document, minimal_pdf("A second invented file"))
 		dispatch = api.send("Sales Invoice", document.name, rule=sending.name)
 		self.assertEqual(dispatch.recipients, "one@example.com\ntwo@example.com")
 		self.assertEqual(
@@ -286,7 +288,14 @@ class ApiTest(DispatchTestCase):
 
 	def test_a_sending_through_the_channel_takes_the_contact_without_recipients(self):
 		document = invoice()
-		dispatch = api.send("Sales Invoice", document.name, channel="email", subject="Hello", message="")
+		dispatch = api.send(
+			"Sales Invoice",
+			document.name,
+			channel="email",
+			subject="Hello",
+			message="",
+			sender_account=ACCOUNT,
+		)
 		self.assertEqual(dispatch.recipients, CONTACT)
 
 	def test_requests_that_cannot_be_sent_are_refused(self):
@@ -328,8 +337,10 @@ class ApiTest(DispatchTestCase):
 class DispatchRecordTest(DispatchTestCase):
 	def test_nobody_writes_or_deletes_a_dispatch(self):
 		document = invoice()
-		dispatch = api.send("Sales Invoice", document.name, channel="email", subject="x", message="")
-		dispatch.reload()
+		dispatch = api.send(
+			"Sales Invoice", document.name, channel="email", subject="x", message="", sender_account=ACCOUNT
+		)
+		dispatch = frappe.get_doc("Dispatch", dispatch.name)
 		dispatch.subject = "changed"
 		with self.assertRaises(frappe.PermissionError):
 			dispatch.save(ignore_permissions=True)

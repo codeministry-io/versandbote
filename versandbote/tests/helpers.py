@@ -12,6 +12,8 @@ from contextlib import contextmanager
 
 import frappe
 
+from versandbote.tests.pdfs import minimal_pdf
+
 
 @contextmanager
 def as_user(email: str):
@@ -64,7 +66,7 @@ CONTACT = "accounts-payable@example.com"
 STORED_FIELD = "invoice_pdf"
 POSTING_DATE = "2026-03-02"
 DUE_DATE = "2026-03-16"
-PDF = b"%PDF-1.7\n% an invented hybrid invoice with its embedded e-invoice\n"
+PDF = minimal_pdf("An invented hybrid invoice with its embedded e-invoice")
 
 
 def make(doctype: str, name: str, values: dict) -> str:
