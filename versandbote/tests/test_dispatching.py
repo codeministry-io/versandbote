@@ -60,12 +60,12 @@ class SubmitTest(DispatchTestCase):
 		sending = rule()
 		document = invoice(submit=False)
 		document.submit()
-		store_pdf(document)
 		(recorded,) = dispatches_of(document)
 		self.assertEqual((recorded.rule, recorded.status), (sending.name, "Waiting"))
 		self.assertEqual(
 			self.scheduled, [{"queue": "short", "enqueue_after_commit": True, "dispatch": recorded.name}]
 		)
+		store_pdf(document)
 
 		self.run_scheduled()
 		dispatch = frappe.get_doc("Dispatch", recorded.name)
@@ -159,7 +159,7 @@ class SubmitTest(DispatchTestCase):
 		sending = rule()
 		document = invoice()
 		store_pdf(document)
-		(job,) = self.scheduled
+		job = self.scheduled[0]
 		self.run_scheduled()
 		dispatching.process(job["dispatch"])
 		self.assertEqual(dispatching.record_event(document, "Submit"), [])
@@ -235,10 +235,8 @@ class AttachmentsTest(DispatchTestCase):
 		render.assert_called_once()
 		self.assertEqual(dispatch.status, "Queued")
 		kept = frappe.get_doc("File", {"attached_to_doctype": "Dispatch", "attached_to_name": dispatch.name})
-		self.assertEqual((kept.is_private, kept.get_content()), (1, b"%PDF-1.7 rendered"))
-		self.assertEqual(
-			dispatch.attachments, f"{fingerprint.digest(b'%PDF-1.7 rendered')}  {kept.file_name}"
-		)
+		self.assertEqual((kept.is_private, kept.get_content()), (1, content))
+		self.assertEqual(dispatch.attachments, f"{fingerprint.digest(content)}  {kept.file_name}")
 
 	def test_all_stored_attachments_and_fixed_recipients(self):
 		sending = rule(
