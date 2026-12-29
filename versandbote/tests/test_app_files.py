@@ -132,7 +132,14 @@ class HooksTest(TestCase):
 				for path in (MODULE / "doctype").iterdir()
 				if path.is_dir() and path.name != "__pycache__"
 			),
-			["dispatch", "dispatch_attachment", "dispatch_attempt", "dispatch_recipient", "dispatch_rule"],
+			[
+				"dispatch",
+				"dispatch_attachment",
+				"dispatch_attempt",
+				"dispatch_recipient",
+				"dispatch_rule",
+				"dispatch_target",
+			],
 		)
 
 	def test_a_rule_sends_a_document_once_because_the_rule_key_is_unique(self):
@@ -191,6 +198,24 @@ class HooksTest(TestCase):
 		)
 		writers = sorted(p["role"] for p in rule["permissions"] if p["permlevel"] == 1 and p.get("write"))
 		self.assertEqual(writers, ["System Manager"])
+
+	def test_the_secret_of_a_target_is_a_password_field_and_shown_in_no_list(self):
+		target = json.loads(
+			(MODULE / "doctype" / "dispatch_target" / "dispatch_target.json").read_text(encoding="utf-8")
+		)
+		fields = {field["fieldname"]: field for field in target["fields"]}
+		self.assertEqual(fields["secret"]["fieldtype"], "Password")
+		self.assertFalse(fields["secret"].get("in_list_view") or fields["secret"].get("in_standard_filter"))
+		self.assertEqual(
+			fields["authentication"]["options"].split("\n"),
+			["No Authentication", "Header Secret", "Basic", "OAuth2 Client Credentials"],
+		)
+		self.assertEqual(target["autoname"], "hash")
+		self.assertEqual(
+			sorted(permission["role"] for permission in target["permissions"]),
+			["System Manager", "Versandbote Manager"],
+		)
+		self.assertFalse(any(permission.get("delete") for permission in target["permissions"]))
 
 	def test_the_app_ships_no_custom_field_property_setter_or_role_file(self):
 		"""Custom fields and roles are made by code the tests can see, never shipped as records."""
