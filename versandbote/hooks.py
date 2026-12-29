@@ -20,6 +20,14 @@ after_migrate = ["versandbote.install.after_migrate"]
 before_uninstall = ["versandbote.install.before_uninstall"]
 after_uninstall = ["versandbote.install.after_uninstall"]
 
+# The button Send by Rule and the note about the stored file on the form of a document with a rule; it uses only the
+# public form API of the desk (public/js/versandbote.js). The boot names the document types that have a rule.
+app_include_js = ["/assets/versandbote/js/versandbote.js"]
+extend_bootinfo = ["versandbote.desk.boot"]
+
+# The e-mail dialog sends the stored file of a document instead of a new print where a rule says so (dialog.py).
+override_whitelisted_methods = {"frappe.core.doctype.communication.email.make": "versandbote.dialog.make"}
+
 # A dispatch is open to whoever may read its document, and to nobody else (permissions.py).
 has_permission = {"Dispatch": "versandbote.permissions.has_dispatch_permission"}
 permission_query_conditions = {"Dispatch": "versandbote.permissions.dispatch_query"}

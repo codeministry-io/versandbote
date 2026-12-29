@@ -102,6 +102,25 @@ The channel answered the contact in a form Versandbote does not know.,"Der Kanal
 Only Versandbote writes a dispatch.,Nur Versandbote schreibt einen Versand.
 A dispatch is a record and is never deleted.,Ein Versand ist ein Datensatz und wird nie gelöscht.
 Only a failed dispatch is sent again.,Nur ein fehlgeschlagener Versand wird erneut gesendet.
+Send the Stored File from the E-Mail Dialog,Gespeicherte Datei aus dem E-Mail-Dialog senden
+The e-mail dialog of a document this rule holds for sends the stored file instead of a new print.,"Der E-Mail-Dialog eines Dokuments, für das diese Regel gilt, sendet die gespeicherte Datei statt eines neuen Ausdrucks."
+Preset,Vorlage
+No installed app stores the PDF of an invoice at submit: the rule waits until a file is attached to the field Invoice PDF of the invoice.,"Keine installierte App speichert das PDF einer Rechnung beim Buchen: Die Regel wartet, bis eine Datei an das Feld Rechnungs-PDF der Rechnung angehängt ist."
+PDF on Submit stores no PDF of a Sales Invoice in the field Invoice PDF yet: add a row for Sales Invoice with that field in its settings.,PDF on Submit speichert noch kein PDF einer Ausgangsrechnung im Feld Rechnungs-PDF: Fügen Sie in seinen Einstellungen eine Zeile für Ausgangsrechnung mit diesem Feld hinzu.
+No mode of payment declares SEPA direct debit on this site: the e-mail takes the neutral wording of payment until Forderungsbote adds that declaration.,"Keine Zahlungsweise dieser Site ist als SEPA-Lastschrift erklärt: Die E-Mail nimmt die neutrale Formulierung der Zahlung, bis Forderungsbote diese Angabe hinzufügt."
+Choose a preset and a language Versandbote offers.,"Wählen Sie eine Vorlage und eine Sprache, die Versandbote anbietet."
+The preset is loaded.,Die Vorlage ist geladen.
+Send by Rule,Nach Regel senden
+{0}: {1},{0}: {1}
+E-mails from this document carry its stored file instead of a new print.,E-Mails aus diesem Dokument tragen seine gespeicherte Datei statt eines neuen Ausdrucks.
+Send {0} by the rule {1}?,{0} nach der Regel {1} senden?
+Dispatch {0}: {1},Versand {0}: {1}
+Load Preset,Vorlage laden
+Invoice by E-Mail on Submit,Rechnung per E-Mail beim Buchen
+Language,Sprache
+German,Deutsch
+English,Englisch
+Invoice PDF,Rechnungs-PDF
 Also Send Returns,Auch Rückgaben senden
 "Also send a return, such as a credit note made from an invoice. For document types with a field Is Return.","Auch eine Rückgabe senden, etwa eine Gutschrift aus einer Rechnung. Für Dokumenttypen mit einem Feld Ist Rückgabe."
 "For experts, written by a System Manager: a Python expression on a read-only copy of the values of the document, such as doc.grand_total > 0; empty: every document.","Für Fachleute, geschrieben von einem System Manager: ein Python-Ausdruck über eine Kopie der Werte des Dokuments, etwa doc.grand_total > 0; leer: jedes Dokument."
@@ -151,6 +170,13 @@ The template uses something the sandbox of templates refuses: {0},"Die Vorlage v
 Only a Versandbote Manager or a System Manager sends a dispatch again.,Nur ein Versandbote Manager oder ein System Manager sendet einen Versand erneut.
 "Versandbote keeps {0} dispatches, which may be records a company has to keep. Export them first; to remove the app with them, set versandbote_remove_dispatches to 1 in the configuration of the site.","Versandbote hält {0} Versände, die Unterlagen sein können, die ein Unternehmen aufbewahren muss. Exportieren Sie sie zuerst; um die App mit ihnen zu entfernen, setzen Sie versandbote_remove_dispatches in der Konfiguration der Site auf 1."
 Send Again on Request,Auf Anfrage erneut senden
+The Stored PDF Must Contain an E-Invoice,Das gespeicherte PDF muss eine E-Rechnung enthalten
+"The sending fails when the stored PDF has no embedded XML file, such as the XML of a hybrid e-invoice.","Der Versand schlägt fehl, wenn das gespeicherte PDF keine eingebettete XML-Datei hat, etwa das XML einer hybriden E-Rechnung."
+Wait for the Stored File (Hours),Auf die gespeicherte Datei warten (Stunden)
+How long a sending waits for its stored file before it fails; it can then be sent again.,"Wie lange ein Versand auf seine gespeicherte Datei wartet, bevor er fehlschlägt; danach lässt er sich erneut senden."
+Waiting Since,Wartet seit
+The stored file is missing: it was not attached within the hours the rule waits.,"Die gespeicherte Datei fehlt: Sie wurde nicht innerhalb der Stunden angehängt, die die Regel wartet."
+The stored PDF contains no embedded e-invoice.,Das gespeicherte PDF enthält keine eingebettete E-Rechnung.
 Another request sent this document by the rule at the same moment; try again.,Eine andere Anfrage hat dieses Dokument im selben Augenblick nach der Regel versendet; versuchen Sie es erneut.
 Sent as Recorded,Wie festgehalten gesendet
 What This Attempt Sent,Was dieser Versuch gesendet hat
@@ -171,6 +197,7 @@ Origin,Herkunft,Dispatch
 Status,Status,Dispatch
 Queued On,Übergeben am,Dispatch
 Sent On,Versendet am,Dispatch
+Waiting Since,Wartet seit,Dispatch
 Error,Fehler,Dispatch
 Sent Again From,Erneut gesendet von,Dispatch
 Reason for Sending Again,Grund für das erneute Senden,Dispatch
@@ -228,3 +255,7 @@ E-Mail Template,E-Mail-Vorlage,Dispatch Rule
 Attachment,Anhang,Dispatch Rule
 Attachment Field,Anhangfeld,Dispatch Rule
 Print Format,Druckformat,Dispatch Rule
+The Stored PDF Must Contain an E-Invoice,Das gespeicherte PDF muss eine E-Rechnung enthalten,Dispatch Rule
+Wait for the Stored File (Hours),Auf die gespeicherte Datei warten (Stunden),Dispatch Rule
+Send the Stored File from the E-Mail Dialog,Gespeicherte Datei aus dem E-Mail-Dialog senden,Dispatch Rule
+Preset,Vorlage,Dispatch Rule

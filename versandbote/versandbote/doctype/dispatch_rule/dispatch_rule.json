@@ -33,7 +33,11 @@
   "attachment_source",
   "column_break_attachment",
   "attachment_field",
-  "print_format"
+  "print_format",
+  "require_einvoice",
+  "wait_hours",
+  "use_in_email_dialog",
+  "preset"
  ],
  "fields": [
   {
@@ -224,6 +228,38 @@
    "label": "Print Format",
    "options": "Print Format",
    "depends_on": "eval:doc.attachment_source==\"Print Format\""
+  },
+  {
+   "fieldname": "require_einvoice",
+   "fieldtype": "Check",
+   "label": "The Stored PDF Must Contain an E-Invoice",
+   "default": "0",
+   "depends_on": "eval:doc.attachment_source==\"Stored File from Field\"",
+   "description": "The sending fails when the stored PDF has no embedded XML file, such as the XML of a hybrid e-invoice."
+  },
+  {
+   "fieldname": "wait_hours",
+   "fieldtype": "Int",
+   "label": "Wait for the Stored File (Hours)",
+   "default": "4",
+   "depends_on": "eval:doc.attachment_source==\"Stored File from Field\"",
+   "description": "How long a sending waits for its stored file before it fails; it can then be sent again."
+  },
+  {
+   "fieldname": "use_in_email_dialog",
+   "fieldtype": "Check",
+   "label": "Send the Stored File from the E-Mail Dialog",
+   "default": "0",
+   "depends_on": "eval:doc.attachment_source==\"Stored File from Field\"",
+   "description": "The e-mail dialog of a document this rule holds for sends the stored file instead of a new print."
+  },
+  {
+   "fieldname": "preset",
+   "fieldtype": "Data",
+   "label": "Preset",
+   "read_only": 1,
+   "no_copy": 1,
+   "hidden": 1
   }
  ],
  "index_web_pages_for_search": 0,

@@ -134,6 +134,7 @@ def retry(dispatch: str, *, ignore_permissions: bool = False):
 	record.reload()
 	record.status = dispatch_status.WAITING
 	record.error = None
+	record.waiting_since = None
 	dispatching.hand_over(record)
 	return record
 

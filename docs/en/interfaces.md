@@ -16,8 +16,8 @@ Versandbote imports no other app of the family, and no app of the family imports
 | [Register a channel](#register-a-channel) | hook `versandbote_channels` | other apps offer, Versandbote reads | available since 0.1.0 |
 | [The Dispatch record](#the-dispatch-record) | DocType `Dispatch` | other apps read | available since 0.1.0 |
 | [Dispatch targets](#dispatch-targets) | DocType `Dispatch Target`, `versandbote.api.target_endpoint` | channels read | planned |
-| [The direct-debit declaration of a mode of payment](#the-direct-debit-declaration-of-a-mode-of-payment) | field of `Mode of Payment`, read by name | Versandbote reads | planned |
-| [The e-mail dialog](#the-e-mail-dialog) | `override_whitelisted_methods` | Versandbote changes the site | planned |
+| [The direct-debit declaration of a mode of payment](#the-direct-debit-declaration-of-a-mode-of-payment) | field of `Mode of Payment`, read by name | Versandbote reads | available since 0.1.0 |
+| [The e-mail dialog](#the-e-mail-dialog) | `override_whitelisted_methods` | Versandbote changes the site | available since 0.1.0 |
 
 ## Send a document
 
@@ -89,8 +89,8 @@ A `Dispatch Target` holds an endpoint a channel sends to, with an encrypted secr
 
 ## The direct-debit declaration of a mode of payment
 
-Versandbote reads one field that the sibling app Forderungsbote adds to ERPNext's `Mode of Payment`: the check that declares a mode of payment as collected by SEPA direct debit. Versandbote reads it by name only when the field exists, and gives templates the variable `payment_wording`: `direct_debit` when every row of the payment schedule of the document has a mode of payment with the check set, `transfer` otherwise, and `neutral` when the field does not exist on the site. State: planned.
+Versandbote reads two fields that the sibling app Forderungsbote adds to ERPNext: the check `sepa_direct_debit` on `Mode of Payment`, which declares a mode of payment as collected by SEPA direct debit, and the mandate `sepa_mandate` on `Sales Invoice`. It reads them by name and only when they exist, never adds them itself, and gives templates the variable `payment_wording`: `settled` when nothing is outstanding on the document, `direct_debit` when every row of its payment schedule has a mode of payment with the check set and the document names a mandate, `neutral` when it names no mandate or the check does not exist on the site, and `transfer` otherwise. State: available since 0.1.0; the fieldnames are to be confirmed by Forderungsbote, which owns them.
 
 ## The e-mail dialog
 
-To send the stored file of a document instead of a new print from the e-mail dialog of the desk, Versandbote wraps Frappe's whitelisted method `frappe.core.doctype.communication.email.make` through the hook `override_whitelisted_methods`. Only one app on a site can override a method; an app that overrides the same method conflicts with Versandbote. State: planned.
+To send the stored file of a document instead of a new print from the e-mail dialog of the desk, Versandbote wraps Frappe's whitelisted method `frappe.core.doctype.communication.email.make` through the hook `override_whitelisted_methods`. Frappe calls the last override of a method that the installed apps name; Versandbote hands every call on to the override of an app listed before it in the hooks, or else to Frappe's method, so an earlier override keeps working; an app listed after Versandbote takes the method from it. The wrap runs Frappe's check of the right `email` first, accepts the same HTTP methods as Frappe's method, passes every argument on unchanged and touches only `print_format`, `print_html` and `attachments`, and only for a document for which a rule with "Send the Stored File from the E-Mail Dialog" holds; such a sending leaves a Dispatch with the origin `E-Mail Dialog`. It covers callers of the method over HTTP, such as the e-mail dialog of the desk, not Frappe's Notification, Auto Repeat or direct Python calls ([Sending](sending.md#the-e-mail-dialog)). State: available since 0.1.0.
