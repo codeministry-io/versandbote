@@ -98,9 +98,22 @@ def rules_for(doctype: str, name: str) -> list[dict]:
 	return found
 
 
+# How often Send by Rule starts anew after another request sent the same document by the same rule at the same moment.
+CONCURRENT_TRIES = 3
+
+
 @frappe.whitelist(methods=["POST"])
 def send_by_rule(doctype: str, name: str, rule: str) -> dict:
-	dispatch = api.send(doctype, name, rule=rule)
+	"""Sends a document by a rule; two people who click at once both get the one dispatch, the second after its request
+	started its transaction anew."""
+	for remaining in range(CONCURRENT_TRIES, 0, -1):
+		try:
+			dispatch = api.send(doctype, name, rule=rule)
+			break
+		except frappe.QueryDeadlockError:
+			if remaining == 1:
+				raise
+			frappe.db.rollback()
 	return {"name": dispatch.name, "status": dispatch.status}
 
 

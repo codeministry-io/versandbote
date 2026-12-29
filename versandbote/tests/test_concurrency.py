@@ -1,5 +1,5 @@
-"""Two workers at once on a real ERPNext site, each with a connection of its own: two people who click Send by Rule at
-the same moment get the same dispatch and no error, and two jobs that hand over the same dispatch at once send it once.
+"""Two workers at once on a real ERPNext site, each with a connection of its own: two sendings by the same rule at the
+same moment, and two clicks on Send by Rule, get the same dispatch and no error, and two jobs that hand over the same dispatch at once send it once.
 
 The workers need committed data, so this module makes a note and a rule of its own, commits them, and deletes
 everything the workers wrote when a test ends."""
@@ -110,4 +110,18 @@ class ConcurrencyTest(IntegrationTestCase):
 		self.assertEqual(results, [None, None])
 		recorded = frappe.get_doc("Dispatch", dispatch.name)
 		self.assertEqual((recorded.status, len(recorded.attempts)), ("Queued", 1))
+		self.assertEqual(frappe.db.count("Email Queue", {"reference_name": self.note.name}), 1)
+
+	def test_two_clicks_on_send_by_rule_after_the_request_read_get_the_same_dispatch(self):
+		"""A request has read the database before it sends, as a request of the desk does; the second click starts its
+		transaction anew and finds the first click's dispatch."""
+		from versandbote import desk
+
+		def click() -> str:
+			frappe.db.get_value("Dispatch Rule", self.rule.name, "title")
+			return desk.send_by_rule("Note", self.note.name, self.rule.name)["name"]
+
+		results = in_two_workers(click)
+		self.assertFalse([result for result in results if isinstance(result, Exception)], results)
+		self.assertEqual(len(set(results)), 1)
 		self.assertEqual(frappe.db.count("Email Queue", {"reference_name": self.note.name}), 1)
