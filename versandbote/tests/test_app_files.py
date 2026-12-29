@@ -27,6 +27,7 @@ HOOKS = {
 	"fixtures",
 	"after_install",
 	"after_migrate",
+	"before_uninstall",
 	"after_uninstall",
 	"doc_events",
 	"scheduler_events",
@@ -88,6 +89,7 @@ class HooksTest(TestCase):
 		)
 		self.assertEqual(hooks.after_install, ["versandbote.install.after_install"])
 		self.assertEqual(hooks.after_migrate, ["versandbote.install.after_migrate"])
+		self.assertEqual(hooks.before_uninstall, ["versandbote.install.before_uninstall"])
 		self.assertEqual(hooks.after_uninstall, ["versandbote.install.after_uninstall"])
 
 	def test_the_submit_of_any_document_records_the_dispatches_of_its_rules(self):

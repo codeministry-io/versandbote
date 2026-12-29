@@ -17,6 +17,7 @@ fixtures = [{"dt": "Custom HTML Block", "filters": [["name", "=", "Über Versand
 # The role Versandbote Manager exists after every install and migrate; removing the app takes away what it made.
 after_install = ["versandbote.install.after_install"]
 after_migrate = ["versandbote.install.after_migrate"]
+before_uninstall = ["versandbote.install.before_uninstall"]
 after_uninstall = ["versandbote.install.after_uninstall"]
 
 # The submit of any document records the dispatches of the rules of its type and schedules them for after the commit;

@@ -33,6 +33,14 @@ def ensure_roles():
 			)
 
 
+def before_uninstall():
+	"""The PDFs rendered for dispatches go while their DocType still exists: Frappe notes the deletion of a file in the
+	timeline of the document it is attached to, which it cannot load once the table is dropped."""
+	for doctype in DOCTYPES:
+		for file in frappe.get_all("File", filters={"attached_to_doctype": doctype}, pluck="name"):
+			frappe.delete_doc("File", file, ignore_permissions=True, force=True)
+
+
 def after_uninstall():
 	"""Frappe deletes the sidebar without its on_trash, which would drop the rows of the rail that lead to it."""
 	from frappe.desk.doctype.dock.dock import remove_sidebar_rows
@@ -45,8 +53,6 @@ def after_uninstall():
 	for doctype in DOCTYPES:
 		frappe.db.delete("Version", {"ref_doctype": doctype})
 		frappe.db.delete("Comment", {"reference_doctype": doctype})
-		for file in frappe.get_all("File", filters={"attached_to_doctype": doctype}, pluck="name"):
-			frappe.delete_doc("File", file, ignore_permissions=True, force=True)
 	for job in frappe.get_all("Scheduled Job Type", filters={"method": ["like", f"{APP}.%"]}, pluck="name"):
 		frappe.db.delete("Scheduled Job Log", {"scheduled_job_type": job})
 		frappe.delete_doc("Scheduled Job Type", job, ignore_permissions=True, force=True)
