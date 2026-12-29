@@ -3,11 +3,15 @@ the key that lets a rule send a document once, and how the status of Frappe's e-
 dispatch."""
 
 import hashlib
+import re
+from datetime import datetime, timedelta
+from decimal import Decimal
 from typing import ClassVar
 from unittest import TestCase
 
-from versandbote.core import access, fingerprint, status, texts
+from versandbote.core import access, einvoice, fingerprint, presets, rules, status, texts, waiting, wording
 from versandbote.core.addresses import invalid_emails, lines, split
+from versandbote.tests.pdfs import hybrid_pdf, plain_pdf
 
 
 class AddressesTest(TestCase):
@@ -206,3 +210,109 @@ class AccessTest(TestCase):
 		self.assertTrue(
 			access.owner_only({"read": 1, "has_if_owner_enabled": True, "if_owner": {"read": 1, "select": 1}})
 		)
+
+
+class WordingTest(TestCase):
+	def wording(self, modes, collected, mandate="MANDATE-1", outstanding="119.00"):
+		return wording.payment_wording(modes, collected, mandate=mandate, outstanding=Decimal(outstanding))
+
+	def test_direct_debit_only_with_every_row_collected_and_a_mandate(self):
+		self.assertEqual(self.wording(["Lastschrift", "Lastschrift"], {"Lastschrift"}), wording.DIRECT_DEBIT)
+		self.assertEqual(self.wording(["Lastschrift"], {"Lastschrift"}, mandate=None), wording.NEUTRAL)
+
+	def test_transfer_when_a_row_is_not_collected_or_there_is_no_row(self):
+		self.assertEqual(self.wording(["Lastschrift", "Bank"], {"Lastschrift"}), wording.TRANSFER)
+		self.assertEqual(self.wording(["Lastschrift", None], {"Lastschrift"}), wording.TRANSFER)
+		self.assertEqual(self.wording([], {"Lastschrift"}), wording.TRANSFER)
+		self.assertEqual(self.wording(["Bank"], set()), wording.TRANSFER)
+
+	def test_neutral_without_the_declaration_and_settled_with_nothing_outstanding(self):
+		self.assertEqual(self.wording(["Lastschrift"], None), wording.NEUTRAL)
+		for outstanding in ("0", "0.00", "-10.00"):
+			with self.subTest(outstanding=outstanding):
+				self.assertEqual(
+					self.wording(["Lastschrift"], {"Lastschrift"}, outstanding=outstanding), wording.SETTLED
+				)
+		self.assertEqual(wording.WORDINGS, ("direct_debit", "transfer", "neutral", "settled"))
+
+
+class PresetTest(TestCase):
+	def test_both_languages_have_the_four_wordings_and_the_same_placeholders(self):
+		self.assertEqual(sorted(presets.TEXTS), sorted(presets.LANGUAGES))
+		placeholders = {
+			language: sorted(re.findall(r"\{\{.*?\}\}|\{%.*?%\}", values["subject"] + values["message"]))
+			for language, values in presets.TEXTS.items()
+		}
+		self.assertEqual(placeholders["de"], placeholders["en"])
+		for language, values in presets.TEXTS.items():
+			with self.subTest(language=language):
+				for value in ("settled", "direct_debit", "transfer"):
+					self.assertIn(f'payment_wording == "{value}"', values["message"])
+				self.assertIn("{% else %}", values["message"])
+				self.assertIn("formatted.outstanding_amount", values["message"])
+
+	def test_every_wording_renders_with_the_values_of_an_invoice(self):
+		context = {
+			"doc": texts.frozen({"name": "RE-0001"}),
+			"formatted": texts.frozen(
+				{"posting_date": "02.03.2026", "due_date": "16.03.2026", "outstanding_amount": "1.190,00 €"}
+			),
+		}
+		for language, values in presets.TEXTS.items():
+			for value in wording.WORDINGS:
+				with self.subTest(language=language, wording=value):
+					text = texts.render(values["message"], context | {"payment_wording": value}, html=True)
+					self.assertIn("RE-0001", text)
+					self.assertEqual(texts.render(values["subject"], context, html=False)[-7:], "RE-0001")
+
+	def test_the_rule_sends_the_stored_pdf_with_its_e_invoice_to_the_contact(self):
+		values = presets.invoice_email_rule("de", "Muster GmbH", "Billing", "")
+		self.assertEqual(
+			{
+				key: values[key]
+				for key in (
+					"document_type",
+					"event",
+					"include_returns",
+					"recipient_source",
+					"attachment_source",
+				)
+			},
+			{
+				"document_type": "Sales Invoice",
+				"event": "Submit",
+				"include_returns": 0,
+				"recipient_source": "Contact of the Document",
+				"attachment_source": "Stored File from Field",
+			},
+		)
+		self.assertEqual(
+			(values["attachment_field"], values["require_einvoice"], values["use_in_email_dialog"]),
+			("invoice_pdf", 1, 1),
+		)
+		self.assertNotIn("condition", values)
+		facts = rules.Facts({"invoice_pdf": "Attach"}, True, frozenset({"email"}))
+		self.assertEqual(rules.problems(values, facts), [])
+
+	def test_the_stored_field_belongs_to_the_invoices(self):
+		"""No module: removing the app keeps the links of the invoices to their stored PDFs."""
+		self.assertNotIn("module", presets.STORED_FIELD_DEFINITION)
+		self.assertEqual(presets.STORED_FIELD_DEFINITION["allow_on_submit"], 1)
+
+
+class EinvoiceTest(TestCase):
+	def test_the_xml_files_embedded_in_a_pdf(self):
+		self.assertEqual(einvoice.embedded_xml(hybrid_pdf()), ["factur-x.xml"])
+		self.assertEqual(einvoice.embedded_xml(plain_pdf()), [])
+		self.assertEqual(einvoice.embedded_xml(b"no pdf"), [])
+
+
+class WaitingTest(TestCase):
+	def test_a_dispatch_fails_once_it_waited_longer_than_its_rule_allows(self):
+		since = datetime(2026, 3, 2, 8, 0)
+		self.assertFalse(waiting.waited_too_long(since, 4, since + timedelta(hours=4)))
+		self.assertTrue(waiting.waited_too_long(since, 4, since + timedelta(hours=4, seconds=1)))
+		self.assertTrue(
+			waiting.waited_too_long(since, 0, since + timedelta(hours=waiting.DEFAULT_HOURS, minutes=1))
+		)
+		self.assertFalse(waiting.waited_too_long(None, 4, since))

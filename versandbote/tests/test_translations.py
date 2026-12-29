@@ -9,6 +9,7 @@ from pathlib import Path
 from unittest import TestCase
 
 from versandbote import about, hooks, messages
+from versandbote.core import presets
 
 APP = Path(__file__).resolve().parents[1]
 TRANSLATIONS = APP / "translations" / "de.csv"
@@ -44,6 +45,11 @@ def script_texts() -> set[str]:
 		for path in APP.rglob("*.js")
 		for match in SCRIPT_TEXT.findall(path.read_text(encoding="utf-8"))
 	}
+
+
+def preset_texts() -> set[str]:
+	"""The titles of the presets and the label of the field the stored PDF of an invoice lies in."""
+	return set(presets.TITLES.values()) | {presets.STORED_FIELD_LABEL}
 
 
 def rows() -> list[list[str]]:
@@ -84,7 +90,14 @@ def menu_texts() -> set[str]:
 
 def known() -> set[str]:
 	"""Every text of the app that a row may translate."""
-	return set(about.TEXTS) | menu_texts() | doctype_texts() | script_texts() | set(messages.TEXTS)
+	return (
+		set(about.TEXTS)
+		| menu_texts()
+		| doctype_texts()
+		| script_texts()
+		| set(messages.TEXTS)
+		| preset_texts()
+	)
 
 
 class TranslationsTest(TestCase):
@@ -107,6 +120,9 @@ class TranslationsTest(TestCase):
 	def test_every_message_of_the_server(self):
 		self.assertTrue(messages.TEXTS)
 		self.assertEqual(sorted(set(messages.TEXTS) - self.german.keys()), [])
+
+	def test_every_title_of_a_preset_and_the_label_of_the_stored_field(self):
+		self.assertEqual(sorted(preset_texts() - self.german.keys()), [])
 
 	def test_the_names_of_the_doctypes_in_german(self):
 		self.assertEqual(

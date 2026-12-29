@@ -24,6 +24,9 @@ HOOKS = {
 	"app_license",
 	"required_apps",
 	"app_include_icons",
+	"app_include_js",
+	"extend_bootinfo",
+	"override_whitelisted_methods",
 	"fixtures",
 	"after_install",
 	"after_migrate",
@@ -110,6 +113,17 @@ class HooksTest(TestCase):
 
 	def test_the_app_offers_its_e_mail_channel_through_the_hook_other_apps_use(self):
 		self.assertEqual(hooks.versandbote_channels, ["versandbote.channels.email.CHANNEL"])
+
+	def test_the_e_mail_dialog_is_changed_only_through_the_public_hook_of_whitelisted_methods(self):
+		self.assertEqual(
+			hooks.override_whitelisted_methods,
+			{"frappe.core.doctype.communication.email.make": "versandbote.dialog.make"},
+		)
+
+	def test_the_form_script_of_every_document_is_the_app_s_own_file(self):
+		self.assertEqual(hooks.app_include_js, ["/assets/versandbote/js/versandbote.js"])
+		self.assertTrue((APP / "public" / "js" / "versandbote.js").is_file())
+		self.assertEqual(hooks.extend_bootinfo, ["versandbote.desk.boot"])
 
 	def test_the_app_brings_the_doctypes_of_the_target_model(self):
 		self.assertEqual(

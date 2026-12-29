@@ -12,6 +12,7 @@ from contextlib import contextmanager
 
 import frappe
 
+from versandbote import presets
 from versandbote.tests.pdfs import minimal_pdf
 
 
@@ -66,6 +67,8 @@ MESSAGE = "<p>Dear {{ doc.customer_name }}, please find invoice {{ doc.name }} o
 PRINT_FORMAT = "Versandbote Invoice Print"
 CONTACT = "accounts-payable@example.com"
 STORED_FIELD = "invoice_pdf"
+DIRECT_DEBIT = "Muster Lastschrift"
+TRANSFER = "Muster Überweisung"
 POSTING_DATE = "2026-03-02"
 DUE_DATE = "2026-03-16"
 PDF = minimal_pdf("An invented hybrid invoice with its embedded e-invoice")
@@ -128,23 +131,29 @@ def make_email_account(name: str, email: str) -> str:
 	return name
 
 
-def make_stored_field() -> None:
-	"""The attach field the stored PDF of an invoice lies in."""
+def make_direct_debit_declaration() -> None:
+	"""The check Forderungsbote adds to Mode of Payment and the mandate it adds to Sales Invoice, made here in its
+	place, and a mode of payment of each kind."""
 	from frappe.custom.doctype.custom_field.custom_field import create_custom_field
 
-	if not frappe.db.exists("Custom Field", f"Sales Invoice-{STORED_FIELD}"):
+	if not frappe.db.exists("Custom Field", "Mode of Payment-sepa_direct_debit"):
+		create_custom_field(
+			"Mode of Payment",
+			{"fieldname": "sepa_direct_debit", "label": "SEPA Direct Debit", "fieldtype": "Check"},
+		)
+	if not frappe.db.exists("Custom Field", "Sales Invoice-sepa_mandate"):
 		create_custom_field(
 			"Sales Invoice",
 			{
-				"fieldname": STORED_FIELD,
-				"label": "Invoice PDF",
-				"fieldtype": "Attach",
-				"allow_on_submit": 1,
-				"read_only": 1,
-				"no_copy": 1,
-				"print_hide": 1,
-				"insert_after": "amended_from",
+				"fieldname": "sepa_mandate",
+				"label": "SEPA Mandate",
+				"fieldtype": "Data",
+				"insert_after": "customer",
 			},
+		)
+	for mode, collected in ((DIRECT_DEBIT, 1), (TRANSFER, 0)):
+		make(
+			"Mode of Payment", mode, {"mode_of_payment": mode, "type": "Bank", "sepa_direct_debit": collected}
 		)
 
 
@@ -194,12 +203,19 @@ def make_data() -> None:
 		},
 	)
 	template(TEMPLATE)
-	make_stored_field()
+	presets.make_stored_field()
+	make_direct_debit_declaration()
 	frappe.db.commit()  # nosemgrep: frappe-manual-commit -- the guard compares against a committed state
 
 
 def invoice(
-	company: str = COMPANY, contact: str | None = CONTACT, *, submit: bool = True, rate: float = 1190.0
+	company: str = COMPANY,
+	contact: str | None = CONTACT,
+	*,
+	submit: bool = True,
+	rate: float = 1190.0,
+	mode: str | None = None,
+	mandate: str | None = None,
 ):
 	"""A Sales Invoice of the customer, submitted unless asked otherwise."""
 	document = frappe.get_doc(
@@ -217,6 +233,15 @@ def invoice(
 			"ignore_pricing_rule": 1,
 			"contact_email": contact,
 			"items": [{"item_code": ITEM, "qty": 1, "rate": rate}],
+			"payment_schedule": [
+				{
+					"due_date": DUE_DATE,
+					"invoice_portion": 100,
+					"payment_amount": rate,
+					"mode_of_payment": mode,
+				}
+			],
+			"sepa_mandate": mandate,
 		}
 	).insert(ignore_permissions=True)
 	if submit:
