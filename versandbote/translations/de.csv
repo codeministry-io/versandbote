@@ -7,3 +7,144 @@ Documentation,Dokumentation
 Report a Problem,Fehler melden
 Community (Matrix),Community (Matrix)
 Disclaimer,Haftungsausschluss
+Dispatches,Versände
+Rules,Versandregeln
+Send Again,Erneut senden
+Dispatch,Versand
+Dispatch Rule,Versandregel
+The record of one sending of a document.,Der Datensatz eines Versands eines Dokuments.
+"Which documents are sent when, through which channel, to whom and with what.","Welche Dokumente wann, über welchen Kanal, an wen und womit versendet werden."
+Document Type,Dokumenttyp
+Document,Dokument
+Channel,Kanal
+Status,Status
+Waiting,Wartet
+Queued,In Warteschlange
+Sent,Versendet
+Failed,Fehlgeschlagen
+Queued On,Übergeben am
+Sent On,Versendet am
+Attempts,Versuche
+Recipients,Empfänger
+BCC,BCC
+Sender Account,Absenderkonto
+Message,Nachricht
+Subject,Betreff
+What Was Sent,Was versendet wurde
+Attachments,Anhänge
+"One line per attachment: its SHA-256 and its file name, as sha256sum writes them.","Eine Zeile je Anhang: sein SHA-256 und sein Dateiname, wie sha256sum sie schreibt."
+Content Hash,Inhalts-Hash
+"The SHA-256 over subject, message and the hashes of the attachments.","Der SHA-256 über Betreff, Nachricht und die Hashes der Anhänge."
+Files,Dateien
+Reference Type,Referenztyp
+Reference,Referenz
+Error,Fehler
+Rule Key,Regelschlüssel
+Title,Titel
+The name the lists and the form of a document show for this rule.,"Der Name, den die Listen und das Formular eines Dokuments für diese Regel zeigen."
+Event,Ereignis
+Submit,Buchen
+Manual,Von Hand
+Submit: sent once the document is submitted. Manual: sent when a person or another app asks for it.,"Buchen: versendet, sobald das Dokument gebucht ist. Von Hand: versendet, wenn eine Person oder eine andere App es verlangt."
+Disabled,Deaktiviert
+Condition,Bedingung
+Company,Unternehmen
+Only documents of this company; empty: every company. For document types with a field Company.,Nur Dokumente dieses Unternehmens; leer: jedes Unternehmen. Für Dokumenttypen mit einem Feld Unternehmen.
+"A Python expression on doc, such as not doc.is_return; empty: every document.","Ein Python-Ausdruck über doc, etwa not doc.is_return; leer: jedes Dokument."
+Channel and Recipients,Kanal und Empfänger
+How the document is sent; the installed apps offer the channels.,Wie das Dokument versendet wird; die installierten Apps bieten die Kanäle an.
+Recipients From,Empfänger aus
+Contact of the Document,Kontakt des Dokuments
+Document Field,Feld des Dokuments
+Fixed Addresses,Feste Adressen
+Recipient Field,Empfängerfeld
+The field of the document that holds the recipient.,"Das Feld des Dokuments, das den Empfänger enthält."
+Fixed Recipients,Feste Empfänger
+One address per line.,Eine Adresse je Zeile.
+"Addresses that get a blind copy, one per line.","Adressen, die eine Blindkopie erhalten, eine je Zeile."
+E-Mail,E-Mail
+The outgoing e-mail account that sends.,"Das ausgehende E-Mail-Konto, das versendet."
+E-Mail Template,E-Mail-Vorlage
+Subject and text; they may use the fields of the document.,Betreff und Text; sie dürfen die Felder des Dokuments verwenden.
+Attachment,Anhang
+Stored File from Field,Gespeicherte Datei aus Feld
+All Stored Attachments,Alle gespeicherten Anhänge
+Print Format,Druckformat
+None,Keiner
+"Stored File from Field: the file stored in a field of the document at submit, never a new print.","Gespeicherte Datei aus Feld: die Datei, die beim Buchen in einem Feld des Dokuments gespeichert wurde, nie ein neuer Ausdruck."
+Attachment Field,Anhangfeld
+The attach field of the document that holds the stored file.,"Das Anhangfeld des Dokuments, das die gespeicherte Datei enthält."
+The event Submit needs a document type that can be submitted.,"Das Ereignis Buchen braucht einen Dokumenttyp, der sich buchen lässt."
+The condition is no Python expression.,Die Bedingung ist kein Python-Ausdruck.
+No installed app offers this channel.,Keine installierte App bietet diesen Kanal an.
+Choose a text field of the document type that holds the recipient.,"Wählen Sie ein Textfeld des Dokumenttyps, das den Empfänger enthält."
+Enter at least one fixed recipient.,Geben Sie mindestens einen festen Empfänger ein.
+A fixed recipient is no e-mail address.,Ein fester Empfänger ist keine E-Mail-Adresse.
+A BCC address is no e-mail address.,Eine BCC-Adresse ist keine E-Mail-Adresse.
+Choose the e-mail account that sends.,"Wählen Sie das E-Mail-Konto, das versendet."
+Choose the e-mail template of subject and text.,Wählen Sie die E-Mail-Vorlage für Betreff und Text.
+Choose an attach field of the document type that holds the stored file.,"Wählen Sie ein Anhangfeld des Dokumenttyps, das die gespeicherte Datei enthält."
+Choose the print format of the attachment.,Wählen Sie das Druckformat des Anhangs.
+Name either a rule or a channel.,Nennen Sie entweder eine Regel oder einen Kanal.
+A sending by a rule takes nothing but the rule.,Ein Versand nach einer Regel nimmt nichts außer der Regel.
+The rule is disabled.,Die Regel ist deaktiviert.
+The rule is for another document type.,Die Regel gilt für einen anderen Dokumenttyp.
+The condition of the rule does not hold for this document.,Die Bedingung der Regel gilt für dieses Dokument nicht.
+The document has no recipient for this sending.,Das Dokument hat keinen Empfänger für diesen Versand.
+A recipient is no e-mail address.,Ein Empfänger ist keine E-Mail-Adresse.
+An attachment is not attached to the document.,Ein Anhang hängt nicht am Dokument.
+This channel sends to a dispatch target; name one.,Dieser Kanal sendet an ein Versandziel; nennen Sie eines.
+The e-mail account does not send e-mails.,Das E-Mail-Konto versendet keine E-Mails.
+"The e-mail queue took no message, for example because every recipient unsubscribed.","Die E-Mail-Warteschlange hat keine Nachricht angenommen, etwa weil sich jeder Empfänger abgemeldet hat."
+The stored file is not attached yet.,Die gespeicherte Datei hängt noch nicht an.
+The condition of the rule cannot be evaluated: {0},Die Bedingung der Regel lässt sich nicht auswerten: {0}
+A channel has no valid name.,Ein Kanal hat keinen gültigen Namen.
+A channel has no label.,Ein Kanal hat keine Bezeichnung.
+A channel does not say whether it uses a dispatch target.,"Ein Kanal sagt nicht, ob er ein Versandziel nutzt."
+A channel lacks a function of the contract.,Einem Kanal fehlt eine Funktion des Vertrags.
+Two apps offer a channel of the same name.,Zwei Apps bieten einen Kanal gleichen Namens an.
+The channel answered the sending in a form Versandbote does not know.,"Der Kanal hat auf den Versand in einer Form geantwortet, die Versandbote nicht kennt."
+The channel answered the status in a form Versandbote does not know.,"Der Kanal hat den Status in einer Form gemeldet, die Versandbote nicht kennt."
+The channel answered the contact in a form Versandbote does not know.,"Der Kanal hat den Kontakt in einer Form gemeldet, die Versandbote nicht kennt."
+Only Versandbote writes a dispatch.,Nur Versandbote schreibt einen Versand.
+A dispatch is a record and is never deleted.,Ein Versand ist ein Datensatz und wird nie gelöscht.
+Only a failed dispatch is sent again.,Nur ein fehlgeschlagener Versand wird erneut gesendet.
+Document Type,Dokumenttyp,Dispatch
+Document,Dokument,Dispatch
+Dispatch Rule,Versandregel,Dispatch
+Channel,Kanal,Dispatch
+Status,Status,Dispatch
+Queued On,Übergeben am,Dispatch
+Sent On,Versendet am,Dispatch
+Attempts,Versuche,Dispatch
+Recipients,Empfänger,Dispatch
+BCC,BCC,Dispatch
+Sender Account,Absenderkonto,Dispatch
+Message,Nachricht,Dispatch
+Subject,Betreff,Dispatch
+What Was Sent,Was versendet wurde,Dispatch
+Attachments,Anhänge,Dispatch
+Content Hash,Inhalts-Hash,Dispatch
+Files,Dateien,Dispatch
+Reference Type,Referenztyp,Dispatch
+Reference,Referenz,Dispatch
+Error,Fehler,Dispatch
+Rule Key,Regelschlüssel,Dispatch
+Title,Titel,Dispatch Rule
+Document Type,Dokumenttyp,Dispatch Rule
+Event,Ereignis,Dispatch Rule
+Disabled,Deaktiviert,Dispatch Rule
+Condition,Bedingung,Dispatch Rule
+Company,Unternehmen,Dispatch Rule
+Channel and Recipients,Kanal und Empfänger,Dispatch Rule
+Channel,Kanal,Dispatch Rule
+Recipients From,Empfänger aus,Dispatch Rule
+Recipient Field,Empfängerfeld,Dispatch Rule
+Fixed Recipients,Feste Empfänger,Dispatch Rule
+BCC,BCC,Dispatch Rule
+E-Mail,E-Mail,Dispatch Rule
+Sender Account,Absenderkonto,Dispatch Rule
+E-Mail Template,E-Mail-Vorlage,Dispatch Rule
+Attachment,Anhang,Dispatch Rule
+Attachment Field,Anhangfeld,Dispatch Rule
+Print Format,Druckformat,Dispatch Rule

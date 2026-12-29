@@ -1,0 +1,243 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "creation": "2026-12-29 12:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "title",
+  "document_type",
+  "column_break_general",
+  "event",
+  "disabled",
+  "condition_section",
+  "company",
+  "column_break_condition",
+  "condition",
+  "recipients_section",
+  "channel",
+  "recipient_source",
+  "recipient_field",
+  "recipients",
+  "column_break_recipients",
+  "bcc",
+  "email_section",
+  "sender_account",
+  "column_break_email",
+  "email_template",
+  "attachment_section",
+  "attachment_source",
+  "column_break_attachment",
+  "attachment_field",
+  "print_format"
+ ],
+ "fields": [
+  {
+   "fieldname": "title",
+   "fieldtype": "Data",
+   "label": "Title",
+   "reqd": 1,
+   "in_list_view": 1,
+   "description": "The name the lists and the form of a document show for this rule."
+  },
+  {
+   "fieldname": "document_type",
+   "fieldtype": "Link",
+   "label": "Document Type",
+   "options": "DocType",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "column_break_general",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "event",
+   "fieldtype": "Select",
+   "label": "Event",
+   "options": "Submit\nManual",
+   "default": "Submit",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "description": "Submit: sent once the document is submitted. Manual: sent when a person or another app asks for it."
+  },
+  {
+   "fieldname": "disabled",
+   "fieldtype": "Check",
+   "label": "Disabled",
+   "default": "0",
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "condition_section",
+   "fieldtype": "Section Break",
+   "label": "Condition"
+  },
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "Company",
+   "options": "Company",
+   "description": "Only documents of this company; empty: every company. For document types with a field Company."
+  },
+  {
+   "fieldname": "column_break_condition",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "condition",
+   "fieldtype": "Code",
+   "label": "Condition",
+   "options": "PythonExpression",
+   "description": "A Python expression on doc, such as not doc.is_return; empty: every document."
+  },
+  {
+   "fieldname": "recipients_section",
+   "fieldtype": "Section Break",
+   "label": "Channel and Recipients"
+  },
+  {
+   "fieldname": "channel",
+   "fieldtype": "Autocomplete",
+   "label": "Channel",
+   "default": "email",
+   "reqd": 1,
+   "description": "How the document is sent; the installed apps offer the channels."
+  },
+  {
+   "fieldname": "recipient_source",
+   "fieldtype": "Select",
+   "label": "Recipients From",
+   "options": "Contact of the Document\nDocument Field\nFixed Addresses",
+   "default": "Contact of the Document",
+   "reqd": 1
+  },
+  {
+   "fieldname": "recipient_field",
+   "fieldtype": "Autocomplete",
+   "label": "Recipient Field",
+   "depends_on": "eval:doc.recipient_source==\"Document Field\"",
+   "description": "The field of the document that holds the recipient."
+  },
+  {
+   "fieldname": "recipients",
+   "fieldtype": "Small Text",
+   "label": "Fixed Recipients",
+   "depends_on": "eval:doc.recipient_source==\"Fixed Addresses\"",
+   "description": "One address per line."
+  },
+  {
+   "fieldname": "column_break_recipients",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "bcc",
+   "fieldtype": "Small Text",
+   "label": "BCC",
+   "description": "Addresses that get a blind copy, one per line."
+  },
+  {
+   "fieldname": "email_section",
+   "fieldtype": "Section Break",
+   "label": "E-Mail",
+   "depends_on": "eval:doc.channel==\"email\""
+  },
+  {
+   "fieldname": "sender_account",
+   "fieldtype": "Link",
+   "label": "Sender Account",
+   "options": "Email Account",
+   "description": "The outgoing e-mail account that sends."
+  },
+  {
+   "fieldname": "column_break_email",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "email_template",
+   "fieldtype": "Link",
+   "label": "E-Mail Template",
+   "options": "Email Template",
+   "description": "Subject and text; they may use the fields of the document."
+  },
+  {
+   "fieldname": "attachment_section",
+   "fieldtype": "Section Break",
+   "label": "Attachment"
+  },
+  {
+   "fieldname": "attachment_source",
+   "fieldtype": "Select",
+   "label": "Attachment",
+   "options": "Stored File from Field\nAll Stored Attachments\nPrint Format\nNone",
+   "default": "Stored File from Field",
+   "reqd": 1,
+   "description": "Stored File from Field: the file stored in a field of the document at submit, never a new print."
+  },
+  {
+   "fieldname": "column_break_attachment",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "attachment_field",
+   "fieldtype": "Autocomplete",
+   "label": "Attachment Field",
+   "depends_on": "eval:doc.attachment_source==\"Stored File from Field\"",
+   "description": "The attach field of the document that holds the stored file."
+  },
+  {
+   "fieldname": "print_format",
+   "fieldtype": "Link",
+   "label": "Print Format",
+   "options": "Print Format",
+   "depends_on": "eval:doc.attachment_source==\"Print Format\""
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-29 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Versandbote",
+ "name": "Dispatch Rule",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "permlevel": 0,
+   "read": 1,
+   "report": 1,
+   "role": "Versandbote Manager",
+   "create": 1,
+   "write": 1,
+   "delete": 1
+  },
+  {
+   "permlevel": 0,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "create": 1,
+   "write": 1,
+   "delete": 1
+  },
+  {
+   "permlevel": 0,
+   "read": 1,
+   "report": 1,
+   "role": "Accounts Manager"
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "autoname": "hash",
+ "naming_rule": "Random",
+ "title_field": "title",
+ "show_title_field_in_link": 1,
+ "track_changes": 1,
+ "description": "Which documents are sent when, through which channel, to whom and with what."
+}

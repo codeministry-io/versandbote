@@ -21,7 +21,7 @@ Part of [ERP-Germany](https://github.com/encircle360-oss/erp-germany), the free 
 
 </div>
 
-> **Status: in development, not yet fit for use.** The app installs and shows its workspace; it sends nothing yet. What exists is listed under [State](#state).
+> **Status: in development, not yet fit for use.** Rules send documents by e-mail and record every dispatch; nothing of it has been in productive use. What exists is listed under [State](#state).
 
 ## What Versandbote does
 
@@ -31,7 +31,7 @@ Versandbote is meant to send any document of ERPNext through a channel and to ke
 
 ## State
 
-**Status: in development, not yet fit for use.** Version 0.1.0 is not released yet. The app installs on a site with ERPNext 16, shows its workspace with the block "About Versandbote", and is removed again without leaving anything behind; in the CI it is installed on a fresh site, migrated twice, tested there and removed again. What other apps will be able to rely on is decided in the [Interfaces](docs/en/interfaces.md), each with its state.
+**Status: in development, not yet fit for use.** Version 0.1.0 is not released yet. Rules (Dispatch Rule) send a document when it is submitted or on request, through the built-in e-mail channel with Frappe's e-mail queue and the chosen account, to the contact of the document, to a field of it or to fixed addresses, with a stored file, all stored attachments or a print format; every sending leaves a Dispatch with its recipients, its text, the hash of each attachment and a status that follows the queue. A submit never fails because of a sending, a rule sends a document once, a failed sending is sent again by hand, and a sending waits for a stored file that is not there yet ([Sending](docs/en/sending.md)). Other apps send through `versandbote.api.send` and register channels through a hook ([Interfaces](docs/en/interfaces.md)). In the CI the app is installed on a fresh site, migrated twice, tested there and removed again.
 
 ## Requirements
 
@@ -62,6 +62,7 @@ Versandbote requires only ERPNext and imports no other app; it is meant to work 
 
 - [Documentation](docs/en/index.md): the overview of every page
 - [Architecture](docs/en/architecture.md): responsibility, place in the family and parts of the app
+- [Sending](docs/en/sending.md): rules, dispatches, the e-mail channel, status and sending again
 - [Interfaces](docs/en/interfaces.md): what other apps may rely on, what Versandbote reads and what it changes on a site
 - [Development](docs/en/development.md): set-up, tests, linters and translations
 - [Disclaimer](docs/en/disclaimer.md): no warranty, no legal or tax advice, responsibility for every document sent
