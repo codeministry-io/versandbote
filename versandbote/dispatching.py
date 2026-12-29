@@ -260,8 +260,7 @@ def rendered(rule, document) -> tuple[str, str]:
 		return document.get_title() or document.name, ""
 	template = frappe.get_doc("Email Template", rule.email_template)
 	context = {**document.as_dict(), **template_context(document)}
-	body = template.response_html if template.use_html else template.response
-	return frappe.render_template(template.subject, context), frappe.render_template(body or "", context)
+	return template.get_formatted_subject(context), template.get_formatted_response(context) or ""
 
 
 def compose_from_rule(dispatch, rule, document, channel) -> tuple[dict, list]:
