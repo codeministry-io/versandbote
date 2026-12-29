@@ -121,7 +121,8 @@ class ChannelWithTargetTest(IntegrationTestCase):
 			"Sales Invoice", document.name, channel="example_upload", subject="x", target=made.name
 		)
 		self.assertEqual(
-			(dispatch.status, dispatch.target, dispatch.recipients), ("Sent", made.name, document.name)
+			(dispatch.status, dispatch.target, dispatch.recipients[0].address),
+			("Sent", made.name, document.name),
 		)
 		(message,) = channels.CHANNEL.handed
 		self.assertEqual(message["target"], made.name)
