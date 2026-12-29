@@ -9,6 +9,7 @@
   "document_name",
   "rule",
   "channel",
+  "target",
   "origin",
   "column_break_document",
   "status",
@@ -77,6 +78,13 @@
    "fieldname": "channel",
    "fieldtype": "Data",
    "label": "Channel",
+   "read_only": 1
+  },
+  {
+   "fieldname": "target",
+   "fieldtype": "Link",
+   "label": "Dispatch Target",
+   "options": "Dispatch Target",
    "read_only": 1
   },
   {

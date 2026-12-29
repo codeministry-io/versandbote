@@ -1,0 +1,154 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "creation": "2026-12-29 12:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "title",
+  "channel",
+  "column_break_general",
+  "disabled",
+  "endpoint_section",
+  "base_url",
+  "column_break_endpoint",
+  "authentication",
+  "header_name",
+  "username",
+  "token_url",
+  "client_id",
+  "scope",
+  "secret"
+ ],
+ "fields": [
+  {
+   "fieldname": "title",
+   "fieldtype": "Data",
+   "label": "Title",
+   "reqd": 1,
+   "in_list_view": 1,
+   "description": "The name rules and dispatches show for this target."
+  },
+  {
+   "fieldname": "channel",
+   "fieldtype": "Autocomplete",
+   "label": "Channel",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "description": "The channel that sends to this target."
+  },
+  {
+   "fieldname": "column_break_general",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "disabled",
+   "fieldtype": "Check",
+   "label": "Disabled",
+   "default": "0",
+   "in_standard_filter": 1,
+   "description": "Nothing is sent to a disabled target."
+  },
+  {
+   "fieldname": "endpoint_section",
+   "fieldtype": "Section Break",
+   "label": "Endpoint"
+  },
+  {
+   "fieldname": "base_url",
+   "fieldtype": "Data",
+   "label": "Base URL",
+   "reqd": 1,
+   "in_list_view": 1,
+   "description": "The address the channel sends to, with scheme, host and port, such as https://archive.example.com; the channel sends only to addresses at or below it."
+  },
+  {
+   "fieldname": "column_break_endpoint",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "authentication",
+   "fieldtype": "Select",
+   "label": "Authentication",
+   "options": "No Authentication\nHeader Secret\nBasic\nOAuth2 Client Credentials",
+   "default": "No Authentication",
+   "reqd": 1,
+   "description": "How the channel proves itself to the endpoint."
+  },
+  {
+   "fieldname": "header_name",
+   "fieldtype": "Data",
+   "label": "Header Name",
+   "depends_on": "eval:doc.authentication==\"Header Secret\"",
+   "description": "The header that carries the secret, such as Authorization."
+  },
+  {
+   "fieldname": "username",
+   "fieldtype": "Data",
+   "label": "Username",
+   "depends_on": "eval:doc.authentication==\"Basic\""
+  },
+  {
+   "fieldname": "token_url",
+   "fieldtype": "Data",
+   "label": "Token URL",
+   "depends_on": "eval:doc.authentication==\"OAuth2 Client Credentials\"",
+   "description": "The address that issues the access token."
+  },
+  {
+   "fieldname": "client_id",
+   "fieldtype": "Data",
+   "label": "Client ID",
+   "depends_on": "eval:doc.authentication==\"OAuth2 Client Credentials\""
+  },
+  {
+   "fieldname": "scope",
+   "fieldtype": "Data",
+   "label": "Scope",
+   "depends_on": "eval:doc.authentication==\"OAuth2 Client Credentials\""
+  },
+  {
+   "fieldname": "secret",
+   "fieldtype": "Password",
+   "label": "Secret",
+   "depends_on": "eval:doc.authentication!=\"No Authentication\"",
+   "description": "The header value, the password or the client secret; it is stored encrypted and shown in no list."
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-29 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Versandbote",
+ "name": "Dispatch Target",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "permlevel": 0,
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "report": 1,
+   "role": "Versandbote Manager"
+  },
+  {
+   "permlevel": 0,
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "report": 1,
+   "role": "System Manager"
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "autoname": "hash",
+ "naming_rule": "Random",
+ "title_field": "title",
+ "show_title_field_in_link": 1,
+ "track_changes": 1,
+ "description": "An endpoint a channel sends to, with the way it authenticates and the encrypted secret it uses."
+}
