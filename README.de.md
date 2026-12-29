@@ -1,4 +1,4 @@
-<!-- translated from README.md sha256 fac35cf19d69111f1ad977b32aa0061ffdd4fe8396bf2e995299f99032b7295d -->
+<!-- translated from README.md sha256 c67e0fcd6cdc8a0de9f08efbcbcde54cf0363fd249cdad72c8e5070716262066 -->
 <div align="center">
 
 <img src="docs/bilder/versandbote-logo.svg" alt="Das Zeichen von Versandbote: ein Brief auf dem Weg" width="96">
@@ -65,7 +65,7 @@ Versandbote setzt nur ERPNext voraus und importiert keine andere App; mit den Ap
 - [Architektur](docs/de/architecture.md): Zuständigkeit, Platz in der Familie und Teile der App
 - [Schnittstellen](docs/de/interfaces.md): worauf sich andere Apps verlassen dürfen, was Versandbote liest und was es auf einer Site ändert
 - [Entwicklung](docs/de/development.md): Einrichtung, Tests, Linter und Übersetzungen
-- [Haftungsausschluss](docs/de/disclaimer.md): ohne Gewähr, keine Rechtsberatung, Verantwortung für jedes versendete Dokument
+- [Haftungsausschluss](docs/de/disclaimer.md): ohne Gewähr, keine Rechts- oder Steuerberatung, Verantwortung für jedes versendete Dokument
 - [Änderungen](CHANGELOG.de.md)
 - [Mitwirken](CONTRIBUTING.md), [Hinweise für Coding-Agenten](AGENTS.md), [Sicherheit](SECURITY.md)
 
@@ -110,7 +110,7 @@ Für Einführung, Betrieb, Schulung oder die Einrichtung deines Versands: **hell
 
 ## Haftungsausschluss
 
-Versandbote wird ohne jede Gewährleistung und, soweit das Gesetz es erlaubt, ohne Haftung bereitgestellt (Abschnitte 15 und 16 der [Lizenz](LICENSE)). Versandbote ist Software, keine Rechtsberatung. Wer sie betreibt, bleibt für jedes versendete Dokument, seinen Empfänger und seinen Inhalt verantwortlich und für den Nachweis seines Zugangs. Versandbote steht vor 1.0 und ist noch nicht produktiv im Einsatz. Was das im Einzelnen heißt, steht im [Haftungsausschluss](docs/de/disclaimer.md).
+Versandbote wird ohne jede Gewährleistung und, soweit das Gesetz es erlaubt, ohne Haftung bereitgestellt (Abschnitte 15 und 16 der [Lizenz](LICENSE)). Versandbote ist Software, keine Rechts- oder Steuerberatung. Wer sie betreibt, bleibt für jedes versendete Dokument, seinen Empfänger und seinen Inhalt verantwortlich und für den Nachweis seines Zugangs. Versandbote steht vor 1.0 und ist noch nicht produktiv im Einsatz. Was das im Einzelnen heißt, steht im [Haftungsausschluss](docs/de/disclaimer.md).
 
 Versandbote ist kein Angebot der Frappe Technologies Pvt. Ltd. ERPNext ist eine Marke der Frappe Technologies Pvt. Ltd. Versandbote steht mit ihr nicht in Verbindung.
 

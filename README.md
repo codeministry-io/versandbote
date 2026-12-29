@@ -64,7 +64,7 @@ Versandbote requires only ERPNext and imports no other app; it is meant to work 
 - [Architecture](docs/en/architecture.md): responsibility, place in the family and parts of the app
 - [Interfaces](docs/en/interfaces.md): what other apps may rely on, what Versandbote reads and what it changes on a site
 - [Development](docs/en/development.md): set-up, tests, linters and translations
-- [Disclaimer](docs/en/disclaimer.md): no warranty, no legal advice, responsibility for every document sent
+- [Disclaimer](docs/en/disclaimer.md): no warranty, no legal or tax advice, responsibility for every document sent
 - [Changelog](CHANGELOG.md)
 - [Contributing](CONTRIBUTING.md), [Notes for coding agents](AGENTS.md), [Security](SECURITY.md)
 
@@ -109,7 +109,7 @@ For introduction, operation, training or the set-up of your sending: **hello@enc
 
 ## Disclaimer
 
-Versandbote is provided without any warranty and, as far as the law allows, without liability (sections 15 and 16 of the [licence](LICENSE)). Versandbote is software, not legal advice. Whoever runs it remains responsible for every document sent, its recipient and its content, and for the proof of its delivery. Versandbote is before 1.0 and not yet in productive use. What this means in detail is in the [Disclaimer](docs/en/disclaimer.md).
+Versandbote is provided without any warranty and, as far as the law allows, without liability (sections 15 and 16 of the [licence](LICENSE)). Versandbote is software, not legal or tax advice. Whoever runs it remains responsible for every document sent, its recipient and its content, and for the proof of its delivery. Versandbote is before 1.0 and not yet in productive use. What this means in detail is in the [Disclaimer](docs/en/disclaimer.md).
 
 Versandbote is not an offer of Frappe Technologies Pvt. Ltd. ERPNext is a trademark of Frappe Technologies Pvt. Ltd. Versandbote is not affiliated with it.
 

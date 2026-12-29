@@ -1,4 +1,4 @@
-<!-- translated from docs/en/disclaimer.md sha256 c9361b95670ba3913b4662a2335eb1f15e000d042f8a152923c49a2eba6c1d63 -->
+<!-- translated from docs/en/disclaimer.md sha256 d1c9a8aad5a08af36a6b21add58618c95f3f5fe8f8df6ca11a8917055fb76914 -->
 # Haftungsausschluss
 
 [English](../en/disclaimer.md)
@@ -9,9 +9,9 @@ Versandbote ist freie Software der encircle360 GmbH und aller Mitwirkenden unter
 
 Versandbote wird „wie besehen“ und ohne jede Gewährleistung bereitgestellt, soweit das Gesetz es erlaubt (Abschnitt 15 der Lizenz, „Disclaimer of Warranty“). Die Maintainer, die encircle360 GmbH und alle Mitwirkenden haften nicht für Schäden, die aus der Nutzung oder der Unmöglichkeit der Nutzung entstehen, soweit das Gesetz es erlaubt (Abschnitt 16 der Lizenz, „Limitation of Liability“). Das gilt insbesondere für ein Dokument, das den falschen Empfänger, niemanden oder seinen Empfänger zu spät erreicht, für eine deshalb versäumte Frist und für die Kosten einer Berichtigung.
 
-## Keine Rechtsberatung
+## Keine Rechts- oder Steuerberatung
 
-Versandbote ist Software, keine Rechtsberatung, und ersetzt keine Beratung. Ob ein Dokument per E-Mail versendet werden darf, ob der Empfänger dem zugestimmt hat und welche Form und welchen Zugangsnachweis ein Fall braucht, entscheidet das Unternehmen, am besten mit seiner Beratung.
+Versandbote ist Software, keine Rechts- oder Steuerberatung, und ersetzt keine Beratung. Ob ein Dokument per E-Mail versendet werden darf, ob der Empfänger dem zugestimmt hat und welche Form und welchen Zugangsnachweis ein Fall braucht, entscheidet das Unternehmen, am besten mit seiner Rechts- und Steuerberatung.
 
 ## Verantwortung für jedes versendete Dokument
 

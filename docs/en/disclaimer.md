@@ -8,9 +8,9 @@ Versandbote is free software by encircle360 GmbH and all contributors under the 
 
 Versandbote is provided "as is" and without any warranty, as far as the law allows (section 15 of the licence, "Disclaimer of Warranty"). The maintainers, encircle360 GmbH and all contributors are not liable for damage that arises from the use or the impossibility of the use, as far as the law allows (section 16 of the licence, "Limitation of Liability"). This applies in particular to a document that reaches the wrong recipient, reaches nobody or reaches its recipient late, to a deadline missed for that reason, and to the costs of a correction.
 
-## No legal advice
+## No legal or tax advice
 
-Versandbote is software, not legal advice, and replaces no advice. Whether a document may be sent by e-mail, whether the recipient agreed to it, and which form and proof of delivery a case needs, the company decides, best with its advisers.
+Versandbote is software, not legal or tax advice, and replaces no advice. Whether a document may be sent by e-mail, whether the recipient agreed to it, and which form and proof of delivery a case needs, the company decides, best with its legal and tax advisers.
 
 ## Responsibility for every document sent
 

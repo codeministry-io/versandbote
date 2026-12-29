@@ -1,4 +1,4 @@
-<!-- translated from docs/en/index.md sha256 adfc2bcf2091e48ab3e6d7f89e666b669f5078ed7f7c1459fba1bc6d66701d07 -->
+<!-- translated from docs/en/index.md sha256 a92b18c26535d479aceb592dd14454fe8e90235f95341ac80bce36f3c5b04e2a -->
 # Dokumentation von Versandbote
 
 [English](../en/index.md)
@@ -9,7 +9,7 @@ Versandbote ist eine Frappe-App für ERPNext 16, die jedes Dokument über einen 
 
 - [Architektur](architecture.md): wofür die App zuständig ist, wie sie gegliedert ist und wie sie neben den anderen Apps der Familie steht.
 - [Schnittstellen](interfaces.md): worauf sich andere Apps verlassen dürfen, was Versandbote von anderen Apps liest und was es auf einer Site ändert, mit dem Stand jeder Schnittstelle.
-- [Haftungsausschluss](disclaimer.md): ohne Gewähr, keine Rechtsberatung und die Verantwortung für jedes versendete Dokument.
+- [Haftungsausschluss](disclaimer.md): ohne Gewähr, keine Rechts- oder Steuerberatung und die Verantwortung für jedes versendete Dokument.
 - [Entwicklung](development.md): wie die Tests und Linter laufen, wie die Übersetzungen im Gleichschritt bleiben und wie eine Änderung nach `main` kommt.
 
 ## Stand
