@@ -11,7 +11,9 @@ import frappe
 APP = "versandbote"
 MODULE = "Versandbote"
 BLOCK = "Über Versandbote"
-DOCTYPES = ()
+DOCTYPES = ("Dispatch Rule", "Dispatch")
+ROLE = "Versandbote Manager"
+SWEEP = "versandbote.dispatching.sweep"
 
 
 def check_the_site_with_the_app():
@@ -23,11 +25,42 @@ def check_the_site_with_the_app():
 	assert frappe.db.count("Dock", {"app": APP}) == 1
 	assert frappe.db.count("Custom HTML Block", {"name": BLOCK}) == 1
 	assert sorted(frappe.get_all("DocType", filters={"module": MODULE}, pluck="name")) == sorted(DOCTYPES)
+	assert frappe.db.count("Role", {"name": ROLE}) == 1
+	assert frappe.db.get_value("Scheduled Job Type", {"method": SWEEP}, "cron_format") == "*/5 * * * *"
+	unique = frappe.db.sql("show index from `tabDispatch` where Column_name = 'rule_key'", as_dict=True)
+	assert [row.Non_unique for row in unique] == [0], unique
 
 
 def leave_records_on_the_site():
-	"""Before the removal: what the app made and the removal has to take away."""
-	assert frappe.db.exists("Custom HTML Block", BLOCK)
+	"""Before the removal: a dispatch of an invoice with a PDF kept for it, and a user with the role of the app, so
+	that the removal has to take them away."""
+	from versandbote import api
+	from versandbote.tests import helpers
+
+	helpers.make_data()
+	helpers.make_user("versandbote-manager@example.com", [ROLE])
+	document = helpers.invoice()
+	dispatch = api.send(
+		"Sales Invoice",
+		document.name,
+		channel="email",
+		recipients=["a@example.com"],
+		subject="x",
+		ignore_permissions=True,
+	)
+	frappe.get_doc(
+		{
+			"doctype": "File",
+			"file_name": "kept.pdf",
+			"content": b"%PDF-1.7 kept",
+			"is_private": 1,
+			"attached_to_doctype": "Dispatch",
+			"attached_to_name": dispatch.name,
+		}
+	).insert(ignore_permissions=True)
+	frappe.db.commit()  # nosemgrep: frappe-manual-commit -- a step of its own between two bench commands
+	assert frappe.db.exists("Dispatch", dispatch.name)
+	assert frappe.db.exists("Has Role", {"role": ROLE})
 
 
 def check_the_site_without_the_app():
@@ -42,6 +75,11 @@ def check_the_site_without_the_app():
 	for doctype in DOCTYPES:
 		assert not frappe.db.exists("DocType", doctype), doctype
 		assert not frappe.db.table_exists(doctype), doctype
+		assert not frappe.db.exists("File", {"attached_to_doctype": doctype}), doctype
+		assert not frappe.db.exists("Version", {"ref_doctype": doctype}), doctype
+	assert not frappe.db.exists("Role", ROLE)
+	assert not frappe.db.exists("Has Role", {"role": ROLE})
+	assert not frappe.db.exists("Scheduled Job Type", {"method": ["like", "versandbote.%"]})
 
 	from frappe.desk.doctype.dock.dock import resolve_app_dock
 
