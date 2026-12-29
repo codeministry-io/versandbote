@@ -1,0 +1,24 @@
+{
+ "app": "versandbote",
+ "creation": "2026-12-29 12:00:00.000000",
+ "docstatus": 0,
+ "doctype": "Dock",
+ "idx": 0,
+ "items": [
+  {
+   "added": 0,
+   "hidden": 0,
+   "icon": "versandbote-soft",
+   "link_to": "Versandbote",
+   "link_type": "Sidebar",
+   "title": "Versandbote"
+  }
+ ],
+ "modified": "2026-12-29 12:00:00.000000",
+ "modified_by": "Administrator",
+ "mount_on": "erpnext",
+ "name": "versandbote",
+ "owner": "Administrator",
+ "standard": 1,
+ "user": ""
+}

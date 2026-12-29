@@ -1,0 +1,17 @@
+app_name = "versandbote"
+app_title = "Versandbote"
+app_publisher = "encircle360 GmbH"
+app_description = "Sends documents from ERPNext through a channel and keeps a record of every dispatch"
+app_email = "oss@encircle360.com"
+app_license = "AGPL-3.0-or-later"
+
+required_apps = ["frappe/erpnext"]
+
+# The icon of the module on the rail of ERPNext (dock/versandbote) and in the header of its sidebar.
+app_include_icons = ["/assets/versandbote/icons/module-icons.svg"]
+
+# The block Über Versandbote at the bottom of the workspace is a Custom HTML Block, which has no module; bench
+# migrate imports it anew each time, and removing the app removes it (install.after_uninstall).
+fixtures = [{"dt": "Custom HTML Block", "filters": [["name", "=", "Über Versandbote"]]}]
+
+after_uninstall = ["versandbote.install.after_uninstall"]
