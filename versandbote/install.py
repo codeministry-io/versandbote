@@ -8,13 +8,16 @@ the scheduled job of the sweep with its log."""
 
 import frappe
 
+from versandbote import messages
 from versandbote.about import BLOCK
 
 APP = "versandbote"
 SIDEBAR = "Versandbote"
 MANAGER_ROLE = "Versandbote Manager"
 ROLES = (MANAGER_ROLE,)
-DOCTYPES = ("Dispatch Rule", "Dispatch")
+DOCTYPES = ("Dispatch Rule", "Dispatch", "Dispatch Recipient", "Dispatch Attachment", "Dispatch Attempt")
+# The key of the site configuration that allows removing the app while dispatches exist.
+REMOVE_DISPATCHES = "versandbote_remove_dispatches"
 
 
 def after_install():
@@ -34,8 +37,12 @@ def ensure_roles():
 
 
 def before_uninstall():
-	"""The PDFs rendered for dispatches go while their DocType still exists: Frappe notes the deletion of a file in the
-	timeline of the document it is attached to, which it cannot load once the table is dropped."""
+	"""Removing the app is refused while dispatches exist, unless the site configuration says so: a dispatch may be a
+	record a company has to keep. The PDFs rendered for dispatches go while their DocType still exists, because Frappe
+	notes the deletion of a file in the timeline of the document it is attached to."""
+	count = frappe.db.count("Dispatch")
+	if count and not frappe.conf.get(REMOVE_DISPATCHES):
+		frappe.throw(frappe._(messages.UNINSTALL_REFUSED).format(count))
 	for doctype in DOCTYPES:
 		for file in frappe.get_all("File", filters={"attached_to_doctype": doctype}, pluck="name"):
 			frappe.delete_doc("File", file, ignore_permissions=True, force=True)

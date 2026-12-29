@@ -2,11 +2,13 @@
 
 A rule with the event Submit records a Dispatch with the status Waiting in the transaction of the submit and schedules
 its sending for after the commit, so that the submit never waits for a channel and never fails because of one; the
-unique rule key of the Dispatch lets a rule record one dispatch per document only. The job hands the message to the
-channel inside a savepoint: what the channel queued and the new status of the Dispatch are written together, and a
-failure of the channel is rolled back to the savepoint and recorded as Failed. A stored file that is not attached yet
-leaves the Dispatch Waiting; the File that brings it, or the sweep every five minutes, schedules it again. The sweep
-also follows the status of what the channels queued."""
+unique rule key of the Dispatch lets a rule record one dispatch per document only. Every hand-over checks the rule and
+the document again: a disabled rule, a rule that no longer holds, a cancelled document or a draft end the dispatch as
+Not Sent with the reason. The job hands the message to the channel inside a savepoint: what the channel queued and the
+new status of the Dispatch are written together, and a failure of the channel is rolled back to the savepoint and
+recorded as Failed. Each hand-over is one attempt of the Dispatch; sending a failed dispatch again goes only to the
+recipients the channel has not reported as sent. The sweep every five minutes hands over what waits and follows the
+status of what the channels queued, one dispatch per transaction."""
 
 import frappe
 from frappe import _
@@ -14,30 +16,67 @@ from frappe.utils import now_datetime, strip_html
 
 from versandbote import messages
 from versandbote.channels import contract, registry
-from versandbote.core import fingerprint, rules
+from versandbote.core import fingerprint, rules, texts
 from versandbote.core import status as dispatch_status
-from versandbote.core.addresses import invalid_emails, lines, split
+from versandbote.core.addresses import invalid_emails, split
 
 DISPATCH = "Dispatch"
 RULE = "Dispatch Rule"
 JOB = "versandbote.dispatching.process"
 SWEEP_BATCH = 200
 ERROR_TITLE = "Versandbote"
+RULE_ORIGIN = "Rule"
+REQUEST_ORIGIN = "Request"
+SEND_AGAIN_ORIGIN = "Send Again"
+KINDS = (("To", "recipients"), ("CC", "cc"), ("BCC", "bcc"))
 
 
 class NotReady(Exception):
 	"""The stored file a rule attaches is not attached to the document yet."""
 
 
+class Ended(Exception):
+	"""The rule or the document no longer allows the sending; `code` is a key of messages.SEND_PROBLEMS."""
+
+	def __init__(self, code: str):
+		super().__init__(code)
+		self.code = code
+
+
 def refusal(code: str, *arguments) -> frappe.ValidationError:
 	return frappe.ValidationError(_(messages.SEND_PROBLEMS[code]).format(*arguments))
 
 
-def rule_applies(rule, document) -> bool:
+def values_of(document) -> frappe._dict:
+	"""A copy of the values of a document, which a condition reads; changing it changes nothing of the document."""
+	values = frappe._dict(document.as_dict(no_nulls=False))
+	for key, value in values.items():
+		if isinstance(value, list):
+			values[key] = [frappe._dict(row) for row in value]
+	return values
+
+
+def rule_holds(rule, document) -> bool:
 	if rule.company and document.get("company") != rule.company:
 		return False
+	if document.get("is_return") and not rule.include_returns:
+		return False
 	condition = (rule.condition or "").strip()
-	return not condition or bool(frappe.safe_eval(condition, None, {"doc": document}))
+	return not condition or bool(frappe.safe_eval(condition, None, {"doc": values_of(document)}))
+
+
+def end_reason(document, rule) -> str | None:
+	"""Why a dispatch must not be handed over any more, or None."""
+	if document.docstatus == 2:
+		return "document_cancelled"
+	if document.meta.is_submittable and document.docstatus == 0:
+		return "document_draft"
+	if rule is not None:
+		if rule.disabled:
+			return "rule_disabled"
+		if not rule_holds(rule, document):
+			return "rule_does_not_apply"
+	return None
 
 
 def write(dispatch) -> None:
@@ -56,20 +95,45 @@ def new_record(document, channel: str, **values):
 			"document_name": document.name,
 			"channel": channel,
 			"status": dispatch_status.WAITING,
-			"attempts": 0,
 			**values,
 		}
 	)
 
 
+def existing(rule: str, document, *, lock: bool = False) -> str | None:
+	"""The dispatch of a rule for a document. A locking read sees what another transaction committed meanwhile."""
+	return frappe.db.get_value(
+		DISPATCH, {"rule_key": fingerprint.rule_key(rule, document.doctype, document.name)}, for_update=lock
+	)
+
+
 def record_for_rule(rule, document):
-	"""The Waiting Dispatch of a rule for a document; None when the rule made one before."""
-	key = fingerprint.rule_key(rule.name, document.doctype, document.name)
-	if frappe.db.exists(DISPATCH, {"rule_key": key}):
+	"""The Waiting Dispatch of a rule for a document; None when the rule made one before. The row of the document is
+	locked first, so that two requests for the same document take turns and the second finds the first one's dispatch."""
+	frappe.db.get_value(document.doctype, document.name, "name", for_update=True)
+	if existing(rule.name, document, lock=True):
 		return None
-	dispatch = new_record(document, rule.channel, rule=rule.name, rule_key=key)
-	write(dispatch)
+	dispatch = new_record(
+		document,
+		rule.channel,
+		rule=rule.name,
+		rule_key=fingerprint.rule_key(rule.name, document.doctype, document.name),
+		origin=RULE_ORIGIN,
+		**extra_values(rule),
+	)
+	savepoint = f"versandbote_{frappe.generate_hash(length=8)}"
+	frappe.db.savepoint(savepoint)
+	try:
+		write(dispatch)
+	except frappe.DuplicateEntryError, frappe.UniqueValidationError:
+		frappe.db.rollback(save_point=savepoint)
+		return None
 	return dispatch
+
+
+def extra_values(rule) -> dict:
+	"""Values of a new dispatch that come from its rule besides the rule itself."""
+	return {}
 
 
 def schedule(dispatch: str) -> None:
@@ -77,8 +141,8 @@ def schedule(dispatch: str) -> None:
 
 
 def on_submit(document, method=None) -> None:
-	"""The hook on the submit of any document: a Waiting Dispatch for each rule of its type with the event Submit whose
-	condition holds. A rule that cannot be evaluated is logged and never fails the submit."""
+	"""The hook on the submit of any document: a Waiting Dispatch for each rule of its type with the event Submit that
+	holds for it. A rule that cannot be evaluated is logged and never fails the submit."""
 	record_event(document, rules.SUBMIT)
 
 
@@ -94,7 +158,7 @@ def record_event(document, event: str) -> list[str]:
 		frappe.db.savepoint(savepoint)
 		try:
 			rule = frappe.get_doc(RULE, name)
-			if not rule_applies(rule, document):
+			if not rule_holds(rule, document):
 				continue
 			dispatch = record_for_rule(rule, document)
 		except Exception:
@@ -133,43 +197,67 @@ def on_file_inserted(file, method=None) -> None:
 		schedule(name)
 
 
+def _each_on_its_own(names: list[str], step) -> None:
+	"""Runs a step for each dispatch in a transaction of its own, so that one dispatch that fails or waits for a lock
+	neither holds the locks of the others nor stops them."""
+	for name in names:
+		try:
+			step(name)
+			frappe.db.commit()  # nosemgrep: frappe-manual-commit -- one dispatch per transaction in the sweep
+		except Exception:
+			frappe.db.rollback()
+			frappe.log_error(title=ERROR_TITLE, reference_doctype=DISPATCH, reference_name=name)
+
+
 def sweep() -> None:
 	"""Every five minutes: the Waiting dispatches once more, and the status of what the channels queued."""
-	for name in frappe.get_all(
+	_each_on_its_own(waiting_to_hand_over(), process)
+	_each_on_its_own(
+		frappe.get_all(
+			DISPATCH,
+			filters={"status": dispatch_status.QUEUED},
+			pluck="name",
+			order_by="modified asc",
+			limit=SWEEP_BATCH,
+		),
+		follow,
+	)
+
+
+def waiting_to_hand_over() -> list[str]:
+	return frappe.get_all(
 		DISPATCH,
 		filters={"status": dispatch_status.WAITING},
 		pluck="name",
 		order_by="modified asc",
 		limit=SWEEP_BATCH,
-	):
-		process(name)
-	follow()
-
-
-def follow() -> None:
-	queued = frappe.get_all(
-		DISPATCH,
-		filters={"status": dispatch_status.QUEUED},
-		fields=["name", "channel", "reference_type", "reference_name"],
-		order_by="modified asc",
-		limit=SWEEP_BATCH,
 	)
-	for row in queued:
-		try:
-			found = contract.check_status(
-				registry.channel(row.channel).status(row.reference_type, row.reference_name)
-			)
-		except Exception:
-			frappe.log_error(title=ERROR_TITLE, reference_doctype=DISPATCH, reference_name=row.name)
-			continue
-		if found is None or found["status"] == dispatch_status.QUEUED:
-			continue
-		dispatch = frappe.get_doc(DISPATCH, row.name)
-		dispatch.status = found["status"]
-		if found["status"] == dispatch_status.SENT:
-			dispatch.sent_on = now_datetime()
-		dispatch.error = found["error"]
-		write(dispatch)
+
+
+def follow(name: str) -> None:
+	"""The status the channel reports for the last attempt of a Queued dispatch, for it and for its recipients."""
+	if frappe.db.get_value(DISPATCH, name, "status", for_update=True) != dispatch_status.QUEUED:
+		return
+	dispatch = frappe.get_doc(DISPATCH, name)
+	attempt = dispatch.attempts[-1] if dispatch.attempts else None
+	if attempt is None:
+		return
+	found = contract.check_status(
+		registry.channel(dispatch.channel).status(attempt.reference_type, attempt.reference_name)
+	)
+	if found is None or found["status"] == dispatch_status.QUEUED:
+		return
+	for row in dispatch.recipients:
+		state = found["recipients"].get((row.address or "").lower())
+		if state and row.status != dispatch_status.SENT:
+			row.status = state
+	attempt.status = found["status"]
+	attempt.error = found["error"]
+	dispatch.status = found["status"]
+	dispatch.error = found["error"]
+	if found["status"] == dispatch_status.SENT:
+		dispatch.sent_on = now_datetime()
+	write(dispatch)
 
 
 def file_content(file) -> bytes:
@@ -177,24 +265,25 @@ def file_content(file) -> bytes:
 	return content.encode("utf-8") if isinstance(content, str) else content
 
 
+def stored_file(rule, document):
+	"""The file stored in the attach field of the rule, attached to the document; NotReady while there is none."""
+	url = document.get(rule.attachment_field)
+	found = url and frappe.get_all(
+		"File",
+		filters={"file_url": url, "attached_to_doctype": document.doctype, "attached_to_name": document.name},
+		pluck="name",
+		order_by="creation desc, name desc",
+		limit=1,
+	)
+	if not found:
+		raise NotReady
+	return frappe.get_doc("File", found[0])
+
+
 def stored_files(rule, document) -> list:
 	source = rule.attachment_source
 	if source == rules.STORED_FILE:
-		url = document.get(rule.attachment_field)
-		found = url and frappe.get_all(
-			"File",
-			filters={
-				"file_url": url,
-				"attached_to_doctype": document.doctype,
-				"attached_to_name": document.name,
-			},
-			pluck="name",
-			order_by="creation desc, name desc",
-			limit=1,
-		)
-		if not found:
-			raise NotReady
-		return [frappe.get_doc("File", found[0])]
+		return [stored_file(rule, document)]
 	if source == rules.ALL_FILES:
 		return [
 			frappe.get_doc("File", name)
@@ -250,55 +339,88 @@ def recipients_of(rule, document, channel) -> tuple[str, ...]:
 	return contract.check_contact(channel.contact(document))
 
 
+def formatted_of(document) -> dict:
+	"""The values of the document as the desk shows them, such as an amount with its currency."""
+	found = {}
+	for field in document.meta.fields:
+		if field.fieldtype in frappe.model.table_fields or field.fieldtype in frappe.model.no_value_fields:
+			continue
+		try:
+			found[field.fieldname] = document.get_formatted(field.fieldname)
+		except Exception:
+			found[field.fieldname] = document.get(field.fieldname)
+	found["name"] = document.name
+	return found
+
+
 def template_context(document) -> dict:
-	"""The values a template may use besides the fields of the document: `doc` itself."""
-	return {"doc": document}
+	"""What a template may use: `doc`, the values of the document, and `formatted`, the same values formatted."""
+	return {"doc": texts.frozen(values_of(document)), "formatted": texts.frozen(formatted_of(document))}
 
 
 def rendered(rule, document) -> tuple[str, str]:
-	if not rule.email_template:
-		return document.get_title() or document.name, ""
-	template = frappe.get_doc("Email Template", rule.email_template)
-	context = {**document.as_dict(), **template_context(document)}
-	return template.get_formatted_subject(context), template.get_formatted_response(context) or ""
+	try:
+		context = template_context(document)
+		subject = texts.render(rule.subject or document.get_title() or document.name, context, html=False)
+		return subject, texts.render(rule.message, context, html=True)
+	except texts.TextError as error:
+		raise frappe.ValidationError(_(messages.TEXT_PROBLEMS[error.code]).format(error.detail)) from error
 
 
 def compose_from_rule(dispatch, rule, document, channel) -> tuple[dict, list]:
-	recipients = recipients_of(rule, document, channel)
-	subject, body = rendered(rule, document)
+	addresses = {
+		"recipients": recipients_of(rule, document, channel),
+		"cc": split(rule.cc),
+		"bcc": split(rule.bcc),
+	}
 	files = stored_files(rule, document)
 	if rule.attachment_source == rules.PRINT_FORMAT:
 		files.append(print_file(document, rule.print_format, dispatch))
+	subject, body = rendered(rule, document)
 	values = {
-		"recipients": recipients,
-		"bcc": split(rule.bcc),
+		**addresses,
 		"subject": subject,
 		"message": body,
 		"sender_account": rule.sender_account or None,
+		"sender_name": rule.sender_name or None,
 	}
 	return values, files
 
 
 def compose_from_record(dispatch) -> tuple[dict, list]:
+	addresses = {
+		field: tuple(row.address for row in dispatch.recipients if row.kind == kind) for kind, field in KINDS
+	}
 	values = {
-		"recipients": split(dispatch.recipients),
-		"bcc": split(dispatch.bcc),
+		**addresses,
 		"subject": dispatch.subject or "",
 		"message": dispatch.message or "",
 		"sender_account": dispatch.sender_account or None,
+		"sender_name": None,
 	}
-	return values, [frappe.get_doc("File", name) for name in (dispatch.files or "").split()]
+	return values, [frappe.get_doc("File", row.file) for row in dispatch.attachments]
+
+
+def already_sent(dispatch) -> set[str]:
+	return {(row.address or "").lower() for row in dispatch.recipients if row.status == dispatch_status.SENT}
 
 
 def message_for(dispatch, channel, values: dict, files: list) -> dict:
 	if not values["recipients"]:
 		raise refusal("no_recipient")
-	if channel.name == rules.EMAIL and invalid_emails(values["recipients"] + values["bcc"]):
+	if channel.name == rules.EMAIL and invalid_emails(values["recipients"] + values["cc"] + values["bcc"]):
 		raise refusal("recipient_invalid")
-	attachments = [
-		{"file": file.name, "file_name": file.file_name, "sha256": fingerprint.digest(file_content(file))}
-		for file in files
-	]
+	attachments = []
+	for file in files:
+		content = file_content(file)
+		attachments.append(
+			{
+				"file": file.name,
+				"file_name": file.file_name,
+				"sha256": fingerprint.digest(content),
+				"size": len(content),
+			}
+		)
 	return {
 		"dispatch": dispatch.name,
 		"document_type": dispatch.document_type,
@@ -309,69 +431,122 @@ def message_for(dispatch, channel, values: dict, files: list) -> dict:
 	}
 
 
-def keep_message(dispatch, message: dict) -> None:
-	"""What the Dispatch keeps of the message it hands over."""
+def keep_message(dispatch, message: dict, sent: set[str]) -> None:
+	"""What the Dispatch keeps of the message: recipients, text and attachments exactly as composed."""
 	digests = [attachment["sha256"] for attachment in message["attachments"]]
-	dispatch.update(
-		{
-			"recipients": lines(message["recipients"]),
-			"bcc": lines(message["bcc"]),
-			"subject": message["subject"],
-			"message": message["message"],
-			"sender_account": message["sender_account"],
-			"attachments": fingerprint.attachment_lines(
-				(attachment["sha256"], attachment["file_name"]) for attachment in message["attachments"]
-			),
-			"files": "\n".join(attachment["file"] for attachment in message["attachments"]),
-			"content_hash": fingerprint.content_hash(message["subject"], message["message"], digests),
-		}
+	dispatch.subject = message["subject"]
+	dispatch.message = message["message"]
+	dispatch.sender_account = message["sender_account"]
+	dispatch.content_hash = fingerprint.content_hash(message["subject"], message["message"], digests)
+	dispatch.set("recipients", [])
+	for kind, field in KINDS:
+		for address in message[field]:
+			state = dispatch_status.SENT if address.lower() in sent else dispatch_status.QUEUED
+			dispatch.append("recipients", {"kind": kind, "address": address, "status": state})
+	dispatch.set("attachments", [])
+	for attachment in message["attachments"]:
+		dispatch.append(
+			"attachments",
+			{key: attachment[key] for key in ("file", "file_name", "sha256", "size")},
+		)
+
+
+def without(message: dict, sent: set[str]) -> dict:
+	"""The message without the recipients the channel reported as sent in an earlier attempt."""
+	return message | {
+		field: tuple(a for a in message[field] if a.lower() not in sent) for _kind, field in KINDS
+	}
+
+
+def end(dispatch, code: str) -> None:
+	reason = _(messages.SEND_PROBLEMS[code])
+	dispatch.status = dispatch_status.NOT_SENT
+	dispatch.error = reason
+	dispatch.append(
+		"attempts", {"attempted_on": now_datetime(), "status": dispatch_status.NOT_SENT, "error": reason}
 	)
-
-
-def fail(dispatch, error: Exception) -> None:
-	dispatch.status = dispatch_status.FAILED
-	dispatch.error = dispatch_status.short_error(strip_html(str(error))) or type(error).__name__
-	dispatch.attempts = (dispatch.attempts or 0) + 1
 	write(dispatch)
 
 
+def fail(dispatch, error: Exception) -> None:
+	text = dispatch_status.short_error(strip_html(str(error))) or type(error).__name__
+	dispatch.status = dispatch_status.FAILED
+	dispatch.error = text
+	dispatch.append(
+		"attempts",
+		{
+			"attempted_on": now_datetime(),
+			"status": dispatch_status.FAILED,
+			"error": text,
+			"content_hash": dispatch.content_hash,
+		},
+	)
+	write(dispatch)
+
+
+def document_and_rule(dispatch):
+	document = frappe.get_doc(dispatch.document_type, dispatch.document_name)
+	rule = frappe.get_doc(RULE, dispatch.rule) if dispatch.rule else None
+	return document, rule
+
+
 def hand_over(dispatch) -> None:
-	"""Hands a Dispatch to its channel and records the outcome: Queued or Sent with the channel's reference, Waiting
-	for a stored file, or Failed with the error. It never raises for a failure of the channel or of the document."""
+	"""Hands a Dispatch to its channel and records the outcome as one attempt: Queued or Sent with the channel's
+	reference, Waiting for a stored file, Not Sent when the rule or the document no longer allows it, or Failed with
+	the error. It never raises for a failure of the channel or of the document."""
 	savepoint = f"versandbote_{frappe.generate_hash(length=8)}"
 	frappe.db.savepoint(savepoint)
 	try:
+		document, rule = document_and_rule(dispatch)
+		reason = end_reason(document, rule)
+		if reason:
+			raise Ended(reason)
 		channel = registry.channel(dispatch.channel)
-		if dispatch.rule:
-			document = frappe.get_doc(dispatch.document_type, dispatch.document_name)
-			values, files = compose_from_rule(
-				dispatch, frappe.get_doc(RULE, dispatch.rule), document, channel
-			)
+		if rule is not None:
+			values, files = compose_from_rule(dispatch, rule, document, channel)
 		else:
 			values, files = compose_from_record(dispatch)
 		message = message_for(dispatch, channel, values, files)
-		keep_message(dispatch, message)
-		sent = contract.check_sent(channel.send(message))
+		sent_before = already_sent(dispatch)
+		keep_message(dispatch, message, sent_before)
+		remaining = without(message, sent_before)
+		sent = contract.check_sent(channel.send(remaining)) if remaining["recipients"] else None
 	except NotReady:
 		frappe.db.rollback(save_point=savepoint)
 		dispatch.status = dispatch_status.WAITING
 		write(dispatch)
+		return
+	except Ended as ended:
+		frappe.db.rollback(save_point=savepoint)
+		end(dispatch, ended.code)
 		return
 	except Exception as error:
 		frappe.db.rollback(save_point=savepoint)
 		fail(dispatch, error)
 		return
 	moment = now_datetime()
+	status = sent["status"] if sent else dispatch_status.SENT
 	dispatch.update(
 		{
-			"status": sent["status"],
-			"reference_type": sent["reference_type"],
-			"reference_name": sent["reference_name"],
-			"sender_account": sent["sender_account"] or dispatch.sender_account,
+			"status": status,
+			"sender_account": (sent and sent["sender_account"]) or dispatch.sender_account,
+			"communication": (sent and sent["communication"]) or dispatch.communication,
 			"queued_on": moment,
-			"sent_on": moment if sent["status"] == dispatch_status.SENT else None,
+			"sent_on": moment if status == dispatch_status.SENT else None,
 			"error": None,
-			"attempts": (dispatch.attempts or 0) + 1,
 		}
+	)
+	if status == dispatch_status.SENT:
+		for row in dispatch.recipients:
+			row.status = dispatch_status.SENT
+	dispatch.append(
+		"attempts",
+		{
+			"attempted_on": moment,
+			"status": status,
+			"reference_type": sent and sent["reference_type"],
+			"reference_name": sent and sent["reference_name"],
+			"content_hash": dispatch.content_hash,
+		},
 	)
 	write(dispatch)

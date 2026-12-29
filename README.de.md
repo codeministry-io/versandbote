@@ -1,4 +1,4 @@
-<!-- translated from README.md sha256 ad2e717dccd3b2ad1fa8c09230edd56b795ad8146bafd7737eca1625f10cab7c -->
+<!-- translated from README.md sha256 c8c8b12f3853742955d535b13fa5fbd0dbe7bf20175184c5783df73ef8c9b485 -->
 <div align="center">
 
 <img src="docs/bilder/versandbote-logo.svg" alt="Das Zeichen von Versandbote: ein Brief auf dem Weg" width="96">
@@ -32,7 +32,7 @@ Der Name folgt der Benennung ihrer Schwesterprojekte.
 
 ## Stand
 
-**Status: in Entwicklung, noch nicht einsatzfähig.** Version 0.1.0 ist noch nicht veröffentlicht. Versandregeln versenden ein Dokument beim Buchen oder auf Anfrage über den eingebauten E-Mail-Kanal mit der E-Mail-Warteschlange von Frappe und dem gewählten Konto, an den Kontakt des Dokuments, an ein Feld davon oder an feste Adressen, mit einer gespeicherten Datei, allen gespeicherten Anhängen oder einem Druckformat; jeder Versand hinterlässt einen Versanddatensatz mit Empfängern, Text, dem Hash jedes Anhangs und einem Status, der der Warteschlange folgt. Das Buchen schlägt nie wegen eines Versands fehl, eine Regel versendet ein Dokument einmal, ein fehlgeschlagener Versand wird von Hand erneut gesendet, und ein Versand wartet auf eine gespeicherte Datei, die noch nicht da ist ([Versand](docs/de/sending.md)). Andere Apps versenden über `versandbote.api.send` und melden Kanäle über einen Hook an ([Schnittstellen](docs/de/interfaces.md)). In der CI wird die App auf einer frischen Site installiert, zweimal migriert, dort getestet und wieder entfernt.
+**Status: in Entwicklung, noch nicht einsatzfähig.** Version 0.1.0 ist noch nicht veröffentlicht. Versandregeln versenden ein Dokument beim Buchen oder auf Anfrage über den eingebauten E-Mail-Kanal mit der E-Mail-Warteschlange von Frappe und dem gewählten Konto, an den Kontakt des Dokuments, an ein Feld davon oder an feste Adressen, mit einer gespeicherten Datei, allen gespeicherten Anhängen oder einem Druckformat und mit Betreff und Text in der Regel; jeder Versand hinterlässt einen Versanddatensatz mit jedem Empfänger, dem Text, dem Hash jedes Anhangs, jedem Versuch und einem Status, der der Warteschlange folgt, lesbar nur für den, der das Dokument lesen darf. Das Buchen schlägt nie wegen eines Versands fehl, eine Regel versendet ein Dokument einmal, jede Übergabe prüft Regel und Dokument erneut, ein fehlgeschlagener Versand wird von Hand an die fehlgeschlagenen Empfänger erneut gesendet, und ein Versand wartet auf eine gespeicherte Datei, die noch nicht da ist ([Versand](docs/de/sending.md)). Andere Apps versenden über `versandbote.api.send` und melden Kanäle über einen Hook an ([Schnittstellen](docs/de/interfaces.md)). In der CI wird die App auf einer frischen Site installiert, zweimal migriert, dort getestet und wieder entfernt.
 
 ## Voraussetzungen
 

@@ -1,4 +1,4 @@
-<!-- translated from docs/en/sending.md sha256 f68de09bce7ac01a46a855a9b966b4805ba97284527ea5a3b637403f2717c65b -->
+<!-- translated from docs/en/sending.md sha256 f29e0e3bf5ba7d0f420dbb82e191c13ec6ae53967b71f2d0a5a6ead7321676e7 -->
 # Versand
 
 [English](../en/sending.md)
@@ -7,8 +7,9 @@ Diese Seite beschreibt, wie Versandbote ein Dokument versendet: die Regeln, die 
 
 ## Rollen
 
-- **Versandbote Manager** und **System Manager** pflegen die Regeln und senden einen fehlgeschlagenen Versand erneut.
-- **Accounts Manager** liest die Regeln; **Accounts Manager**, **Accounts User** und **Auditor** lesen die Versände.
+- **Versandbote Manager** und **System Manager** pflegen die Regeln und ihre Texte. Nur ein System Manager schreibt die Bedingung einer Regel.
+- Ein **Versand** steht jedem offen, der das Dokument lesen darf, das er festhält, und sonst niemandem: Die Liste zeigt die Versände der Dokumenttypen, die eine Person lesen darf, und das Öffnen eines Versands prüft das Dokument selbst.
+- **Erneut senden**, eines fehlgeschlagenen Versands oder auf Anfrage, ist einem Versandbote Manager oder System Manager vorbehalten, der das Dokument per E-Mail senden darf. Eine andere App ruft die Funktionen der [Schnittstellen](interfaces.md) auf, die das Recht prüfen, das Dokument per E-Mail zu senden.
 - Niemand schreibt oder löscht einen Versand; nur Versandbote schreibt ihn.
 
 ## Eine Regel
@@ -22,27 +23,36 @@ Eine **Versandregel** (Dispatch Rule) sagt, welche Dokumente eines Typs wann, ü
 | Ereignis | **Buchen**: versendet, sobald das Dokument gebucht ist; **Von Hand**: versendet nur, wenn eine Person oder eine andere App es verlangt |
 | Deaktiviert | eine deaktivierte Regel versendet nichts |
 | Unternehmen | nur Dokumente dieses Unternehmens; leer: jedes Unternehmen |
-| Bedingung | ein Python-Ausdruck über `doc`, etwa `not doc.is_return`; leer: jedes Dokument |
+| Auch Rückgaben senden | ohne das Häkchen wird eine Rückgabe, etwa eine Gutschrift aus einer Rechnung, nicht versendet |
+| Bedingung | für Fachleute, nur von einem System Manager geschrieben: ein Python-Ausdruck über eine Kopie der Werte des Dokuments, etwa `doc.grand_total > 0`; leer: jedes Dokument |
 | Kanal | wie das Dokument versendet wird; heute der eingebaute Kanal E-Mail |
-| Empfänger aus | **Kontakt des Dokuments** (bei E-Mail: seine Kontakt-E-Mail, sonst die E-Mail seiner Kontaktperson), **Feld des Dokuments** (ein Textfeld des Dokuments) oder **Feste Adressen** |
-| BCC | Adressen, die eine Blindkopie erhalten |
+| Empfänger aus | **Kontakt des Dokuments** (bei E-Mail: seine Kontakt-E-Mail, sonst die E-Mail seiner Kontaktperson), **Feld des Dokuments** (ein Textfeld des Dokuments, aus einer Liste gewählt) oder **Feste Adressen** |
+| CC, BCC | Adressen, die eine Kopie oder Blindkopie erhalten |
 | Absenderkonto | das ausgehende E-Mail-Konto, das versendet |
-| E-Mail-Vorlage | Betreff und Text; sie verwenden die Felder des Dokuments wie `{{ name }}` und `{{ customer_name }}` und das Dokument selbst als `{{ doc.grand_total }}` |
-| Anhang | **Gespeicherte Datei aus Feld**: die Datei, die in einem Anhangfeld des Dokuments gespeichert ist, nie ein neuer Ausdruck; **Alle gespeicherten Anhänge**: jede Datei, die am Dokument hängt; **Druckformat**: ein PDF des Dokuments in einem Druckformat; **Keiner** |
+| Absendername | der Name, den der Empfänger als Absender sieht; leer: der Name des E-Mail-Kontos |
+| Betreff, Text | die Texte der E-Mail ([Die Texte](#die-texte)) |
+| Anhang | **Gespeicherte Datei aus Feld**: die Datei, die in einem Anhangfeld des Dokuments gespeichert ist, aus einer Liste gewählt, nie ein neuer Ausdruck; **Alle gespeicherten Anhänge**: jede Datei, die am Dokument hängt; **Druckformat**: ein PDF des Dokuments in einem Druckformat; **Keiner** |
 
-Mehrere Regeln dürfen denselben Dokumenttyp beim selben Ereignis versenden, jede mit ihrer Bedingung. Das Speichern lehnt eine Regel ab, die nicht versenden könnte: das Ereignis Buchen bei einem DocType, der sich nicht buchen lässt, eine Bedingung, die kein Python-Ausdruck ist, einen Kanal, den keine App anbietet, ein Empfängerfeld, das keinen Text enthält, einen festen Empfänger oder eine BCC-Adresse, die keine E-Mail-Adresse ist, eine E-Mail-Regel ohne Konto oder Vorlage, ein Anhangfeld, das kein Anhangfeld ist, oder ein fehlendes Druckformat.
+Mehrere Regeln dürfen denselben Dokumenttyp beim selben Ereignis versenden; das Speichern einer Regel warnt, wenn eine andere aktive Regel desselben Typs und Ereignisses dasselbe Dokument versenden kann. Das Speichern lehnt eine Regel ab, die nicht versenden könnte: das Ereignis Buchen bei einem DocType, der sich nicht buchen lässt, eine Bedingung, die kein Python-Ausdruck ist, einen Kanal, den keine App anbietet, ein Empfängerfeld, das keinen Text enthält, eine Adresse, die keine E-Mail-Adresse ist, eine E-Mail-Regel ohne Konto oder Betreff, einen Betreff oder Text, der keine gültige Vorlage ist, ein Anhangfeld, das kein Anhangfeld ist, oder ein fehlendes Druckformat.
+
+## Die Texte
+
+Betreff und Text gehören zur Regel, sodass ein Versandbote Manager sie mit ihr pflegt. Beide sind Jinja-Vorlagen:
+
+- `{{ doc.<feld> }}` ist ein Wert des Dokuments, etwa `{{ doc.name }}` oder `{{ doc.customer_name }}`, und `{{ formatted.<feld> }}` derselbe Wert, wie der Desk ihn zeigt, etwa ein Betrag mit Währung.
+- Der Text ist HTML und steht in einem Codefeld, sodass kein Editor die Vorlage verändert. Jeder eingesetzte Wert wird maskiert: Ein Kundenname mit einem kaufmännischen Und oder einer Klammer erreicht den Empfänger, wie er geschrieben ist, nie als Markup.
+- Der Betreff ist eine Zeile reiner Text.
+- Ein Wert, den das Dokument nicht hat, etwa ein falsch geschriebenes Feld, hält den Versand an: Der Versand schlägt mit dem Namen des Werts fehl, und der Empfänger erhält nie eine E-Mail mit einer leeren Stelle oder mit `{{ x }}`.
+- Die Werte sind eine Kopie, die sich nicht ändern lässt; eine Vorlage kann keine Methoden des Dokuments aufrufen und es nicht ändern.
 
 ## Wenn ein Dokument gebucht wird
 
-1. Das Buchen hält für jede aktive Regel des Dokumenttyps mit dem Ereignis Buchen, deren Unternehmen und Bedingung gelten, einen **Versand** mit dem Status Wartet fest und plant seinen Versand für nach dem Festschreiben. Eine Regel, deren Bedingung sich nicht auswerten lässt, steht im Fehlerprotokoll unter dem Titel Versandbote; das Buchen geht weiter.
-2. Nach dem Festschreiben übergibt ein Hintergrundauftrag den Versand seinem Kanal. Der E-Mail-Kanal stellt die Nachricht mit dem Konto der Regel in die E-Mail-Warteschlange von Frappe; Frappe versendet sie, wiederholt sie und wendet die eigenen Einstellungen der Site zu Fußzeile, Signatur, Nachverfolgung und Abmeldung an.
-3. Der Versand hält die Empfänger fest, Betreff und Text, wie sie versendet wurden, den SHA-256 jedes Anhangs, einen Hash über die ganze Nachricht, den Eintrag der E-Mail-Warteschlange und den Zeitpunkt, und erhält den Status In Warteschlange.
+1. Das Buchen hält für jede aktive Regel des Dokumenttyps mit dem Ereignis Buchen, die für das Dokument gilt, einen **Versand** mit dem Status Wartet fest und plant seinen Versand für nach dem Festschreiben. Eine Regel, deren Bedingung sich nicht auswerten lässt, steht im Fehlerprotokoll unter dem Titel Versandbote; das Buchen geht weiter.
+2. Nach dem Festschreiben übergibt ein Hintergrundauftrag den Versand seinem Kanal. Vorher prüft er erneut: Eine deaktivierte Regel, eine Regel, die nicht mehr gilt, ein storniertes Dokument oder ein Dokument, das nicht gebucht ist, beenden den Versand als **Nicht versendet** mit dem Grund, und es wird nichts versendet.
+3. Der E-Mail-Kanal hält die E-Mail als Kommunikation in der Zeitleiste des Dokuments fest, wie es die Benachrichtigung von Frappe tut, und stellt sie mit dem Konto der Regel und dieser Kommunikation in die E-Mail-Warteschlange von Frappe, sodass eine Antwort dem Dokument zugeordnet wird. Frappe versendet sie, wiederholt sie und wendet die eigenen Einstellungen der Site zu Fußzeile, Signatur, Nachverfolgung und Abmeldung an.
+4. Der Versand hält jeden Empfänger mit seiner Art (An, CC, BCC) fest, Betreff und Text genau so, wie sie der Warteschlange übergeben wurden, jeden Anhang mit Datei, SHA-256 und Größe, einen Hash über die ganze Nachricht und den Versuch mit dem Eintrag der Warteschlange und dem Zeitpunkt. Er erhält den Status In Warteschlange.
 
-Eine Regel versendet ein Dokument **einmal**: Der Versand trägt einen Schlüssel, der für Regel und Dokument eindeutig ist, sodass ein zweiter Auftrag, ein zweites Ereignis oder die Anfrage einer anderen App den vorhandenen Versand findet und nichts erneut versendet.
-
-## Die gespeicherte Datei
-
-Hängt eine Regel eine **Gespeicherte Datei aus Feld** an und ist das Feld nach dem Buchen noch leer, etwa weil das PDF im Hintergrund entsteht, bleibt der Versand im Status Wartet. Er wird versendet, sobald eine Datei an dieses Dokument angehängt wird, und der Durchlauf alle fünf Minuten versucht jeden wartenden Versand erneut. Ein Versand, der dauerhaft wartet, zeigt, dass die Datei nie angekommen ist.
+Eine Regel versendet ein Dokument **einmal**: Der Versand trägt einen Schlüssel, der für Regel und Dokument eindeutig ist, und das Dokument wird gesperrt, während der Versand festgehalten wird, sodass ein zweiter Auftrag, ein zweites Ereignis, zwei Personen, die gleichzeitig klicken, oder die Anfrage einer anderen App den vorhandenen Versand finden und nichts erneut versenden. Ein berichtigtes Dokument ist ein neues Dokument und wird von seiner Regel erneut versendet. Der Empfänger ist der Kontakt zur Zeit des Versands, nicht zur Zeit des Buchens.
 
 ## Status
 
@@ -50,15 +60,27 @@ Hängt eine Regel eine **Gespeicherte Datei aus Feld** an und ist das Feld nach 
 |---|---|
 | Wartet | festgehalten, dem Kanal noch nicht übergeben, oder wartet auf seine gespeicherte Datei |
 | In Warteschlange | dem Kanal übergeben, der ihn noch nicht als versendet gemeldet hat |
-| Versendet | der Kanal hat ihn als versendet gemeldet; bei E-Mail hat die E-Mail-Warteschlange von Frappe ihn versendet |
-| Fehlgeschlagen | er ließ sich nicht übergeben, oder der Kanal hat einen Fehler gemeldet; das Feld Fehler sagt, warum |
+| Versendet | der Kanal hat ihn an jeden Empfänger als versendet gemeldet |
+| Fehlgeschlagen | er ließ sich nicht übergeben, oder der Kanal hat gemeldet, dass er nicht jeden Empfänger erreicht hat; das Feld Fehler sagt, warum |
+| Unbekannt | der eigene Datensatz des Kanals zur Nachricht ist verschwunden, sodass unbekannt ist, ob sie hinausging; er wird nicht zum erneuten Senden angeboten |
+| Nicht versendet | die Regel oder das Dokument erlaubte den Versand nicht mehr; das Feld Fehler sagt, warum |
 
-Der Durchlauf alle fünf Minuten verfolgt die Einträge der E-Mail-Warteschlange: Sent macht den Versand Versendet, und Error nach den eigenen Wiederholungen von Frappe macht ihn Fehlgeschlagen, mit der letzten Zeile des Fehlers. Ein Eintrag der Warteschlange, den es nicht mehr gibt, lässt den Versand fehlschlagen.
+Jeder Empfänger hat seinen eigenen Status. Der Durchlauf alle fünf Minuten verfolgt die Einträge der E-Mail-Warteschlange: Sent macht den Versand Versendet, und Error nach den eigenen Wiederholungen von Frappe markiert jeden Empfänger, den die Nachricht nicht erreicht hat, als Fehlgeschlagen und den Versand als Fehlgeschlagen, mit der letzten Zeile des Fehlers. Ein Eintrag der Warteschlange, den es nicht mehr gibt, macht den Versand Unbekannt. Der Durchlauf behandelt jeden Versand in einer eigenen Transaktion, sodass ein Versand, der fehlschlägt, die anderen nicht aufhält.
+
+## Die gespeicherte Datei
+
+Hängt eine Regel eine **Gespeicherte Datei aus Feld** an und ist das Feld nach dem Buchen noch leer, etwa weil das PDF im Hintergrund entsteht, bleibt der Versand im Status Wartet. Er wird versendet, sobald eine Datei an dieses Dokument angehängt wird, und der Durchlauf alle fünf Minuten versucht jeden wartenden Versand erneut.
 
 ## Erneut senden
 
-Ein fehlgeschlagener Versand lässt das Buchen nie fehlschlagen; der Versand wird als Fehlgeschlagen mit dem Grund festgehalten, etwa ein Dokument ohne Empfänger oder ein Konto, das nicht versendet. Ist die Ursache behoben, übergibt **Erneut senden** am Versand denselben Versand erneut seinem Kanal, neu zusammengestellt aus der Regel und dem Dokument, wie sie jetzt sind. Nur ein fehlgeschlagener Versand lässt sich erneut senden, sodass ein Dokument weiterhin einmal nach seiner Regel versendet wird.
+Ein fehlgeschlagener Versand lässt das Buchen nie fehlschlagen; der Versand wird als Fehlgeschlagen mit dem Grund festgehalten, etwa ein Dokument ohne Empfänger oder ein Konto, das nicht versendet. Ist die Ursache behoben, übergibt **Erneut senden** am Versand denselben Versand erneut seinem Kanal, neu zusammengestellt aus der Regel und dem Dokument, wie sie jetzt sind, und sendet nur an die Empfänger, die der Kanal nicht als versendet gemeldet hat. Jede Übergabe bleibt als Versuch mit Zeitpunkt, Referenz, Status, Fehler und Hash erhalten; ein späterer Versuch überschreibt nie einen früheren. Ein fehlgeschlagener Versand eines Dokuments, das inzwischen storniert ist, endet als Nicht versendet.
+
+**Auf Anfrage erneut senden** versendet ein Dokument absichtlich noch einmal, nachdem sein Versand abgeschlossen ist (Versendet, Fehlgeschlagen, Unbekannt oder Nicht versendet), etwa weil der Kunde die Rechnung noch einmal haben möchte. Es legt einen neuen Versand mit einem Grund an, der angegeben werden muss, verknüpft mit dem ersten.
 
 ## Was ein Versand belegt
 
-Die Anhänge eines Versands sind so geschrieben, wie `sha256sum` sie schreibt, sodass sich eine Datei mit `sha256sum --check` gegen den Datensatz prüfen lässt. Eine E-Mail in der Warteschlange oder eine versendete E-Mail ist keine zugegangene: Der Datensatz zeigt, was dem Kanal übergeben wurde und was der Kanal gemeldet hat ([Haftungsausschluss](disclaimer.md)).
+Der Hash eines Versands umfasst Betreff und Text, wie Versandbote sie der Warteschlange übergeben hat, und den SHA-256 jedes Anhangs in diesem Augenblick. Die E-Mail-Warteschlange fügt danach Fußzeile und Signatur des Kontos hinzu, sodass der Hash nicht die Bytes auf der Leitung umfasst. Eine E-Mail in der Warteschlange oder eine versendete E-Mail ist keine zugegangene: Der Datensatz zeigt, was dem Kanal übergeben wurde und was der Kanal gemeldet hat ([Haftungsausschluss](disclaimer.md)).
+
+## Die App entfernen
+
+Ein Versand kann eine Unterlage sein, die ein Unternehmen aufbewahren muss. Das Entfernen der App wird deshalb abgelehnt, solange es Versände gibt. Exportieren Sie sie zuerst; um die App mit ihnen zu entfernen, setzen Sie `versandbote_remove_dispatches` in der Konfiguration der Site auf 1 (`bench --site <site> set-config versandbote_remove_dispatches 1`).

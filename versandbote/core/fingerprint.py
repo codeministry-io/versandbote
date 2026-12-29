@@ -1,5 +1,7 @@
-"""What a dispatch keeps of what it sent: the SHA-256 of each attachment, written as `sha256sum` writes it, so that a
-downloaded file can be checked against the record with `sha256sum --check`, and one hash over the whole message."""
+"""What a dispatch keeps of what it sent: the SHA-256 of each attachment as it was when it was handed to the channel,
+one hash over subject, text and those attachment hashes, and the key of the one dispatch a rule may make for a
+document. Frappe's e-mail queue adds the footer and the signature of the account to the text afterwards, so the hash
+covers the text as Versandbote handed it over, not the bytes on the wire."""
 
 import hashlib
 import json
@@ -8,11 +10,6 @@ from collections.abc import Iterable
 
 def digest(content: bytes) -> str:
 	return hashlib.sha256(content).hexdigest()
-
-
-def attachment_lines(attachments: Iterable[tuple[str, str]]) -> str:
-	"""One line per attachment of (SHA-256, file name): the hash, two spaces and the file name."""
-	return "\n".join(f"{sha256}  {file_name}" for sha256, file_name in attachments)
 
 
 def content_hash(subject: str, message: str, digests: Iterable[str]) -> str:

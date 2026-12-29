@@ -12,6 +12,7 @@
   "disabled",
   "condition_section",
   "company",
+  "include_returns",
   "column_break_condition",
   "condition",
   "recipients_section",
@@ -20,11 +21,15 @@
   "recipient_field",
   "recipients",
   "column_break_recipients",
+  "cc",
   "bcc",
   "email_section",
   "sender_account",
   "column_break_email",
-  "email_template",
+  "sender_name",
+  "texts_section",
+  "subject",
+  "message",
   "attachment_section",
   "attachment_source",
   "column_break_attachment",
@@ -85,6 +90,13 @@
    "description": "Only documents of this company; empty: every company. For document types with a field Company."
   },
   {
+   "fieldname": "include_returns",
+   "fieldtype": "Check",
+   "label": "Also Send Returns",
+   "default": "0",
+   "description": "Also send a return, such as a credit note made from an invoice. For document types with a field Is Return."
+  },
+  {
    "fieldname": "column_break_condition",
    "fieldtype": "Column Break"
   },
@@ -93,7 +105,8 @@
    "fieldtype": "Code",
    "label": "Condition",
    "options": "PythonExpression",
-   "description": "A Python expression on doc, such as not doc.is_return; empty: every document."
+   "permlevel": 1,
+   "description": "For experts, written by a System Manager: a Python expression on a read-only copy of the values of the document, such as doc.grand_total > 0; empty: every document."
   },
   {
    "fieldname": "recipients_section",
@@ -118,7 +131,7 @@
   },
   {
    "fieldname": "recipient_field",
-   "fieldtype": "Autocomplete",
+   "fieldtype": "Select",
    "label": "Recipient Field",
    "depends_on": "eval:doc.recipient_source==\"Document Field\"",
    "description": "The field of the document that holds the recipient."
@@ -133,6 +146,12 @@
   {
    "fieldname": "column_break_recipients",
    "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "cc",
+   "fieldtype": "Small Text",
+   "label": "CC",
+   "description": "Addresses that get a copy, one per line."
   },
   {
    "fieldname": "bcc",
@@ -158,11 +177,29 @@
    "fieldtype": "Column Break"
   },
   {
-   "fieldname": "email_template",
-   "fieldtype": "Link",
-   "label": "E-Mail Template",
-   "options": "Email Template",
-   "description": "Subject and text; they may use the fields of the document."
+   "fieldname": "sender_name",
+   "fieldtype": "Data",
+   "label": "Sender Name",
+   "description": "The name the recipient sees as the sender; empty: the name of the e-mail account."
+  },
+  {
+   "fieldname": "texts_section",
+   "fieldtype": "Section Break",
+   "label": "Texts"
+  },
+  {
+   "fieldname": "subject",
+   "fieldtype": "Small Text",
+   "label": "Subject",
+   "ignore_xss_filter": 1,
+   "description": "One line; it may use the values of the document, such as {{ doc.name }}."
+  },
+  {
+   "fieldname": "message",
+   "fieldtype": "Code",
+   "label": "Text",
+   "options": "HTML",
+   "description": "HTML; it may use the values of the document, such as {{ doc.customer_name }}, and their formatted form, such as {{ formatted.grand_total }}. Every value is escaped; a value the document does not have stops the sending."
   },
   {
    "fieldname": "attachment_section",
@@ -184,7 +221,7 @@
   },
   {
    "fieldname": "attachment_field",
-   "fieldtype": "Autocomplete",
+   "fieldtype": "Select",
    "label": "Attachment Field",
    "depends_on": "eval:doc.attachment_source==\"Stored File from Field\"",
    "description": "The attach field of the document that holds the stored file."
@@ -208,25 +245,41 @@
   {
    "permlevel": 0,
    "read": 1,
-   "report": 1,
    "role": "Versandbote Manager",
-   "create": 1,
+   "report": 1,
    "write": 1,
+   "create": 1,
    "delete": 1
   },
   {
    "permlevel": 0,
    "read": 1,
-   "report": 1,
    "role": "System Manager",
-   "create": 1,
+   "report": 1,
    "write": 1,
+   "create": 1,
    "delete": 1
   },
   {
    "permlevel": 0,
    "read": 1,
-   "report": 1,
+   "role": "Accounts Manager",
+   "report": 1
+  },
+  {
+   "permlevel": 1,
+   "read": 1,
+   "role": "Versandbote Manager"
+  },
+  {
+   "permlevel": 1,
+   "read": 1,
+   "role": "System Manager",
+   "write": 1
+  },
+  {
+   "permlevel": 1,
+   "read": 1,
    "role": "Accounts Manager"
   }
  ],

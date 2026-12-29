@@ -20,6 +20,10 @@ after_migrate = ["versandbote.install.after_migrate"]
 before_uninstall = ["versandbote.install.before_uninstall"]
 after_uninstall = ["versandbote.install.after_uninstall"]
 
+# A dispatch is open to whoever may read its document, and to nobody else (permissions.py).
+has_permission = {"Dispatch": "versandbote.permissions.has_dispatch_permission"}
+permission_query_conditions = {"Dispatch": "versandbote.permissions.dispatch_query"}
+
 # The submit of any document records the dispatches of the rules of its type and schedules them for after the commit;
 # a file attached to a field of a document may be the stored file a dispatch waits for (dispatching.py).
 doc_events = {

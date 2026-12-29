@@ -1,4 +1,4 @@
-<!-- translated from docs/en/architecture.md sha256 09da324fa671e726403253f01c29f4c06f586e986a7838cce3c4a4b52ea1c49a -->
+<!-- translated from docs/en/architecture.md sha256 dad0eef8b5b52f6b9e37eee57ab4bd288b1d27bb355380d749767cf513a55ff1 -->
 # Architektur
 
 [English](../en/architecture.md)
@@ -21,7 +21,9 @@ Versandbote setzt nur ERPNext voraus. Die App importiert keine andere App der Fa
 - `versandbote/channels/`: der Vertrag eines Kanals (`contract.py`, ohne Frappe), das Verzeichnis, das den Hook `versandbote_channels` liest (`registry.py`), und der eingebaute E-Mail-Kanal (`email.py`).
 - `versandbote/dispatching.py`: der Hook beim Buchen, der Auftrag, der einen Versand seinem Kanal übergibt, der Hook bei einer neuen Datei und der Durchlauf.
 - `versandbote/api.py`: die Funktionen, die andere Apps aufrufen ([Schnittstellen](interfaces.md)); `versandbote/desk.py`: die Methoden, die der Desk aufruft.
-- `versandbote/versandbote/doctype/`: Versandregel und Versand.
+- `versandbote/versandbote/doctype/`: Versandregel, Versand und seine Untertabellen Versandempfänger, Versandanhang und Versandversuch.
+- `versandbote/core/texts.py`: das Erzeugen von Betreff und Text in einer Sandbox, die jeden Wert maskiert (ohne Frappe).
+- `versandbote/permissions.py`: wer einen Versand lesen darf.
 - `versandbote/messages.py`: jede Meldung des Servers (ohne Frappe).
 - `versandbote/install.py`: die Rolle Versandbote Manager und was das Entfernen der App über ihr Modul hinaus wegnimmt.
 - `versandbote/translations/de.csv`: die deutschen Texte der Oberfläche.

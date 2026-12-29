@@ -10,7 +10,8 @@ from collections.abc import Iterable, Mapping
 NAME = re.compile(r"[a-z][a-z0-9_]*")
 CALLABLES = ("send", "status", "contact")
 AFTER_SEND = ("Queued", "Sent")
-AFTER_STATUS = ("Queued", "Sent", "Failed")
+AFTER_STATUS = ("Queued", "Sent", "Failed", "Unknown")
+RECIPIENT_STATUSES = ("Queued", "Sent", "Failed", "Unknown")
 
 
 class ContractError(ValueError):
@@ -60,13 +61,14 @@ def check_sent(result: object) -> dict:
 		raise ContractError("sent_shape", repr(result))
 	if (reference_type is None) != (reference_name is None):
 		raise ContractError("sent_shape", repr(result))
-	if not _optional_text(result.get("sender_account")):
+	if not (_optional_text(result.get("sender_account")) and _optional_text(result.get("communication"))):
 		raise ContractError("sent_shape", repr(result))
 	return {
 		"status": result["status"],
 		"reference_type": reference_type,
 		"reference_name": reference_name,
 		"sender_account": result.get("sender_account"),
+		"communication": result.get("communication"),
 	}
 
 
@@ -79,7 +81,16 @@ def check_status(result: object) -> dict | None:
 	error = result.get("error")
 	if error is not None and not isinstance(error, str):
 		raise ContractError("status_shape", repr(result))
-	return {"status": result["status"], "error": error or None}
+	recipients = result.get("recipients") or {}
+	if not isinstance(recipients, Mapping) or not all(
+		isinstance(address, str) and state in RECIPIENT_STATUSES for address, state in recipients.items()
+	):
+		raise ContractError("status_shape", repr(result))
+	return {
+		"status": result["status"],
+		"error": error or None,
+		"recipients": {address.lower(): state for address, state in recipients.items()},
+	}
 
 
 def check_contact(result: object) -> tuple[str, ...]:

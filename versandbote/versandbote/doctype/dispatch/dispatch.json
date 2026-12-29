@@ -9,27 +9,26 @@
   "document_name",
   "rule",
   "channel",
+  "origin",
   "column_break_document",
   "status",
   "queued_on",
   "sent_on",
-  "attempts",
+  "error",
+  "previous",
+  "reason",
   "recipients_section",
-  "recipients",
-  "bcc",
-  "column_break_recipients",
   "sender_account",
+  "recipients",
   "message_section",
   "subject",
   "message",
+  "communication",
   "attachments_section",
   "attachments",
   "content_hash",
-  "files",
-  "column_break_attachments",
-  "reference_type",
-  "reference_name",
-  "error",
+  "attempts_section",
+  "attempts",
   "rule_key"
  ],
  "fields": [
@@ -66,6 +65,14 @@
    "read_only": 1
   },
   {
+   "fieldname": "origin",
+   "fieldtype": "Select",
+   "label": "Origin",
+   "options": "Rule\nRequest\nE-Mail Dialog\nSend Again",
+   "in_standard_filter": 1,
+   "read_only": 1
+  },
+  {
    "fieldname": "column_break_document",
    "fieldtype": "Column Break"
   },
@@ -73,7 +80,7 @@
    "fieldname": "status",
    "fieldtype": "Select",
    "label": "Status",
-   "options": "Waiting\nQueued\nSent\nFailed",
+   "options": "Waiting\nQueued\nSent\nFailed\nUnknown\nNot Sent",
    "in_list_view": 1,
    "in_standard_filter": 1,
    "read_only": 1
@@ -91,10 +98,22 @@
    "read_only": 1
   },
   {
-   "fieldname": "attempts",
-   "fieldtype": "Int",
-   "label": "Attempts",
-   "default": "0",
+   "fieldname": "error",
+   "fieldtype": "Small Text",
+   "label": "Error",
+   "read_only": 1
+  },
+  {
+   "fieldname": "previous",
+   "fieldtype": "Link",
+   "label": "Sent Again From",
+   "options": "Dispatch",
+   "read_only": 1
+  },
+  {
+   "fieldname": "reason",
+   "fieldtype": "Small Text",
+   "label": "Reason for Sending Again",
    "read_only": 1
   },
   {
@@ -103,26 +122,17 @@
    "label": "Recipients"
   },
   {
-   "fieldname": "recipients",
-   "fieldtype": "Small Text",
-   "label": "Recipients",
-   "read_only": 1
-  },
-  {
-   "fieldname": "bcc",
-   "fieldtype": "Small Text",
-   "label": "BCC",
-   "read_only": 1
-  },
-  {
-   "fieldname": "column_break_recipients",
-   "fieldtype": "Column Break"
-  },
-  {
    "fieldname": "sender_account",
    "fieldtype": "Link",
    "label": "Sender Account",
    "options": "Email Account",
+   "read_only": 1
+  },
+  {
+   "fieldname": "recipients",
+   "fieldtype": "Table",
+   "label": "Recipients",
+   "options": "Dispatch Recipient",
    "read_only": 1
   },
   {
@@ -134,12 +144,22 @@
    "fieldname": "subject",
    "fieldtype": "Small Text",
    "label": "Subject",
+   "ignore_xss_filter": 1,
    "read_only": 1
   },
   {
    "fieldname": "message",
-   "fieldtype": "Text Editor",
-   "label": "Message",
+   "fieldtype": "Code",
+   "label": "Text",
+   "options": "HTML",
+   "description": "The text as it was handed to the channel; the e-mail queue adds the footer and the signature of the account.",
+   "read_only": 1
+  },
+  {
+   "fieldname": "communication",
+   "fieldtype": "Link",
+   "label": "Communication",
+   "options": "Communication",
    "read_only": 1
   },
   {
@@ -149,47 +169,28 @@
   },
   {
    "fieldname": "attachments",
-   "fieldtype": "Code",
+   "fieldtype": "Table",
    "label": "Attachments",
-   "description": "One line per attachment: its SHA-256 and its file name, as sha256sum writes them.",
+   "options": "Dispatch Attachment",
    "read_only": 1
   },
   {
    "fieldname": "content_hash",
    "fieldtype": "Data",
    "label": "Content Hash",
-   "description": "The SHA-256 over subject, message and the hashes of the attachments.",
+   "description": "The SHA-256 over subject, text and the hashes of the attachments, as handed to the channel.",
    "read_only": 1
   },
   {
-   "fieldname": "files",
-   "fieldtype": "Small Text",
-   "label": "Files",
-   "hidden": 1,
-   "read_only": 1
+   "fieldname": "attempts_section",
+   "fieldtype": "Section Break",
+   "label": "Attempts"
   },
   {
-   "fieldname": "column_break_attachments",
-   "fieldtype": "Column Break"
-  },
-  {
-   "fieldname": "reference_type",
-   "fieldtype": "Link",
-   "label": "Reference Type",
-   "options": "DocType",
-   "read_only": 1
-  },
-  {
-   "fieldname": "reference_name",
-   "fieldtype": "Dynamic Link",
-   "label": "Reference",
-   "options": "reference_type",
-   "read_only": 1
-  },
-  {
-   "fieldname": "error",
-   "fieldtype": "Small Text",
-   "label": "Error",
+   "fieldname": "attempts",
+   "fieldtype": "Table",
+   "label": "Attempts",
+   "options": "Dispatch Attempt",
    "read_only": 1
   },
   {
@@ -213,32 +214,19 @@
   {
    "permlevel": 0,
    "read": 1,
-   "report": 1,
-   "role": "Versandbote Manager"
+   "role": "Versandbote Manager",
+   "report": 1
   },
   {
    "permlevel": 0,
    "read": 1,
-   "report": 1,
-   "role": "System Manager"
+   "role": "System Manager",
+   "report": 1
   },
   {
    "permlevel": 0,
    "read": 1,
-   "report": 1,
-   "role": "Accounts Manager"
-  },
-  {
-   "permlevel": 0,
-   "read": 1,
-   "report": 1,
-   "role": "Accounts User"
-  },
-  {
-   "permlevel": 0,
-   "read": 1,
-   "report": 1,
-   "role": "Auditor"
+   "role": "All"
   }
  ],
  "row_format": "Dynamic",

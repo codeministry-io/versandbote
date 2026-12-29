@@ -4,6 +4,7 @@ code that messages.py words. The controller of the DocType gives it the facts of
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
+from versandbote.core import texts
 from versandbote.core.addresses import invalid_emails, split
 
 SUBMIT = "Submit"
@@ -61,8 +62,12 @@ def problems(rule: Mapping, facts: Facts) -> list[str]:
 	if channel == EMAIL:
 		if not rule.get("sender_account"):
 			found.append("sender_account_missing")
-		if not rule.get("email_template"):
-			found.append("email_template_missing")
+		if not (rule.get("subject") or "").strip():
+			found.append("subject_missing")
+	if texts.problem(rule.get("subject")):
+		found.append("subject_invalid")
+	if texts.problem(rule.get("message")):
+		found.append("message_invalid")
 	found += _attachment_problems(rule, facts)
 	return found
 
@@ -76,10 +81,13 @@ def _recipient_problems(rule: Mapping, facts: Facts) -> Iterable[str]:
 		yield "recipient_field_invalid"
 	if source == FIXED and not split(rule.get("recipients")):
 		yield "recipients_missing"
-	email = rule.get("channel") == EMAIL
-	if email and source == FIXED and invalid_emails(split(rule.get("recipients"))):
+	if rule.get("channel") != EMAIL:
+		return
+	if source == FIXED and invalid_emails(split(rule.get("recipients"))):
 		yield "recipients_invalid"
-	if email and invalid_emails(split(rule.get("bcc"))):
+	if invalid_emails(split(rule.get("cc"))):
+		yield "cc_invalid"
+	if invalid_emails(split(rule.get("bcc"))):
 		yield "bcc_invalid"
 
 
@@ -97,3 +105,21 @@ def _attachment_problems(rule: Mapping, facts: Facts) -> Iterable[str]:
 def fields_of(fields: Iterable[tuple[str, str]], fieldtypes: frozenset[str]) -> list[str]:
 	"""The names of the fields of the given types, in the order of the DocType, for the choices of the form."""
 	return [fieldname for fieldname, fieldtype in fields if fieldtype in fieldtypes]
+
+
+def overlapping(rule: Mapping, others: Iterable[Mapping]) -> list[str]:
+	"""The titles of the other enabled rules of the same document type and event that can hold for the same document:
+	the companies are the same or one of them is empty. Their conditions are not compared, so this is a warning."""
+	if rule.get("disabled"):
+		return []
+	return [
+		other.get("title") or other.get("name")
+		for other in others
+		if other.get("name") != rule.get("name")
+		and not other.get("disabled")
+		and other.get("document_type") == rule.get("document_type")
+		and other.get("event") == rule.get("event")
+		and (
+			not other.get("company") or not rule.get("company") or other.get("company") == rule.get("company")
+		)
+	]

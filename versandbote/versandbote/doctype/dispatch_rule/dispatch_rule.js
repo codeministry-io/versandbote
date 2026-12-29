@@ -15,8 +15,8 @@ frappe.ui.form.on("Dispatch Rule", {
 			.xcall("versandbote.desk.rule_choices", { document_type: frm.doc.document_type || "" })
 			.then((choices) => {
 				frm.set_df_property("channel", "options", choices.channels);
-				frm.set_df_property("recipient_field", "options", choices.recipient_fields);
-				frm.set_df_property("attachment_field", "options", choices.attachment_fields);
+				frm.set_df_property("recipient_field", "options", [""].concat(choices.recipient_fields));
+				frm.set_df_property("attachment_field", "options", [""].concat(choices.attachment_fields));
 			});
 	},
 });
