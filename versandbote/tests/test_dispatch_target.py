@@ -131,7 +131,12 @@ class ChannelWithTargetTest(IntegrationTestCase):
 			[
 				{
 					"base_url": "https://archive.example.com/inbox",
+					"authentication": "Header Secret",
 					"header_name": "Authorization",
+					"username": None,
+					"token_url": None,
+					"client_id": None,
+					"scope": None,
 					"secret": HEADER_VALUE,
 				}
 			],
