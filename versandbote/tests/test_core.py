@@ -3,12 +3,10 @@ the key that lets a rule send a document once, and how the status of Frappe's e-
 dispatch."""
 
 import hashlib
-import subprocess
-import tempfile
-from pathlib import Path
+from typing import ClassVar
 from unittest import TestCase
 
-from versandbote.core import fingerprint, status
+from versandbote.core import fingerprint, status, texts
 from versandbote.core.addresses import invalid_emails, lines, split
 
 
@@ -34,22 +32,6 @@ class AddressesTest(TestCase):
 
 
 class FingerprintTest(TestCase):
-	def test_writes_each_attachment_as_sha256sum_writes_it(self):
-		"""A downloaded attachment can be checked against the record with sha256sum --check."""
-		content = b"%PDF-1.7 invented invoice"
-		with tempfile.TemporaryDirectory() as folder:
-			(Path(folder) / "RE-0001.pdf").write_bytes(content)
-			record = fingerprint.attachment_lines([(fingerprint.digest(content), "RE-0001.pdf")]) + "\n"
-			(Path(folder) / "record.sha256").write_text(record, encoding="utf-8")
-			checked = subprocess.run(
-				["sha256sum", "--check", "record.sha256"],  # noqa: S607
-				cwd=folder,
-				capture_output=True,
-				text=True,
-				check=False,
-			)
-		self.assertEqual((checked.returncode, checked.stdout.strip()), (0, "RE-0001.pdf: OK"))
-
 	def test_hashes_the_whole_message_in_its_order(self):
 		one = fingerprint.content_hash("Invoice RE-0001", "<p>Hello</p>", ["a" * 64, "b" * 64])
 		self.assertEqual(len(one), 64)
@@ -76,23 +58,94 @@ class FingerprintTest(TestCase):
 
 class StatusTest(TestCase):
 	def test_only_sent_and_error_of_the_queue_are_final(self):
-		self.assertEqual(status.from_email_queue("Sent"), {"status": status.SENT})
+		rows = {"a@example.com": "Sent", "B@example.com": ""}
+		self.assertEqual(
+			status.from_email_queue("Sent", None, rows),
+			{
+				"status": status.SENT,
+				"error": None,
+				"recipients": {"a@example.com": "Sent", "b@example.com": "Sent"},
+			},
+		)
 		for queued in ("Not Sent", "Sending", "Partially Sent"):
 			with self.subTest(queue=queued):
-				self.assertEqual(status.from_email_queue(queued), {"status": status.QUEUED})
+				self.assertEqual(
+					status.from_email_queue(queued, None, rows),
+					{"status": status.QUEUED, "error": None, "recipients": {}},
+				)
 
-	def test_an_error_keeps_the_last_line_that_says_something(self):
+	def test_an_error_fails_only_the_recipients_the_mail_did_not_reach(self):
 		traceback = "Traceback (most recent call last):\n  File x\nsmtplib.SMTPRecipientsRefused: refused\n\n"
 		self.assertEqual(
-			status.from_email_queue("Error", traceback),
-			{"status": status.FAILED, "error": "smtplib.SMTPRecipientsRefused: refused"},
+			status.from_email_queue(
+				"Error", traceback, {"a@example.com": "Sent", "b@example.com": "Not Sent"}
+			),
+			{
+				"status": status.FAILED,
+				"error": "smtplib.SMTPRecipientsRefused: refused",
+				"recipients": {"a@example.com": "Sent", "b@example.com": "Failed"},
+			},
 		)
-		self.assertEqual(status.from_email_queue("Error", None), {"status": status.FAILED, "error": "Error"})
+		self.assertEqual(
+			status.from_email_queue("Error", None, {}),
+			{"status": status.FAILED, "error": "Error", "recipients": {}},
+		)
+		self.assertEqual(
+			status.from_email_queue("Error", "late", {"a@example.com": "Sent"}),
+			{"status": status.SENT, "error": None, "recipients": {"a@example.com": "Sent"}},
+		)
 		self.assertEqual(len(status.short_error("x" * 2000)), status.LONGEST_ERROR)
 		self.assertEqual(status.short_error(None), "")
 
-	def test_a_queue_entry_that_is_gone_fails_the_dispatch(self):
-		self.assertEqual(status.from_email_queue(None), {"status": status.FAILED, "error": status.QUEUE_GONE})
+	def test_a_queue_entry_that_is_gone_makes_the_dispatch_unknown(self):
+		self.assertEqual(
+			status.from_email_queue(None, None, {"a@example.com": "Not Sent"}),
+			{
+				"status": status.UNKNOWN,
+				"error": status.QUEUE_GONE,
+				"recipients": {"a@example.com": "Unknown"},
+			},
+		)
 
 	def test_the_statuses_of_a_dispatch(self):
-		self.assertEqual(status.STATUSES, ("Waiting", "Queued", "Sent", "Failed"))
+		self.assertEqual(status.STATUSES, ("Waiting", "Queued", "Sent", "Failed", "Unknown", "Not Sent"))
+
+
+class TextsTest(TestCase):
+	CONTEXT: ClassVar[dict] = {
+		"doc": texts.frozen({"name": "RE-0001", "customer_name": "Muster & <Söhne>", "items": [{"qty": 1}]})
+	}
+
+	def test_values_are_escaped_in_the_text_and_plain_in_the_subject(self):
+		self.assertEqual(
+			texts.render("<p>{{ doc.customer_name }}</p>", self.CONTEXT, html=True),
+			"<p>Muster &amp; &lt;Söhne&gt;</p>",
+		)
+		self.assertEqual(
+			texts.render("Invoice  {{ doc.name }}\nfor {{ doc.customer_name }}", self.CONTEXT, html=False),
+			"Invoice RE-0001 for Muster & <Söhne>",
+		)
+
+	def test_a_value_the_document_does_not_have_stops_the_sending(self):
+		for template in ("{{ x }}", "{{ doc.no_such_field }}", "{% if missing %}x{% endif %}"):
+			with self.subTest(template=template), self.assertRaises(texts.TextError) as raised:
+				texts.render(template, self.CONTEXT, html=True)
+			self.assertEqual(raised.exception.code, "text_undefined")
+
+	def test_the_values_are_a_read_only_copy(self):
+		for template in ("{{ doc.update({'name': 'x'}) }}", "{{ doc.items.append(1) }}"):
+			with self.subTest(template=template), self.assertRaises(texts.TextError):
+				texts.render(template, self.CONTEXT, html=True)
+		with self.assertRaises(texts.TextError) as raised:
+			texts.render("{{ ''.__class__ }}", self.CONTEXT, html=True)
+		self.assertIn(raised.exception.code, {"text_unsafe", "text_undefined"})
+		self.assertEqual(texts.render("{{ doc['items'][0].qty }}", self.CONTEXT, html=True), "1")
+
+	def test_a_template_that_cannot_be_parsed(self):
+		self.assertEqual(texts.problem("{% if %}"), "text_syntax")
+		self.assertIsNone(texts.problem(None))
+		self.assertIsNone(texts.problem("{{ doc.name }}"))
+		with self.assertRaises(texts.TextError) as raised:
+			texts.render("{% if %}", self.CONTEXT, html=True)
+		self.assertEqual(raised.exception.code, "text_syntax")
+		self.assertEqual(str(texts.TextError("text_syntax")), "text_syntax")

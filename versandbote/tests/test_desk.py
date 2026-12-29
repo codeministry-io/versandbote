@@ -52,7 +52,7 @@ class WorkspaceTest(IntegrationTestCase):
 	def test_the_app_brings_its_doctypes_and_role_and_no_custom_field(self):
 		self.assertEqual(
 			sorted(frappe.get_all("DocType", filters={"module": MODULE}, pluck="name")),
-			["Dispatch", "Dispatch Rule"],
+			["Dispatch", "Dispatch Attachment", "Dispatch Attempt", "Dispatch Recipient", "Dispatch Rule"],
 		)
 		self.assertEqual(frappe.get_all("Custom Field", filters={"module": MODULE}, pluck="name"), [])
 		self.assertTrue(frappe.db.exists("Role", "Versandbote Manager"))

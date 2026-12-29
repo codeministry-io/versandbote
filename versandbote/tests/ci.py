@@ -11,7 +11,7 @@ import frappe
 APP = "versandbote"
 MODULE = "Versandbote"
 BLOCK = "Über Versandbote"
-DOCTYPES = ("Dispatch Rule", "Dispatch")
+DOCTYPES = ("Dispatch Rule", "Dispatch", "Dispatch Recipient", "Dispatch Attachment", "Dispatch Attempt")
 ROLE = "Versandbote Manager"
 SWEEP = "versandbote.dispatching.sweep"
 

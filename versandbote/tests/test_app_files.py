@@ -27,6 +27,8 @@ HOOKS = {
 	"fixtures",
 	"after_install",
 	"after_migrate",
+	"has_permission",
+	"permission_query_conditions",
 	"before_uninstall",
 	"after_uninstall",
 	"doc_events",
@@ -116,27 +118,61 @@ class HooksTest(TestCase):
 				for path in (MODULE / "doctype").iterdir()
 				if path.is_dir() and path.name != "__pycache__"
 			),
-			["dispatch", "dispatch_rule"],
+			["dispatch", "dispatch_attachment", "dispatch_attempt", "dispatch_recipient", "dispatch_rule"],
 		)
 
 	def test_a_rule_sends_a_document_once_because_the_rule_key_is_unique(self):
 		dispatch = json.loads((MODULE / "doctype" / "dispatch" / "dispatch.json").read_text(encoding="utf-8"))
 		(key,) = [field for field in dispatch["fields"] if field["fieldname"] == "rule_key"]
 		self.assertEqual((key["unique"], key["no_copy"], key["read_only"]), (1, 1, 1))
-		self.assertEqual(
-			[
-				field["fieldname"]
-				for field in dispatch["fields"]
-				if field.get("fieldtype") not in BREAKS and not field.get("read_only")
-			],
-			[],
-		)
 		self.assertTrue(dispatch["in_create"])
+		for name in ("dispatch", "dispatch_recipient", "dispatch_attachment", "dispatch_attempt"):
+			definition = json.loads((MODULE / "doctype" / name / f"{name}.json").read_text(encoding="utf-8"))
+			with self.subTest(doctype=name):
+				self.assertEqual(
+					[
+						field["fieldname"]
+						for field in definition["fields"]
+						if field.get("fieldtype") not in BREAKS and not field.get("read_only")
+					],
+					[],
+				)
+
+	def test_a_dispatch_is_written_by_nobody_and_read_through_its_document(self):
+		dispatch = json.loads((MODULE / "doctype" / "dispatch" / "dispatch.json").read_text(encoding="utf-8"))
+		self.assertEqual(
+			sorted(permission["role"] for permission in dispatch["permissions"]),
+			["All", "System Manager", "Versandbote Manager"],
+		)
 		for permission in dispatch["permissions"]:
 			with self.subTest(role=permission["role"]):
 				self.assertFalse(
 					any(permission.get(right) for right in ("create", "write", "delete", "submit"))
 				)
+		self.assertEqual(
+			hooks.has_permission, {"Dispatch": "versandbote.permissions.has_dispatch_permission"}
+		)
+		self.assertEqual(
+			hooks.permission_query_conditions, {"Dispatch": "versandbote.permissions.dispatch_query"}
+		)
+
+	def test_the_text_is_stored_as_handed_over_and_the_condition_written_only_by_a_system_manager(self):
+		dispatch = json.loads((MODULE / "doctype" / "dispatch" / "dispatch.json").read_text(encoding="utf-8"))
+		fields = {field["fieldname"]: field for field in dispatch["fields"]}
+		self.assertEqual(fields["message"]["fieldtype"], "Code")
+		self.assertEqual(fields["subject"].get("ignore_xss_filter"), 1)
+		rule = json.loads(
+			(MODULE / "doctype" / "dispatch_rule" / "dispatch_rule.json").read_text(encoding="utf-8")
+		)
+		rule_fields = {field["fieldname"]: field for field in rule["fields"]}
+		self.assertEqual(rule_fields["condition"]["permlevel"], 1)
+		self.assertEqual(rule_fields["message"]["fieldtype"], "Code")
+		self.assertEqual(
+			(rule_fields["recipient_field"]["fieldtype"], rule_fields["attachment_field"]["fieldtype"]),
+			("Select", "Select"),
+		)
+		writers = sorted(p["role"] for p in rule["permissions"] if p["permlevel"] == 1 and p.get("write"))
+		self.assertEqual(writers, ["System Manager"])
 
 	def test_the_app_ships_no_custom_field_property_setter_or_role_file(self):
 		"""Custom fields and roles are made by code the tests can see, never shipped as records."""

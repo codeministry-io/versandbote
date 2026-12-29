@@ -60,7 +60,8 @@ SENDER = "billing@example.com"
 ACCOUNT = "Versandbote Billing"
 OTHER_SENDER = "office@example.com"
 OTHER_ACCOUNT = "Versandbote Office"
-TEMPLATE = "Versandbote Invoice"
+SUBJECT = "Invoice {{ doc.name }}"
+MESSAGE = "<p>Dear {{ doc.customer_name }}, please find invoice {{ doc.name }} of {{ formatted.grand_total }} attached.</p>"
 PRINT_FORMAT = "Versandbote Invoice Print"
 CONTACT = "accounts-payable@example.com"
 STORED_FIELD = "invoice_pdf"
@@ -179,15 +180,6 @@ def make_data() -> None:
 	make_email_account(ACCOUNT, SENDER)
 	make_email_account(OTHER_ACCOUNT, OTHER_SENDER)
 	make(
-		"Email Template",
-		TEMPLATE,
-		{
-			"name": TEMPLATE,
-			"subject": "Invoice {{ name }}",
-			"response": "<p>Dear {{ customer_name }}, please find invoice {{ doc.name }} of {{ doc.grand_total }} attached.</p>",
-		},
-	)
-	make(
 		"Print Format",
 		PRINT_FORMAT,
 		{
@@ -256,12 +248,12 @@ def rule(title: str = "Invoice by e-mail", **values):
 			"document_type": "Sales Invoice",
 			"event": "Submit",
 			"company": COMPANY,
-			"condition": "not doc.is_return",
 			"channel": "email",
 			"recipient_source": "Contact of the Document",
 			"bcc": "archive@example.com",
 			"sender_account": ACCOUNT,
-			"email_template": TEMPLATE,
+			"subject": SUBJECT,
+			"message": MESSAGE,
 			"attachment_source": "Stored File from Field",
 			"attachment_field": STORED_FIELD,
 			**values,
@@ -272,6 +264,8 @@ def rule(title: str = "Invoice by e-mail", **values):
 # The DocTypes whose rows a module of site tests leaves as it found them.
 WATCHED = (
 	"Dispatch",
+	"Communication",
+	"Note",
 	"Dispatch Rule",
 	"Email Queue",
 	"File",

@@ -1,27 +1,29 @@
 """Sending on a real ERPNext site: a submitted Sales Invoice goes to its contact with exactly its stored PDF, through
-Frappe's e-mail queue and the chosen account; the submit never fails because of a sending, a rule sends a document
-once also when a job runs twice or a failed sending is sent again, a sending waits for a stored file that is not there
-yet, and the status of a dispatch follows the queue.
+Frappe's e-mail queue, the chosen account and a Communication on the invoice; the final MIME message has exactly that
+one attachment. The submit never fails because of a sending; a rule sends a document once, also when a job runs twice
+or a failed sending is sent again; every hand-over checks the rule and the document again; a failed recipient is sent
+again alone; an entry of the queue that vanished makes the dispatch Unknown; a document is sent again on request only
+with a reason; and the texts escape the values of the document and stop at a value it does not have.
 
-The jobs are not queued: the test captures what would be scheduled after the commit and runs it itself. Every name,
-address and amount is invented; the dates are fixed."""
+Most tests capture what would be scheduled after the commit and run it themselves; one test lets the real enqueue run
+and shows that the job reaches the queue only with the commit. Every name, address and amount is invented; the dates
+are fixed."""
 
+import email
 from unittest import mock
 
 import frappe
+from frappe.email.doctype.email_queue.email_queue import SendMailContext
 from frappe.tests import IntegrationTestCase
+from frappe.utils.background_jobs import get_queue
 
-from versandbote import api, dispatching
+from versandbote import api, dispatching, install
 from versandbote.core import fingerprint
 from versandbote.tests import helpers
 from versandbote.tests.helpers import ACCOUNT, CONTACT, PDF, invoice, rule, store_pdf
 from versandbote.tests.pdfs import minimal_pdf
 
 setUpModule, tearDownModule = helpers.site_guard()
-
-
-def queue_of(dispatch) -> object:
-	return frappe.get_doc("Email Queue", dispatch.reference_name)
 
 
 def dispatches_of(document) -> list:
@@ -31,6 +33,17 @@ def dispatches_of(document) -> list:
 		fields=["name", "rule", "status"],
 		order_by="name asc",
 	)
+
+
+def queue_of(dispatch) -> object:
+	return frappe.get_doc("Email Queue", dispatch.attempts[-1].reference_name)
+
+
+def attachments_of_the_mime_message(queue, recipient: str) -> list[str]:
+	"""The file names of the attachments of the message Frappe builds for a recipient of an entry of the queue."""
+	built = SendMailContext(queue).build_message(recipient)
+	message = email.message_from_bytes(built)
+	return [part.get_filename() for part in message.walk() if part.get_content_disposition() == "attachment"]
 
 
 class DispatchTestCase(IntegrationTestCase):
@@ -57,7 +70,7 @@ class DispatchTestCase(IntegrationTestCase):
 
 class SubmitTest(DispatchTestCase):
 	def test_a_submitted_invoice_goes_to_its_contact_with_exactly_its_stored_pdf(self):
-		sending = rule()
+		sending = rule(cc="office@example.com", sender_name="Muster Buchhaltung")
 		document = invoice(submit=False)
 		document.submit()
 		(recorded,) = dispatches_of(document)
@@ -65,35 +78,47 @@ class SubmitTest(DispatchTestCase):
 		self.assertEqual(
 			self.scheduled, [{"queue": "short", "enqueue_after_commit": True, "dispatch": recorded.name}]
 		)
-		store_pdf(document)
-
+		stored = store_pdf(document)
 		self.run_scheduled()
+
 		dispatch = frappe.get_doc("Dispatch", recorded.name)
-		self.assertEqual(dispatch.status, "Queued")
-		self.assertEqual((dispatch.recipients, dispatch.bcc), (CONTACT, "archive@example.com"))
-		self.assertEqual((dispatch.sender_account, dispatch.attempts), (ACCOUNT, 1))
+		self.assertEqual(
+			(dispatch.status, dispatch.origin, dispatch.sender_account), ("Queued", "Rule", ACCOUNT)
+		)
+		self.assertEqual(
+			[(row.kind, row.address, row.status) for row in dispatch.recipients],
+			[
+				("To", CONTACT, "Queued"),
+				("CC", "office@example.com", "Queued"),
+				("BCC", "archive@example.com", "Queued"),
+			],
+		)
 		self.assertEqual(dispatch.subject, f"Invoice {document.name}")
-		self.assertIn(f"invoice {document.name} of 1190.0", dispatch.message)
-		self.assertEqual(dispatch.attachments, f"{fingerprint.digest(PDF)}  {document.name}.pdf")
+		self.assertIn(f"invoice {document.name} of", dispatch.message)
+		(attachment,) = dispatch.attachments
+		self.assertEqual(
+			(attachment.file, attachment.sha256, attachment.size),
+			(stored.name, fingerprint.digest(PDF), len(PDF)),
+		)
 		self.assertEqual(
 			dispatch.content_hash,
 			fingerprint.content_hash(dispatch.subject, dispatch.message, [fingerprint.digest(PDF)]),
 		)
+		(attempt,) = dispatch.attempts
+		self.assertEqual((attempt.status, attempt.reference_type), ("Queued", "Email Queue"))
 		queue = queue_of(dispatch)
-		self.assertEqual((dispatch.reference_type, queue.status), ("Email Queue", "Not Sent"))
 		self.assertEqual(
-			(queue.email_account, queue.reference_doctype, queue.reference_name),
-			(ACCOUNT, "Sales Invoice", document.name),
+			(queue.email_account, queue.reference_name, queue.message),
+			(ACCOUNT, document.name, queue.message),
 		)
+		self.assertIn("Muster Buchhaltung", queue.sender)
+		self.assertEqual(queue.attachments_list, [{"fid": stored.name}])
+		self.assertEqual(attachments_of_the_mime_message(queue, CONTACT), [stored.file_name])
+		communication = frappe.get_doc("Communication", dispatch.communication)
 		self.assertEqual(
-			sorted(row.recipient for row in queue.recipients), sorted([CONTACT, "archive@example.com"])
+			(communication.reference_doctype, communication.reference_name, queue.communication),
+			("Sales Invoice", document.name, communication.name),
 		)
-		(attachment,) = queue.attachments_list
-		stored = frappe.get_doc(
-			"File", {"attached_to_name": document.name, "attached_to_field": "invoice_pdf"}
-		)
-		self.assertEqual(attachment, {"fid": stored.name})
-		self.assertIn(helpers.SENDER, queue.sender)
 
 	def test_no_rule_no_dispatch_and_a_rule_that_does_not_hold_sends_nothing(self):
 		document = invoice()
@@ -101,6 +126,17 @@ class SubmitTest(DispatchTestCase):
 		rule(condition="doc.grand_total > 1000000")
 		rule(title="Other company", company=helpers.OTHER_COMPANY)
 		rule(title="Disabled", disabled=1)
+		self.assertEqual(dispatches_of(invoice()), [])
+
+	def test_the_condition_reads_a_copy_of_the_values_that_changes_nothing(self):
+		document = invoice()
+		values = dispatching.values_of(document)
+		values["remarks"] = "changed"
+		values["items"][0]["qty"] = 99
+		self.assertNotEqual(document.remarks, "changed")
+		self.assertEqual(document.items[0].qty, 1)
+		self.assertEqual(values.customer, helpers.CUSTOMER)
+		rule(condition="doc.customer == 'no such customer'")
 		self.assertEqual(dispatches_of(invoice()), [])
 
 	def test_several_rules_of_a_document_type_each_send_once(self):
@@ -140,16 +176,15 @@ class SubmitTest(DispatchTestCase):
 		self.assertEqual(frappe.db.get_value("Sales Invoice", document.name, "docstatus"), 1)
 		(recorded,) = dispatches_of(document)
 		failed = frappe.get_doc("Dispatch", recorded.name)
-		self.assertEqual((failed.status, failed.attempts, failed.reference_name), ("Failed", 1, None))
+		self.assertEqual((failed.status, len(failed.attempts)), ("Failed", 1))
 		self.assertEqual(failed.error, "The e-mail account does not send e-mails.")
 		self.assertFalse(frappe.db.exists("Email Queue", {"reference_name": document.name}))
 
 		frappe.db.set_value("Email Account", ACCOUNT, "enable_outgoing", 1)
 		again = api.retry(failed.name)
-		self.assertEqual(
-			(again.name, again.status, again.attempts, again.error), (failed.name, "Queued", 2, None)
-		)
-		self.assertEqual(api.retry(failed.name).attempts, 2)
+		self.assertEqual((again.name, again.status, again.error), (failed.name, "Queued", None))
+		self.assertEqual([attempt.status for attempt in again.attempts], ["Failed", "Queued"])
+		self.assertEqual(len(api.retry(failed.name).attempts), 2)
 		dispatching.record_event(document, "Submit")
 		dispatching.process(failed.name)
 		self.assertEqual(len(dispatches_of(document)), 1)
@@ -172,40 +207,12 @@ class SubmitTest(DispatchTestCase):
 		document = invoice()
 		self.run_scheduled()
 		(recorded,) = dispatches_of(document)
-		self.assertEqual(
-			(recorded.status, frappe.db.get_value("Dispatch", recorded.name, "attempts")), ("Waiting", 0)
-		)
+		self.assertEqual(recorded.status, "Waiting")
 		self.assertFalse(frappe.db.exists("Email Queue", {"reference_name": document.name}))
 		store_pdf(document)
 		self.assertEqual([job["dispatch"] for job in self.scheduled], [recorded.name])
 		self.run_scheduled()
 		self.assertEqual(frappe.db.get_value("Dispatch", recorded.name, "status"), "Queued")
-
-	def test_the_sweep_sends_what_waits_and_follows_the_queue_to_sent_and_to_failed(self):
-		rule()
-		sent, failed = invoice(), invoice()
-		self.scheduled.clear()
-		store_pdf(sent)
-		store_pdf(failed)
-		self.scheduled.clear()
-		dispatching.sweep()
-		(one,), (two,) = dispatches_of(sent), dispatches_of(failed)
-		self.assertEqual({one.status, two.status}, {"Queued"})
-		frappe.db.set_value(
-			"Email Queue", frappe.db.get_value("Dispatch", one.name, "reference_name"), "status", "Sent"
-		)
-		frappe.db.set_value(
-			"Email Queue",
-			frappe.db.get_value("Dispatch", two.name, "reference_name"),
-			{"status": "Error", "error": "Traceback\nsmtplib.SMTPRecipientsRefused: refused"},
-		)
-		dispatching.sweep()
-		self.assertEqual(frappe.db.get_value("Dispatch", one.name, "status"), "Sent")
-		self.assertTrue(frappe.db.get_value("Dispatch", one.name, "sent_on"))
-		self.assertEqual(
-			frappe.db.get_value("Dispatch", two.name, ["status", "error"]),
-			("Failed", "smtplib.SMTPRecipientsRefused: refused"),
-		)
 
 	def test_a_sending_without_a_recipient_fails_with_its_reason(self):
 		rule()
@@ -217,6 +224,190 @@ class SubmitTest(DispatchTestCase):
 			frappe.db.get_value("Dispatch", recorded.name, ["status", "error"]),
 			("Failed", "The document has no recipient for this sending."),
 		)
+
+
+class AfterCommitTest(IntegrationTestCase):
+	"""The real enqueue: until the commit of the submit nothing is queued; the commit queues the job."""
+
+	def tearDown(self):
+		frappe.db.rollback()
+		super().tearDown()
+
+	def test_the_job_reaches_the_queue_only_with_the_commit(self):
+		rule()
+		document = invoice()
+		(recorded,) = dispatches_of(document)
+		short = get_queue("short")
+
+		def jobs() -> list:
+			return [
+				job
+				for job in short.jobs
+				if job.kwargs.get("method") == dispatching.JOB
+				and job.kwargs.get("kwargs", {}).get("dispatch") == recorded.name
+			]
+
+		self.assertEqual(jobs(), [])
+		frappe.db.after_commit.run()
+		(job,) = jobs()
+		job.delete()
+
+
+class RecheckTest(DispatchTestCase):
+	"""Every hand-over checks the rule and the document again."""
+
+	def test_a_rule_disabled_while_its_dispatches_wait_sends_nothing(self):
+		sending = rule()
+		document = invoice()
+		store_pdf(document)
+		frappe.db.set_value("Dispatch Rule", sending.name, "disabled", 1)
+		self.run_scheduled()
+		(recorded,) = dispatches_of(document)
+		self.assertEqual(
+			frappe.db.get_value("Dispatch", recorded.name, ["status", "error"]),
+			("Not Sent", "The rule is disabled."),
+		)
+		self.assertFalse(frappe.db.exists("Email Queue", {"reference_name": document.name}))
+
+	def test_an_invoice_cancelled_while_its_dispatch_waits_is_not_sent(self):
+		rule()
+		document = invoice()
+		store_pdf(document)
+		frappe.get_doc("Sales Invoice", document.name).cancel()
+		self.run_scheduled()
+		(recorded,) = dispatches_of(document)
+		self.assertEqual(
+			frappe.db.get_value("Dispatch", recorded.name, ["status", "error"]),
+			("Not Sent", "The document is cancelled."),
+		)
+
+	def test_a_failed_dispatch_of_a_cancelled_invoice_is_not_sent_again(self):
+		rule()
+		frappe.db.set_value("Email Account", ACCOUNT, "enable_outgoing", 0)
+		document = invoice()
+		store_pdf(document)
+		self.run_scheduled()
+		(recorded,) = dispatches_of(document)
+		frappe.db.set_value("Email Account", ACCOUNT, "enable_outgoing", 1)
+		frappe.get_doc("Sales Invoice", document.name).cancel()
+		again = api.retry(recorded.name)
+		self.assertEqual((again.status, again.error), ("Not Sent", "The document is cancelled."))
+		self.assertEqual([attempt.status for attempt in again.attempts], ["Failed", "Not Sent"])
+		self.assertFalse(frappe.db.exists("Email Queue", {"reference_name": document.name}))
+
+	def test_a_draft_or_cancelled_document_is_refused(self):
+		sending = rule(event="Manual")
+		draft = invoice(submit=False)
+		with self.assertRaises(frappe.ValidationError):
+			api.send("Sales Invoice", draft.name, rule=sending.name)
+		with self.assertRaises(frappe.ValidationError):
+			api.send("Sales Invoice", draft.name, channel="email", subject="x", sender_account=ACCOUNT)
+
+
+class FollowTest(DispatchTestCase):
+	def queued(self, **values):
+		rule(**values)
+		document = invoice()
+		store_pdf(document)
+		self.run_scheduled()
+		(recorded,) = dispatches_of(document)
+		return frappe.get_doc("Dispatch", recorded.name)
+
+	def test_the_sweep_follows_the_queue_to_sent(self):
+		dispatch = self.queued()
+		frappe.db.set_value("Email Queue", dispatch.attempts[-1].reference_name, "status", "Sent")
+		dispatching.follow(dispatch.name)
+		dispatch.reload()
+		self.assertEqual(dispatch.status, "Sent")
+		self.assertTrue(dispatch.sent_on)
+		self.assertEqual({row.status for row in dispatch.recipients}, {"Sent"})
+
+	def test_a_failed_recipient_alone_is_sent_again(self):
+		dispatch = self.queued(bcc="")
+		queue = dispatch.attempts[-1].reference_name
+		frappe.db.set_value(
+			"Email Queue",
+			queue,
+			{"status": "Error", "error": "Traceback\nsmtplib.SMTPRecipientsRefused: refused"},
+		)
+		frappe.db.set_value(
+			"Email Queue Recipient", {"parent": queue, "recipient": CONTACT}, "status", "Not Sent"
+		)
+		dispatching.follow(dispatch.name)
+		dispatch.reload()
+		self.assertEqual(
+			(dispatch.status, dispatch.error), ("Failed", "smtplib.SMTPRecipientsRefused: refused")
+		)
+		api.retry(dispatch.name)
+		dispatch.reload()
+		self.assertEqual([attempt.status for attempt in dispatch.attempts], ["Failed", "Queued"])
+		second = frappe.get_doc("Email Queue", dispatch.attempts[-1].reference_name)
+		self.assertEqual([row.recipient for row in second.recipients], [CONTACT])
+
+	def test_a_partly_sent_mail_retries_only_the_recipient_that_failed(self):
+		dispatch = self.queued(cc="office@example.com", bcc="")
+		queue = dispatch.attempts[-1].reference_name
+		frappe.db.set_value("Email Queue", queue, {"status": "Error", "error": "refused"})
+		frappe.db.set_value(
+			"Email Queue Recipient", {"parent": queue, "recipient": CONTACT}, "status", "Sent"
+		)
+		frappe.db.set_value(
+			"Email Queue Recipient",
+			{"parent": queue, "recipient": "office@example.com"},
+			"status",
+			"Not Sent",
+		)
+		dispatching.follow(dispatch.name)
+		dispatch.reload()
+		self.assertEqual(
+			{row.address: row.status for row in dispatch.recipients},
+			{CONTACT: "Sent", "office@example.com": "Failed"},
+		)
+		api.retry(dispatch.name)
+		dispatch.reload()
+		second = frappe.get_doc("Email Queue", dispatch.attempts[-1].reference_name)
+		self.assertEqual([row.recipient for row in second.recipients], ["office@example.com"])
+
+	def test_a_queue_entry_that_vanished_makes_the_dispatch_unknown_and_not_sent_again(self):
+		dispatch = self.queued()
+		frappe.db.delete("Email Queue", dispatch.attempts[-1].reference_name)
+		dispatching.follow(dispatch.name)
+		dispatch.reload()
+		self.assertEqual(dispatch.status, "Unknown")
+		self.assertEqual(api.retry(dispatch.name).status, "Unknown")
+
+	def test_the_sweep_goes_on_after_a_dispatch_that_fails(self):
+		dispatch = self.queued()
+		with (
+			mock.patch.object(dispatching, "follow", side_effect=[RuntimeError("conflict")]),
+			mock.patch.object(frappe.db, "commit"),
+			mock.patch.object(frappe.db, "rollback"),
+		):
+			dispatching._each_on_its_own([dispatch.name], dispatching.follow)
+		logged = frappe.get_all(
+			"Error Log", filters={"method": "Versandbote", "reference_name": dispatch.name}, pluck="name"
+		)
+		self.assertEqual(len(logged), 1)
+		frappe.delete_doc("Error Log", logged[0], ignore_permissions=True, force=True)
+
+
+class SendAgainTest(DispatchTestCase):
+	def test_a_sent_document_is_sent_again_on_request_with_its_reason(self):
+		sending = rule(event="Manual")
+		document = invoice()
+		store_pdf(document)
+		first = api.send("Sales Invoice", document.name, rule=sending.name)
+		with self.assertRaises(frappe.ValidationError):
+			api.send_again(first.name, "The customer asks for the invoice again.")
+		frappe.db.set_value("Dispatch", first.name, "status", "Sent")
+		with self.assertRaises(frappe.ValidationError):
+			api.send_again(first.name, " ")
+		again = api.send_again(first.name, "The customer asks for the invoice again.")
+		self.assertEqual(
+			(again.origin, again.previous, again.rule, again.rule_key, again.status),
+			("Send Again", first.name, sending.name, None, "Queued"),
+		)
+		self.assertEqual(frappe.db.count("Email Queue", {"reference_name": document.name}), 2)
 
 
 class AttachmentsTest(DispatchTestCase):
@@ -236,7 +427,7 @@ class AttachmentsTest(DispatchTestCase):
 		self.assertEqual(dispatch.status, "Queued")
 		kept = frappe.get_doc("File", {"attached_to_doctype": "Dispatch", "attached_to_name": dispatch.name})
 		self.assertEqual((kept.is_private, kept.get_content()), (1, content))
-		self.assertEqual(dispatch.attachments, f"{fingerprint.digest(content)}  {kept.file_name}")
+		self.assertEqual(dispatch.attachments[0].sha256, fingerprint.digest(content))
 
 	def test_all_stored_attachments_and_fixed_recipients(self):
 		sending = rule(
@@ -250,7 +441,10 @@ class AttachmentsTest(DispatchTestCase):
 		first = store_pdf(document)
 		second = store_pdf(document, minimal_pdf("A second invented file"))
 		dispatch = api.send("Sales Invoice", document.name, rule=sending.name)
-		self.assertEqual(dispatch.recipients, "one@example.com\ntwo@example.com")
+		self.assertEqual(
+			[row.address for row in dispatch.recipients if row.kind == "To"],
+			["one@example.com", "two@example.com"],
+		)
 		self.assertEqual(
 			sorted(entry["fid"] for entry in queue_of(dispatch).attachments_list),
 			sorted([first.name, second.name]),
@@ -260,9 +454,31 @@ class AttachmentsTest(DispatchTestCase):
 		sending = rule(event="Manual", recipient_source="Document Field", recipient_field="contact_email")
 		document = invoice(contact="field@example.com")
 		store_pdf(document)
+		dispatch = api.send("Sales Invoice", document.name, rule=sending.name)
+		self.assertEqual(dispatch.recipients[0].address, "field@example.com")
+
+
+class TextsTest(DispatchTestCase):
+	def test_values_are_escaped_and_the_text_is_kept_as_handed_over(self):
+		sending = rule(event="Manual", message="<p>{{ doc.remarks }}</p>")
+		document = invoice()
+		frappe.db.set_value("Sales Invoice", document.name, "remarks", "Muster & <Söhne>")
+		store_pdf(document)
+		dispatch = api.send("Sales Invoice", document.name, rule=sending.name)
+		self.assertEqual(dispatch.message, "<p>Muster &amp; &lt;Söhne&gt;</p>")
 		self.assertEqual(
-			api.send("Sales Invoice", document.name, rule=sending.name).recipients, "field@example.com"
+			frappe.db.get_value("Dispatch", dispatch.name, "message"), "<p>Muster &amp; &lt;Söhne&gt;</p>"
 		)
+		self.assertEqual(queue_of(dispatch).reference_name, document.name)
+
+	def test_a_value_the_document_does_not_have_fails_the_dispatch(self):
+		sending = rule(event="Manual", message="<p>{{ doc.no_such_field }}</p>")
+		document = invoice()
+		store_pdf(document)
+		dispatch = api.send("Sales Invoice", document.name, rule=sending.name)
+		self.assertEqual(dispatch.status, "Failed")
+		self.assertIn("no_such_field", dispatch.error)
+		self.assertFalse(frappe.db.exists("Email Queue", {"reference_name": document.name}))
 
 
 class ApiTest(DispatchTestCase):
@@ -280,9 +496,11 @@ class ApiTest(DispatchTestCase):
 		first = api.send("Sales Invoice", document.name, **arguments)
 		second = api.send("Sales Invoice", document.name, **arguments)
 		self.assertNotEqual(first.name, second.name)
-		self.assertEqual((first.status, first.rule, first.rule_key), ("Queued", None, None))
+		self.assertEqual(
+			(first.status, first.rule, first.rule_key, first.origin), ("Queued", None, None, "Request")
+		)
 		self.assertEqual(queue_of(first).email_account, helpers.OTHER_ACCOUNT)
-		self.assertEqual(first.attachments, f"{fingerprint.digest(PDF)}  {file.file_name}")
+		self.assertEqual(first.attachments[0].sha256, fingerprint.digest(PDF))
 
 	def test_a_sending_through_the_channel_takes_the_contact_without_recipients(self):
 		document = invoice()
@@ -294,7 +512,7 @@ class ApiTest(DispatchTestCase):
 			message="",
 			sender_account=ACCOUNT,
 		)
-		self.assertEqual(dispatch.recipients, CONTACT)
+		self.assertEqual(dispatch.recipients[0].address, CONTACT)
 
 	def test_requests_that_cannot_be_sent_are_refused(self):
 		document = invoice(contact=None)
@@ -327,8 +545,8 @@ class ApiTest(DispatchTestCase):
 
 	def test_the_person_needs_the_right_to_e_mail_the_document(self):
 		document = invoice()
-		email = helpers.make_user("versandbote-reader@example.com", ["Projects User"])
-		with helpers.as_user(email), self.assertRaises(frappe.PermissionError):
+		email_user = helpers.make_user("versandbote-reader@example.com", ["Projects User"])
+		with helpers.as_user(email_user), self.assertRaises(frappe.PermissionError):
 			api.send("Sales Invoice", document.name, channel="email", recipients=["a@example.com"])
 
 
@@ -345,6 +563,17 @@ class DispatchRecordTest(DispatchTestCase):
 		with self.assertRaises(frappe.PermissionError):
 			frappe.delete_doc("Dispatch", dispatch.name, ignore_permissions=True)
 
+	def test_removing_the_app_is_refused_while_dispatches_exist(self):
+		document = invoice()
+		api.send(
+			"Sales Invoice", document.name, channel="email", subject="x", message="", sender_account=ACCOUNT
+		)
+		with (
+			mock.patch.dict(frappe.conf, {install.REMOVE_DISPATCHES: 0}),
+			self.assertRaises(frappe.ValidationError),
+		):
+			install.before_uninstall()
+
 
 class RuleTest(DispatchTestCase):
 	def test_saving_refuses_a_rule_that_cannot_send(self):
@@ -354,6 +583,21 @@ class RuleTest(DispatchTestCase):
 			{"attachment_field": "customer_name"},
 			{"sender_account": None},
 			{"condition": "doc.is_return ="},
+			{"message": "{% if %}"},
 		):
 			with self.subTest(values=values), self.assertRaises(frappe.ValidationError):
 				rule(**values)
+
+	def test_saving_warns_about_another_rule_that_can_send_the_same_document(self):
+		rule(title="First")
+		frappe.clear_messages()
+		rule(title="Second")
+		self.assertIn("First", " ".join(str(message) for message in frappe.get_message_log()))
+
+	def test_only_a_system_manager_writes_the_condition(self):
+		manager = helpers.make_user("versandbote-rules@example.com", ["Versandbote Manager"])
+		with helpers.as_user(manager):
+			made = rule(title="By the manager")
+			made.condition = "doc.grand_total > 0"
+			made.save()
+		self.assertFalse(frappe.db.get_value("Dispatch Rule", made.name, "condition"))

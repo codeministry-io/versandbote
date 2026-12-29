@@ -23,7 +23,9 @@ RULE = {
 	"recipient_source": rules.FROM_CONTACT,
 	"bcc": "office@example.com",
 	"sender_account": "Billing",
-	"email_template": "Invoice",
+	"subject": "Invoice {{ doc.name }}",
+	"message": "<p>{{ doc.customer_name }}</p>",
+	"cc": "",
 	"attachment_source": rules.STORED_FILE,
 	"attachment_field": "invoice_pdf",
 }
@@ -54,7 +56,10 @@ class RuleProblemsTest(TestCase):
 			({"recipient_source": rules.FIXED, "recipients": "billing"}, FACTS, "recipients_invalid"),
 			({"bcc": "office"}, FACTS, "bcc_invalid"),
 			({"sender_account": None}, FACTS, "sender_account_missing"),
-			({"email_template": ""}, FACTS, "email_template_missing"),
+			({"subject": " "}, FACTS, "subject_missing"),
+			({"subject": "Invoice {{ doc.name"}, FACTS, "subject_invalid"),
+			({"message": "{% if %}"}, FACTS, "message_invalid"),
+			({"cc": "office"}, FACTS, "cc_invalid"),
 			({"attachment_field": "customer_name"}, FACTS, "attachment_field_invalid"),
 			({"attachment_source": rules.PRINT_FORMAT, "print_format": None}, FACTS, "print_format_missing"),
 		):
@@ -66,7 +71,7 @@ class RuleProblemsTest(TestCase):
 		rule = RULE | {
 			"channel": "letter_post",
 			"sender_account": None,
-			"email_template": None,
+			"subject": None,
 			"recipient_source": rules.FIXED,
 			"recipients": "Muster GmbH, Musterweg 1",
 			"bcc": "not an address",
@@ -105,7 +110,7 @@ class RuleProblemsTest(TestCase):
 		options = {
 			field["fieldname"]: tuple(field["options"].split("\n"))
 			for field in json.loads(path.read_text(encoding="utf-8"))["fields"]
-			if field["fieldtype"] == "Select"
+			if field["fieldtype"] == "Select" and field.get("options")
 		}
 		self.assertEqual(
 			options,
@@ -126,9 +131,60 @@ class RuleProblemsTest(TestCase):
 			{"recipient_source": rules.FIXED, "recipients": ""},
 			{"recipient_source": rules.FIXED, "recipients": "x"},
 			{"bcc": "x"},
-			{"sender_account": None, "email_template": None},
+			{"sender_account": None, "subject": ""},
+			{"subject": "{{", "message": "{%", "cc": "x"},
 			{"attachment_field": None},
 			{"attachment_source": rules.PRINT_FORMAT},
 		):
 			codes |= set(rules.problems(RULE | changes, rules.Facts(FACTS.fieldtypes, False, FACTS.channels)))
 		self.assertEqual(sorted(codes), sorted(messages.RULE_PROBLEMS))
+
+
+class OverlapTest(TestCase):
+	def test_rules_of_the_same_type_and_event_whose_companies_can_meet(self):
+		rule = {"name": "r1", "document_type": "Sales Invoice", "event": "Submit", "company": "Muster GmbH"}
+		others = [
+			rule,
+			{
+				"name": "r2",
+				"title": "Same company",
+				"document_type": "Sales Invoice",
+				"event": "Submit",
+				"company": "Muster GmbH",
+			},
+			{
+				"name": "r3",
+				"title": "Every company",
+				"document_type": "Sales Invoice",
+				"event": "Submit",
+				"company": None,
+			},
+			{
+				"name": "r4",
+				"title": "Other company",
+				"document_type": "Sales Invoice",
+				"event": "Submit",
+				"company": "Zweite GmbH",
+			},
+			{
+				"name": "r5",
+				"title": "Manual",
+				"document_type": "Sales Invoice",
+				"event": "Manual",
+				"company": None,
+			},
+			{
+				"name": "r6",
+				"title": "Disabled",
+				"document_type": "Sales Invoice",
+				"event": "Submit",
+				"disabled": 1,
+			},
+			{"name": "r7", "title": "Order", "document_type": "Sales Order", "event": "Submit"},
+		]
+		self.assertEqual(rules.overlapping(rule, others), ["Same company", "Every company"])
+		self.assertEqual(
+			rules.overlapping(rule | {"company": None}, others),
+			["Same company", "Every company", "Other company"],
+		)
+		self.assertEqual(rules.overlapping(rule | {"disabled": 1}, others), [])
