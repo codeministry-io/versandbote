@@ -25,11 +25,11 @@ after_uninstall = ["versandbote.install.after_uninstall"]
 app_include_js = ["/assets/versandbote/js/versandbote.js"]
 extend_bootinfo = ["versandbote.desk.boot"]
 
-# The e-mail dialog sends the stored file of a document instead of a new print where a rule says so (dialog.py).
 # The receivables app Forderungsbote reads both for the actions of its dunning levels (docs/en/interfaces.md).
 forderungsbote_dispatch_channels = ["email"]
 forderungsbote_dispatch_rules = "versandbote.api.dunning_rules"
 
+# The e-mail dialog sends the stored file of a document instead of a new print where a rule says so (dialog.py).
 override_whitelisted_methods = {"frappe.core.doctype.communication.email.make": "versandbote.dialog.make"}
 
 # A dispatch is open to whoever may read its document, and to nobody else (permissions.py).
@@ -39,7 +39,7 @@ permission_query_conditions = {"Dispatch": "versandbote.permissions.dispatch_que
 # The submit of any document records the dispatches of the rules of its type and schedules them for after the commit;
 # a file attached to a field of a document may be the stored file a dispatch waits for (dispatching.py).
 doc_events = {
-	"*": {"on_submit": "versandbote.dispatching.on_submit"},
+	"*": {"on_submit": "versandbote.dispatching.on_submit", "on_cancel": "versandbote.dispatching.on_cancel"},
 	"File": {"after_insert": "versandbote.dispatching.on_file_inserted"},
 }
 

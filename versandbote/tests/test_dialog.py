@@ -199,3 +199,4 @@ class FormTest(IntegrationTestCase):
 		bootinfo = frappe._dict()
 		desk.boot(bootinfo)
 		self.assertIn("Sales Invoice", bootinfo.versandbote_doctypes)
+		self.assertEqual(bootinfo.versandbote_channel_labels, {"email": "E-Mail"})

@@ -133,30 +133,59 @@ def make_email_account(name: str, email: str) -> str:
 	return name
 
 
-def make_direct_debit_declaration() -> None:
-	"""The check Forderungsbote adds to Mode of Payment and the mandate it adds to Sales Invoice, made here in its
-	place, and a mode of payment of each kind."""
+# The fields of Forderungsbote that the site tests read, by DocType. Where neither Forderungsbote nor another app
+# (the print app ships the mandate too) brought them, the tests make them and remove at the end of each module
+# exactly what they made; a field or column that was there before is never touched.
+STAND_INS = {
+	"Sales Invoice": {
+		"fieldname": "sepa_mandate",
+		"label": "SEPA Mandate",
+		"fieldtype": "Data",
+		"insert_after": "customer",
+	},
+	"Mode of Payment": {"fieldname": "sepa_direct_debit", "label": "SEPA Direct Debit", "fieldtype": "Check"},
+}
+# What this test run made: (DocType, fieldname) with whether the column was there before.
+MADE_STAND_INS: dict[tuple[str, str], bool] = {}
+
+
+def make_stand_ins() -> None:
 	from frappe.custom.doctype.custom_field.custom_field import create_custom_field
 
-	if not frappe.db.exists("Custom Field", "Mode of Payment-sepa_direct_debit"):
-		create_custom_field(
-			"Mode of Payment",
-			{"fieldname": "sepa_direct_debit", "label": "SEPA Direct Debit", "fieldtype": "Check"},
-		)
-	if not frappe.db.exists("Custom Field", "Sales Invoice-sepa_mandate"):
-		create_custom_field(
-			"Sales Invoice",
-			{
-				"fieldname": "sepa_mandate",
-				"label": "SEPA Mandate",
-				"fieldtype": "Data",
-				"insert_after": "customer",
-			},
-		)
+	for doctype, field in STAND_INS.items():
+		fieldname = field["fieldname"]
+		if frappe.get_meta(doctype).has_field(fieldname) or frappe.db.exists(
+			"Custom Field", f"{doctype}-{fieldname}"
+		):
+			continue
+		column_existed = frappe.db.has_column(doctype, fieldname)
+		create_custom_field(doctype, dict(field))
+		MADE_STAND_INS[(doctype, fieldname)] = column_existed
+
+
+def remove_stand_ins() -> None:
+	"""Removes the fields this test run made, and their columns where it made those too."""
+	if not MADE_STAND_INS:
+		return
+	for (doctype, fieldname), column_existed in list(MADE_STAND_INS.items()):
+		name = f"{doctype}-{fieldname}"
+		if frappe.db.exists("Custom Field", name):
+			frappe.delete_doc("Custom Field", name, ignore_permissions=True, force=True)
+		if not column_existed and frappe.db.has_column(doctype, fieldname):
+			frappe.db.sql_ddl(f"alter table `tab{doctype}` drop column `{fieldname}`")
+		frappe.clear_cache(doctype=doctype)
+		del MADE_STAND_INS[(doctype, fieldname)]
+	frappe.db.commit()  # nosemgrep: frappe-manual-commit -- the next module starts from the site as it was
+
+
+def make_direct_debit_declaration() -> None:
+	"""The check Forderungsbote adds to Mode of Payment and the mandate it adds to Sales Invoice, made here where no
+	app brought them, and a mode of payment of each kind with its check set."""
+	make_stand_ins()
 	for mode, collected in ((DIRECT_DEBIT, 1), (TRANSFER, 0)):
-		make(
-			"Mode of Payment", mode, {"mode_of_payment": mode, "type": "Bank", "sepa_direct_debit": collected}
-		)
+		make("Mode of Payment", mode, {"mode_of_payment": mode, "type": "Bank"})
+		# The column may be new since the mode was made, when the previous module removed the stand-in.
+		frappe.db.set_value("Mode of Payment", mode, "sepa_direct_debit", collected)
 
 
 def make_data() -> None:
@@ -255,6 +284,7 @@ def invoice(
 			"plc_conversion_rate": 1,
 			"ignore_pricing_rule": 1,
 			"contact_email": contact,
+			"language": "de",
 			"items": [{"item_code": ITEM, "qty": 1, "rate": rate}],
 			"payment_schedule": [
 				{
@@ -378,7 +408,13 @@ def site_guard():
 	before: dict[str, set] = {}
 
 	def set_up() -> None:
-		make_data()
+		try:
+			make_data()
+		except Exception:
+			# tearDownModule does not run when setUpModule fails, so what was made goes here.
+			frappe.db.rollback()
+			remove_stand_ins()
+			raise
 		before.update({doctype: set(names) for doctype, names in _site_rows().items()})
 
 	def tear_down() -> None:
@@ -393,6 +429,7 @@ def site_guard():
 			)
 		]
 		frappe.db.rollback()
+		remove_stand_ins()
 		changed = {}
 		for doctype, names in after.items():
 			added, removed = sorted(set(names) - before[doctype]), sorted(before[doctype] - set(names))

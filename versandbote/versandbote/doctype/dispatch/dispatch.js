@@ -1,4 +1,10 @@
 frappe.ui.form.on("Dispatch", {
+	onload() {
+		const channel = (frappe.meta.docfield_map.Dispatch || {}).channel;
+		if (channel) {
+			channel.formatter = (value) => versandbote.channel_label(value);
+		}
+	},
 	refresh(frm) {
 		if (!frappe.user.has_role(["Versandbote Manager", "System Manager"])) {
 			return;

@@ -20,7 +20,7 @@ Versandbote requires only ERPNext. It imports no other app of the family; where 
 - `versandbote/channels/`: the contract of a channel (`contract.py`, without Frappe), the registry that reads the hook `versandbote_channels` (`registry.py`) and the built-in e-mail channel (`email.py`).
 - `versandbote/dispatching.py`: the hook on the submit, the job that hands a dispatch to its channel, the hook on a new file and the sweep.
 - `versandbote/api.py`: the functions other apps call ([Interfaces](interfaces.md)); `versandbote/desk.py`: the methods the desk calls.
-- `versandbote/versandbote/doctype/`: Dispatch Rule, Dispatch and its child tables Dispatch Recipient, Dispatch Attachment and Dispatch Attempt, and Dispatch Target.
+- `versandbote/versandbote/doctype/`: Dispatch Rule and its child tables Dispatch Rule Template and Dispatch Rule Linked Attachment, Dispatch and its child tables Dispatch Recipient, Dispatch Attachment and Dispatch Attempt, and Dispatch Target.
 - `versandbote/core/texts.py`: rendering subject and text in a sandbox that escapes every value (without Frappe).
 - `versandbote/permissions.py`: who may read a dispatch.
 - `versandbote/core/targets.py`: what a dispatch target may hold, the boundary of its base URL and the masking of secrets (without Frappe).

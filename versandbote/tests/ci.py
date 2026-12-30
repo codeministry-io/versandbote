@@ -13,6 +13,8 @@ MODULE = "Versandbote"
 BLOCK = "Über Versandbote"
 DOCTYPES = (
 	"Dispatch Rule",
+	"Dispatch Rule Template",
+	"Dispatch Rule Linked Attachment",
 	"Dispatch",
 	"Dispatch Recipient",
 	"Dispatch Attachment",
@@ -88,6 +90,7 @@ def leave_records_on_the_site():
 			}
 		).insert(ignore_permissions=True)
 	frappe.db.commit()  # nosemgrep: frappe-manual-commit -- a step of its own between two bench commands
+	helpers.remove_stand_ins()
 	assert secrets_of("Dispatch Target") == 1
 	assert frappe.db.exists("Dispatch", dispatch.name)
 	assert frappe.db.exists("Has Role", {"role": ROLE})
@@ -118,23 +121,6 @@ def check_the_site_without_the_app():
 	assert ("Sidebar", MODULE) not in [(item.get("link_type"), item.get("link_to")) for item in rail]
 
 
-# The fields of Forderungsbote that the site tests make in its place (tests/helpers.py), by DocType.
-STAND_INS = {"Sales Invoice": "sepa_mandate", "Mode of Payment": "sepa_direct_debit"}
-
-
-def remove_the_stand_ins():
-	"""Removes the fields the site tests made in the place of Forderungsbote, with their columns, before the real
-	app is installed; a site never has both."""
-	for doctype, fieldname in STAND_INS.items():
-		name = f"{doctype}-{fieldname}"
-		if frappe.db.exists("Custom Field", name):
-			frappe.delete_doc("Custom Field", name, ignore_permissions=True, force=True)
-		if frappe.db.has_column(doctype, fieldname):
-			frappe.db.sql_ddl(f"alter table `tab{doctype}` drop column `{fieldname}`")
-		frappe.clear_cache(doctype=doctype)
-	frappe.db.commit()  # nosemgrep: frappe-manual-commit -- a step of its own between two bench commands
-
-
 def main(site: str, step: str):
 	frappe.init(site)
 	frappe.connect()
@@ -143,7 +129,6 @@ def main(site: str, step: str):
 			"check_the_site_with_the_app": check_the_site_with_the_app,
 			"leave_records_on_the_site": leave_records_on_the_site,
 			"check_the_site_without_the_app": check_the_site_without_the_app,
-			"remove_the_stand_ins": remove_the_stand_ins,
 		}[step]()
 	finally:
 		frappe.destroy()

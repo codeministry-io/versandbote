@@ -1,4 +1,4 @@
-<!-- translated from docs/en/development.md sha256 2f391a3e55e11345148cf366e24a96177a3ceedb52c90c7d0f10a04a4de63a86 -->
+<!-- translated from docs/en/development.md sha256 1f89be11c8a63559a6f58207bde6edb712485d81c15328d1996ff146bb82683a -->
 # Entwicklung
 
 [English](../en/development.md)
@@ -19,6 +19,7 @@ python3.14 -m venv .venv
 - **Mit Bench:** `bench --site <site> run-tests --app versandbote` führt alle Tests aus, auch die auf der Site. Eine Bench braucht eine Datenbank und mehrere Gigabyte Speicher; der CI-Job „Frappe site (ERPNext v16)“ baut eine aus Frappe und ERPNext `version-16`, installiert die App auf einer frischen Site, migriert zweimal, führt die Tests aus, entfernt die App und prüft die Site ohne sie (`versandbote/tests/ci.py`).
 - **Ein Site-Test hinterlässt die Site, wie er sie vorgefunden hat.** Jedes Modul mit Site-Tests erklärt `setUpModule, tearDownModule = site_guard()` aus `versandbote/tests/helpers.py`: Das Modul schlägt fehl, wenn es Zeilen der beobachteten DocTypes zurücklässt; `test_site_test_files.py` prüft, dass jedes Modul das erklärt. Eine Testklasse erbt nie die Tests einer anderen Testklasse, weil Frappe sonst die Einrichtung der zweiten Klasse und damit ihr Zurückrollen überspringt.
 - **Die PDF-Bibliothek.** Die App liest PDFs mit der Bibliothek, die Frappe installiert, und legt keine eigene Version fest; die CI führt die Tests ohne Bench mit der Version aus, die eine Site von Frappe 16 hat, und mit der neueren, die `requirements-dev.txt` festlegt.
+- **Die Forderungs-App.** Die Tests auf der Site legen die beiden Felder von Forderungsbote, die sie lesen (`Sales Invoice.sepa_mandate`, `Mode of Payment.sepa_direct_debit`), an, wo es nicht installiert ist und der Site fehlen, und entfernen am Ende jedes Moduls nur, was sie angelegt haben; ein Feld, das eine andere App angelegt hat, bleibt. Die CI installiert Forderungsbote danach, festgelegt auf einen Commit seines main, in zwei Reihenfolgen: nach dieser App auf der Site der Tests und vor ihr auf einer zweiten Site; auf beiden führt sie nur das gemeinsame Modul `test_dunning_receivables` aus.
 - **Kein Test hängt vom echten Datum, von zufälligen Namen oder von der Reihenfolge des Anlegens innerhalb einer Sekunde ab.**
 
 ## Linter

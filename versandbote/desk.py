@@ -70,11 +70,25 @@ def accept_stored_file(dispatch: str, reason: str) -> str:
 	return api.retry(dispatch).status
 
 
+BROKEN_CHANNEL_LOGGED = "versandbote:broken_channel_logged"
+
+
 def boot(bootinfo) -> None:
-	"""The document types that have an enabled rule, so that the desk asks for the rules of a form only there."""
+	"""The document types that have an enabled rule, so that the desk asks for the rules of a form only there, and the
+	translated label of each channel, which the desk shows in place of its name."""
 	bootinfo.versandbote_doctypes = sorted(
 		set(frappe.get_all("Dispatch Rule", filters={"disabled": 0}, pluck="document_type"))
 	)
+	try:
+		labels = {name: _(channel.label) for name, channel in registry.channels().items()}
+	except Exception:
+		# A channel of any app that breaks the contract must not stop the desk of every user from loading; it is
+		# logged once an hour, not on every boot of every user.
+		if not frappe.cache.get_value(BROKEN_CHANNEL_LOGGED):
+			frappe.log_error(title="Versandbote")
+			frappe.cache.set_value(BROKEN_CHANNEL_LOGGED, 1, expires_in_sec=3600)
+		labels = {}
+	bootinfo.versandbote_channel_labels = labels
 
 
 @frappe.whitelist()

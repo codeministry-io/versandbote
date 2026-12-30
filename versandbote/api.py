@@ -235,6 +235,38 @@ def check_rule(
 	return dispatching.rule_problem(found, doctype, document)
 
 
+def dunning_rule_options(dunning_type: str | None = None) -> list[dict]:
+	"""The rules of dunning_rules whose title the person may see (rule_title), as the options of a field:
+	{"value": name, "label": title}."""
+	found = []
+	for name in dunning_rules(dunning_type):
+		title = rule_title(name)
+		if title is not None:
+			found.append({"value": name, "label": title})
+	return found
+
+
+def rules_sending_by_itself(rule: str, doctype: str | None = None, name: str | None = None) -> list[dict]:
+	"""The other enabled rules that send the documents of a rule by themselves on submit and whose title the person
+	may see, as {"name", "title"}, for one document when doctype and name are given: the detail of the code
+	another_rule_sends_by_itself. An unknown rule, document type or document gives an empty list."""
+	if not rule or not frappe.db.exists(RULE, rule):
+		return []
+	document = None
+	if doctype or name:
+		if not (
+			doctype and name and frappe.db.exists("DocType", doctype) and frappe.db.exists(doctype, name)
+		):
+			return []
+		document = frappe.get_doc(doctype, name)
+	found = []
+	for other in dispatching.rules_sending_by_itself(frappe.get_doc(RULE, rule), document):
+		title = rule_title(other)
+		if title is not None:
+			found.append({"name": other, "title": title})
+	return found
+
+
 def describe() -> dict:
 	"""The app, its version, the version of this interface and the functions it offers, so that a caller checks
 	instead of probing signatures."""
@@ -247,13 +279,54 @@ def describe() -> dict:
 
 
 def dunning_rules(dunning_type: str | None = None) -> list[str]:
-	"""The names of the enabled rules for Dunning, for the hook forderungsbote_dispatch_rules. With a Dunning Type,
+	"""The names of the enabled rules for Dunning that send on request, for the hook forderungsbote_dispatch_rules: a
+	rule that sends by itself on submit would bypass a level that sends by confirmation. With a Dunning Type,
 	only the rules that can hold for a Dunning of it: those without a company or of its company. A condition is judged
 	per Dunning (check_rule with its name), so a rule with a condition stays in the list."""
-	filters = {"document_type": DUNNING, "disabled": 0}
+	filters = {"document_type": DUNNING, "disabled": 0, "event": rules.MANUAL}
 	found = frappe.get_all(RULE, filters=filters, fields=["name", "company"], order_by="name asc")
 	company = frappe.db.get_value("Dunning Type", dunning_type, "company") if dunning_type else None
 	return [row.name for row in found if not company or not row.company or row.company == company]
+
+
+def dispatches(doctype: str, name: str, *, ignore_permissions: bool = False) -> list[dict]:
+	"""The dispatches of a document, newest first: name, rule and its title, channel, origin, status and the time of
+	the last change of each, for a caller who may read the document."""
+	if not ignore_permissions:
+		frappe.get_doc(doctype, name).check_permission("read")
+	found = frappe.get_all(
+		DISPATCH,
+		filters={"document_type": doctype, "document_name": name},
+		fields=["name", "rule", "channel", "origin", "status", "modified"],
+		order_by="creation desc, name desc",
+	)
+	titles = dict(
+		frappe.get_all(
+			RULE,
+			filters={"name": ("in", [row.rule for row in found if row.rule] or [""])},
+			fields=["name", "title"],
+			as_list=True,
+		)
+	)
+	return [{**row, "rule_title": titles.get(row.rule)} for row in found]
+
+
+def rule_title(rule: str | None) -> str | None:
+	"""The readable name of a rule, its field title, for a sister app to show instead of its hash name, to anyone who
+	may read the rule, or who may read documents of its document type and, where the rule names a company, that
+	company; None for an unknown rule, a rule whose document type no longer exists, or anyone else. Raises nothing."""
+	if not rule or not frappe.db.exists(RULE, rule):
+		return None
+	title, document_type, company = frappe.db.get_value(RULE, rule, ["title", "document_type", "company"])
+	if frappe.has_permission(RULE, "read", rule):
+		return title
+	if not document_type or not frappe.db.exists("DocType", document_type):
+		return None
+	if not frappe.has_permission(document_type, "read"):
+		return None
+	if company and not frappe.has_permission("Company", "read", company):
+		return None
+	return title
 
 
 FUNCTIONS = (
@@ -262,7 +335,11 @@ FUNCTIONS = (
 	"send_again",
 	"check_rule",
 	"describe",
+	"dispatches",
 	"dunning_rules",
+	"dunning_rule_options",
+	"rules_sending_by_itself",
+	"rule_title",
 	"target_endpoint",
 	"mask",
 )

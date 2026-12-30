@@ -20,6 +20,8 @@ MANAGER_ROLE = "Versandbote Manager"
 ROLES = (MANAGER_ROLE,)
 DOCTYPES = (
 	"Dispatch Rule",
+	"Dispatch Rule Template",
+	"Dispatch Rule Linked Attachment",
 	"Dispatch",
 	"Dispatch Recipient",
 	"Dispatch Attachment",

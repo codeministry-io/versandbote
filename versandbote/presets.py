@@ -57,11 +57,18 @@ def load(preset: str, language: str, company: str, sender_account: str, bcc: str
 	if preset not in presets.PRESETS or language not in presets.LANGUAGES:
 		frappe.throw(_(messages.PRESET_UNKNOWN))
 	if preset == presets.DUNNING_EMAIL:
-		template, make_rule, found_notes = make_dunning_template(language), presets.dunning_email_rule, list
+		for other in presets.LANGUAGES:
+			make_dunning_template(other)
+		template, found_notes = presets.dunning_template_name(language), list
+		stored = frappe.get_meta("Sales Invoice").has_field(presets.STORED_FIELD)
+		values = presets.dunning_email_rule(language, company, sender_account, bcc or "", stored)
 	else:
 		make_stored_field()
-		template, make_rule, found_notes = make_template(language), presets.invoice_email_rule, notes
+		for other in presets.LANGUAGES:
+			make_template(other)
+		template, found_notes = presets.template_name(language), notes
+		values = presets.invoice_email_rule(language, company, sender_account, bcc or "")
 	rule = frappe.db.get_value(RULE, {"preset": preset, "company": company})
 	if not rule:
-		rule = frappe.get_doc(make_rule(language, company, sender_account, bcc or "")).insert().name
+		rule = frappe.get_doc(values).insert().name
 	return {"rule": rule, "template": template, "notes": found_notes()}
