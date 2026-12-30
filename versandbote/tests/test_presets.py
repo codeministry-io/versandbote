@@ -172,6 +172,7 @@ class PresetTest(IntegrationTestCase):
 
 	def test_the_preset_template_renders_in_frappes_e_mail_dialog_without_the_wording(self):
 		self.load()
+		self.load("en")
 		document = invoice(mode=helpers.TRANSFER)
 		for name in ("Versandbote: Rechnung per E-Mail", "Versandbote: Invoice by E-Mail"):
 			with self.subTest(template=name):
