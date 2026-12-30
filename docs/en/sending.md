@@ -7,7 +7,7 @@ This page describes how Versandbote sends a document: the rules, the dispatches 
 ## Roles
 
 - **Versandbote Manager** and **System Manager** keep the rules and their texts. Only a System Manager writes the condition of a rule.
-- A **dispatch** is open to whoever may read the document it records, and to nobody else: the list shows the dispatches of the document types a person may read, and opening one checks the document itself.
+- A **dispatch** is open to whoever may read the document it records, and to nobody else. Opening one checks the document itself with all of Frappe's rules. The list, the link search, the API of lists and the tables of recipients and attachments show only the dispatches of document types a person reads without restriction; a type the person reads only under a user permission (such as one company), only as the owner of a document, or under a condition of another app is left out of the list, and its dispatches stay reachable through their documents.
 - **Sending again**, of a failed dispatch or on request, is for a Versandbote Manager or a System Manager who may e-mail the document. Another app calls the functions of the [Interfaces](interfaces.md), which check the right to e-mail the document.
 - Nobody writes or deletes a dispatch; only Versandbote writes it.
 
@@ -42,6 +42,7 @@ The subject and the text are part of the rule, so a Versandbote Manager keeps th
 - The text is HTML and is kept in a code field, so no editor changes the template. Every value put into it is escaped: a customer name with an ampersand or a bracket reaches the recipient as written, never as markup.
 - The subject is one line of plain text.
 - A value the document does not have, such as a misspelt field, stops the sending: the dispatch fails with the name of the value, and the recipient never gets a mail with an empty gap or with `{{ x }}`.
+- An empty value, such as a contact name the document does not have, stops the sending too, so that a recipient never reads "Dear None". A template that allows an empty value says so: `{{ doc.contact_display | default('Sir or Madam', true) }}` puts out the default instead, and `{% if doc.contact_display %}` asks for it.
 - The values are a read-only copy; a template cannot call methods of the document or change it.
 
 ## When a document is submitted
@@ -51,7 +52,7 @@ The subject and the text are part of the rule, so a Versandbote Manager keeps th
 3. The e-mail channel records the e-mail as a Communication on the timeline of the document, as Frappe's Notification does, and puts it into Frappe's e-mail queue with the rule's account and that Communication, so that a reply is filed to the document. Frappe sends it, retries it, and applies the site's own settings of footer, signature, tracking and unsubscribing.
 4. The Dispatch records each recipient with its kind (To, CC, BCC), the subject and the text exactly as they were handed to the queue, each attachment with its file, SHA-256 and size, a hash over the whole message, and the attempt with the entry of the queue and the time. It gets the status Queued.
 
-A rule sends a document **once**: the Dispatch carries a key that is unique for the rule and the document, and the rule is locked while the dispatch is recorded, so a second job, a second event, two people clicking at once or a request by another app find the Dispatch that exists and send nothing again. An amended document is a new document and is sent again by its rule. The recipient is the contact at the time of the sending, not at the time of the submit.
+A rule sends a document **once**: the Dispatch carries a key that is unique for the rule and the document, so a second job, a second event, two people clicking at once or a request by another app find the Dispatch that exists and send nothing again. A person or another app that sends by a rule locks the rule first; the submit relies on the unique key alone, so that submits of documents a rule sends do not wait for each other. An amended document is a new document and is sent again by its rule. The recipient is the contact at the time of the sending, not at the time of the submit. In the same way a waiting dispatch is judged on the rule's condition and the document's values at the time of the sending: a condition tightened later, or a condition on a field that changes after the submit, such as the status after a payment, ends it as Not Sent.
 
 ## Status
 
@@ -64,7 +65,7 @@ A rule sends a document **once**: the Dispatch carries a key that is unique for 
 | Unknown | the channel's own record of the mail is gone, so whether it went out is unknown; it is not offered for sending again |
 | Not Sent | the rule or the document no longer allowed the sending; the field Error says why |
 
-Each recipient has its own status. The sweep every five minutes follows the entries of the e-mail queue: Sent makes the Dispatch Sent, and Error, after Frappe's own retries, marks each recipient the mail did not reach as Failed and the Dispatch as Failed, with the last line of the error. An entry of the queue that no longer exists makes the Dispatch Unknown. The sweep handles each dispatch in a transaction of its own, so one dispatch that fails does not stop the others.
+Each recipient has its own status. A recipient Frappe's queue leaves out, because the address unsubscribed from e-mails of the document or of the whole site, is Failed with that reason at once, and the dispatch is never Sent while a recipient was left out. The "always BCC" address of an e-mail account receives every mail of the account without being a recipient of the dispatch. A dispatch that fails is shown as such in the list of dispatches and in the note on the form of its document; Versandbote sends no notification of its own. The sweep every five minutes follows the entries of the e-mail queue: Sent makes the Dispatch Sent, and Error, after Frappe's own retries, marks each recipient the mail did not reach as Failed and the Dispatch as Failed, with the last line of the error. An entry of the queue that no longer exists makes the Dispatch Unknown. The sweep handles each dispatch in a transaction of its own, so one dispatch that fails does not stop the others.
 
 ## The stored file
 
@@ -72,9 +73,9 @@ When a rule attaches a **Stored File from Field** and the field is still empty a
 
 ## Sending again
 
-A failed sending never fails the submit; the Dispatch is recorded as Failed with the reason, such as a document without a recipient or an account that does not send. Once the cause is fixed, **Send Again** on the Dispatch hands the same Dispatch to its channel again, composed anew from the rule and the document as they are now, and sends only to the recipients the channel has not reported as sent. Each hand-over is kept as an attempt with its time, reference, status, error and hash; a later attempt never overwrites an earlier one. A Failed dispatch of a document that was cancelled since ends as Not Sent.
+A failed sending never fails the submit; the Dispatch is recorded as Failed with the reason, such as a document without a recipient or an account that does not send. Once the cause is fixed, **Send Again** on the Dispatch hands the same Dispatch to its channel again, composed anew from the rule and the document as they are now, and sends only to the recipients the channel has not reported as sent. Each hand-over is kept as an attempt with its time, reference, status, error, hash, and the subject, text, recipients and attachments it handed over; a later attempt replaces them on the dispatch but never on an earlier attempt. A Failed dispatch of a document that was cancelled since ends as Not Sent.
 
-**Send Again on Request** sends a document once more on purpose, after its dispatch reached its end (Sent, Failed, Unknown or Not Sent), for example because the customer asks for the invoice again. It makes a new Dispatch with a reason that must be given, linked to the first one.
+**Send Again on Request** sends a document once more on purpose, after its dispatch reached its end (Sent, Failed, Unknown or Not Sent), for example because the customer asks for the invoice again. It makes a new Dispatch with a reason that must be given, linked to the first one. A dispatch a rule made is composed anew from the rule; any other, such as one from the e-mail dialog, is sent again to the same recipients with the same subject, text and attachments, and its rule is kept only as a reference.
 
 ## What a dispatch proves
 
@@ -82,4 +83,4 @@ The hash of a dispatch covers the subject and the text as Versandbote handed the
 
 ## Removing the app
 
-A dispatch may be a record a company has to keep. Removing the app is therefore refused while dispatches exist. Export them first; to remove the app together with them, set `versandbote_remove_dispatches` to 1 in the configuration of the site (`bench --site <site> set-config versandbote_remove_dispatches 1`).
+A dispatch may be a record a company has to keep. Removing the app is therefore refused while dispatches exist. Export them first; to remove the app together with them, set `versandbote_remove_dispatches` to 1 in the configuration of the site (`bench --site <site> set-config versandbote_remove_dispatches 1`). A dry run of the removal deletes nothing: the rows of the PDFs rendered for dispatches go in the transaction of the removal, and their files on the disk only once it is committed.

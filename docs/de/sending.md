@@ -1,4 +1,4 @@
-<!-- translated from docs/en/sending.md sha256 6d9e62c952d6aa11d76b12129706ea97050ae9ac47bcedcc0fee5add78ff7f69 -->
+<!-- translated from docs/en/sending.md sha256 b58d3e4c8c888f11dbc67e6625d185f459e9df1cad5c7f6871c297cb5154cd16 -->
 # Versand
 
 [English](../en/sending.md)
@@ -8,7 +8,7 @@ Diese Seite beschreibt, wie Versandbote ein Dokument versendet: die Regeln, die 
 ## Rollen
 
 - **Versandbote Manager** und **System Manager** pflegen die Regeln und ihre Texte. Nur ein System Manager schreibt die Bedingung einer Regel.
-- Ein **Versand** steht jedem offen, der das Dokument lesen darf, das er festhält, und sonst niemandem: Die Liste zeigt die Versände der Dokumenttypen, die eine Person lesen darf, und das Öffnen eines Versands prüft das Dokument selbst.
+- Ein **Versand** steht jedem offen, der das Dokument lesen darf, das er festhält, und sonst niemandem. Das Öffnen eines Versands prüft das Dokument selbst mit allen Regeln von Frappe. Die Liste, die Suche nach Verweisen, die Listen-API und die Tabellen der Empfänger und Anhänge zeigen nur die Versände der Dokumenttypen, die eine Person ohne Einschränkung liest; einen Typ, den die Person nur unter einer Benutzerberechtigung (etwa für ein Unternehmen), nur als Besitzer eines Dokuments oder unter einer Bedingung einer anderen App liest, lässt die Liste aus, und seine Versände bleiben über ihre Dokumente erreichbar.
 - **Erneut senden**, eines fehlgeschlagenen Versands oder auf Anfrage, ist einem Versandbote Manager oder System Manager vorbehalten, der das Dokument per E-Mail senden darf. Eine andere App ruft die Funktionen der [Schnittstellen](interfaces.md) auf, die das Recht prüfen, das Dokument per E-Mail zu senden.
 - Niemand schreibt oder löscht einen Versand; nur Versandbote schreibt ihn.
 
@@ -43,6 +43,7 @@ Betreff und Text gehören zur Regel, sodass ein Versandbote Manager sie mit ihr 
 - Der Text ist HTML und steht in einem Codefeld, sodass kein Editor die Vorlage verändert. Jeder eingesetzte Wert wird maskiert: Ein Kundenname mit einem kaufmännischen Und oder einer Klammer erreicht den Empfänger, wie er geschrieben ist, nie als Markup.
 - Der Betreff ist eine Zeile reiner Text.
 - Ein Wert, den das Dokument nicht hat, etwa ein falsch geschriebenes Feld, hält den Versand an: Der Versand schlägt mit dem Namen des Werts fehl, und der Empfänger erhält nie eine E-Mail mit einer leeren Stelle oder mit `{{ x }}`.
+- Ein leerer Wert, etwa ein Kontaktname, den das Dokument nicht hat, hält den Versand ebenso an, sodass ein Empfänger nie „Sehr geehrte None“ liest. Eine Vorlage, die einen leeren Wert erlaubt, sagt es: `{{ doc.contact_display | default('Damen und Herren', true) }}` gibt stattdessen den Ersatz aus, und `{% if doc.contact_display %}` fragt ihn ab.
 - Die Werte sind eine Kopie, die sich nicht ändern lässt; eine Vorlage kann keine Methoden des Dokuments aufrufen und es nicht ändern.
 
 ## Wenn ein Dokument gebucht wird
@@ -52,7 +53,7 @@ Betreff und Text gehören zur Regel, sodass ein Versandbote Manager sie mit ihr 
 3. Der E-Mail-Kanal hält die E-Mail als Kommunikation in der Zeitleiste des Dokuments fest, wie es die Benachrichtigung von Frappe tut, und stellt sie mit dem Konto der Regel und dieser Kommunikation in die E-Mail-Warteschlange von Frappe, sodass eine Antwort dem Dokument zugeordnet wird. Frappe versendet sie, wiederholt sie und wendet die eigenen Einstellungen der Site zu Fußzeile, Signatur, Nachverfolgung und Abmeldung an.
 4. Der Versand hält jeden Empfänger mit seiner Art (An, CC, BCC) fest, Betreff und Text genau so, wie sie der Warteschlange übergeben wurden, jeden Anhang mit Datei, SHA-256 und Größe, einen Hash über die ganze Nachricht und den Versuch mit dem Eintrag der Warteschlange und dem Zeitpunkt. Er erhält den Status In Warteschlange.
 
-Eine Regel versendet ein Dokument **einmal**: Der Versand trägt einen Schlüssel, der für Regel und Dokument eindeutig ist, und die Regel wird gesperrt, während der Versand festgehalten wird, sodass ein zweiter Auftrag, ein zweites Ereignis, zwei Personen, die gleichzeitig klicken, oder die Anfrage einer anderen App den vorhandenen Versand finden und nichts erneut versenden. Ein berichtigtes Dokument ist ein neues Dokument und wird von seiner Regel erneut versendet. Der Empfänger ist der Kontakt zur Zeit des Versands, nicht zur Zeit des Buchens.
+Eine Regel versendet ein Dokument **einmal**: Der Versand trägt einen Schlüssel, der für Regel und Dokument eindeutig ist, sodass ein zweiter Auftrag, ein zweites Ereignis, zwei Personen, die gleichzeitig klicken, oder die Anfrage einer anderen App den vorhandenen Versand finden und nichts erneut versenden. Eine Person oder eine andere App, die nach einer Regel versendet, sperrt zuerst die Regel; das Buchen verlässt sich allein auf den eindeutigen Schlüssel, sodass das Buchen von Dokumenten, die eine Regel versendet, nicht aufeinander wartet. Ein berichtigtes Dokument ist ein neues Dokument und wird von seiner Regel erneut versendet. Der Empfänger ist der Kontakt zur Zeit des Versands, nicht zur Zeit des Buchens. Ebenso wird ein wartender Versand an der Bedingung der Regel und den Werten des Dokuments zur Zeit des Versands gemessen: Eine später verschärfte Bedingung oder eine Bedingung über ein Feld, das sich nach dem Buchen ändert, etwa den Status nach einer Zahlung, beendet ihn als Nicht versendet.
 
 ## Status
 
@@ -65,7 +66,7 @@ Eine Regel versendet ein Dokument **einmal**: Der Versand trägt einen Schlüsse
 | Unbekannt | der eigene Datensatz des Kanals zur Nachricht ist verschwunden, sodass unbekannt ist, ob sie hinausging; er wird nicht zum erneuten Senden angeboten |
 | Nicht versendet | die Regel oder das Dokument erlaubte den Versand nicht mehr; das Feld Fehler sagt, warum |
 
-Jeder Empfänger hat seinen eigenen Status. Der Durchlauf alle fünf Minuten verfolgt die Einträge der E-Mail-Warteschlange: Sent macht den Versand Versendet, und Error nach den eigenen Wiederholungen von Frappe markiert jeden Empfänger, den die Nachricht nicht erreicht hat, als Fehlgeschlagen und den Versand als Fehlgeschlagen, mit der letzten Zeile des Fehlers. Ein Eintrag der Warteschlange, den es nicht mehr gibt, macht den Versand Unbekannt. Der Durchlauf behandelt jeden Versand in einer eigenen Transaktion, sodass ein Versand, der fehlschlägt, die anderen nicht aufhält.
+Jeder Empfänger hat seinen eigenen Status. Einen Empfänger, den die Warteschlange von Frappe auslässt, weil sich die Adresse von E-Mails des Dokuments oder der ganzen Site abgemeldet hat, markiert Versandbote sofort mit diesem Grund als Fehlgeschlagen, und der Versand ist nie Versendet, solange ein Empfänger ausgelassen wurde. Die Adresse „immer BCC“ eines E-Mail-Kontos erhält jede E-Mail des Kontos, ohne Empfänger des Versands zu sein. Ein Versand, der fehlschlägt, erscheint so in der Liste der Versände und im Hinweis im Formular seines Dokuments; Versandbote schickt keine eigene Benachrichtigung. Der Durchlauf alle fünf Minuten verfolgt die Einträge der E-Mail-Warteschlange: Sent macht den Versand Versendet, und Error nach den eigenen Wiederholungen von Frappe markiert jeden Empfänger, den die Nachricht nicht erreicht hat, als Fehlgeschlagen und den Versand als Fehlgeschlagen, mit der letzten Zeile des Fehlers. Ein Eintrag der Warteschlange, den es nicht mehr gibt, macht den Versand Unbekannt. Der Durchlauf behandelt jeden Versand in einer eigenen Transaktion, sodass ein Versand, der fehlschlägt, die anderen nicht aufhält.
 
 ## Die gespeicherte Datei
 
@@ -73,9 +74,9 @@ Hängt eine Regel eine **Gespeicherte Datei aus Feld** an und ist das Feld nach 
 
 ## Erneut senden
 
-Ein fehlgeschlagener Versand lässt das Buchen nie fehlschlagen; der Versand wird als Fehlgeschlagen mit dem Grund festgehalten, etwa ein Dokument ohne Empfänger oder ein Konto, das nicht versendet. Ist die Ursache behoben, übergibt **Erneut senden** am Versand denselben Versand erneut seinem Kanal, neu zusammengestellt aus der Regel und dem Dokument, wie sie jetzt sind, und sendet nur an die Empfänger, die der Kanal nicht als versendet gemeldet hat. Jede Übergabe bleibt als Versuch mit Zeitpunkt, Referenz, Status, Fehler und Hash erhalten; ein späterer Versuch überschreibt nie einen früheren. Ein fehlgeschlagener Versand eines Dokuments, das inzwischen storniert ist, endet als Nicht versendet.
+Ein fehlgeschlagener Versand lässt das Buchen nie fehlschlagen; der Versand wird als Fehlgeschlagen mit dem Grund festgehalten, etwa ein Dokument ohne Empfänger oder ein Konto, das nicht versendet. Ist die Ursache behoben, übergibt **Erneut senden** am Versand denselben Versand erneut seinem Kanal, neu zusammengestellt aus der Regel und dem Dokument, wie sie jetzt sind, und sendet nur an die Empfänger, die der Kanal nicht als versendet gemeldet hat. Jede Übergabe bleibt als Versuch mit Zeitpunkt, Referenz, Status, Fehler, Hash sowie Betreff, Text, Empfängern und Anhängen erhalten, die sie übergeben hat; ein späterer Versuch ersetzt sie am Versand, nie aber an einem früheren Versuch. Ein fehlgeschlagener Versand eines Dokuments, das inzwischen storniert ist, endet als Nicht versendet.
 
-**Auf Anfrage erneut senden** versendet ein Dokument absichtlich noch einmal, nachdem sein Versand abgeschlossen ist (Versendet, Fehlgeschlagen, Unbekannt oder Nicht versendet), etwa weil der Kunde die Rechnung noch einmal haben möchte. Es legt einen neuen Versand mit einem Grund an, der angegeben werden muss, verknüpft mit dem ersten.
+**Auf Anfrage erneut senden** versendet ein Dokument absichtlich noch einmal, nachdem sein Versand abgeschlossen ist (Versendet, Fehlgeschlagen, Unbekannt oder Nicht versendet), etwa weil der Kunde die Rechnung noch einmal haben möchte. Es legt einen neuen Versand mit einem Grund an, der angegeben werden muss, verknüpft mit dem ersten. Ein Versand, den eine Regel angelegt hat, wird neu aus der Regel zusammengestellt; jeder andere, etwa einer aus dem E-Mail-Dialog, geht erneut an dieselben Empfänger mit demselben Betreff, Text und denselben Anhängen, und seine Regel bleibt nur als Verweis.
 
 ## Was ein Versand belegt
 
@@ -83,4 +84,4 @@ Der Hash eines Versands umfasst Betreff und Text, wie Versandbote sie der Wartes
 
 ## Die App entfernen
 
-Ein Versand kann eine Unterlage sein, die ein Unternehmen aufbewahren muss. Das Entfernen der App wird deshalb abgelehnt, solange es Versände gibt. Exportieren Sie sie zuerst; um die App mit ihnen zu entfernen, setzen Sie `versandbote_remove_dispatches` in der Konfiguration der Site auf 1 (`bench --site <site> set-config versandbote_remove_dispatches 1`).
+Ein Versand kann eine Unterlage sein, die ein Unternehmen aufbewahren muss. Das Entfernen der App wird deshalb abgelehnt, solange es Versände gibt. Exportieren Sie sie zuerst; um die App mit ihnen zu entfernen, setzen Sie `versandbote_remove_dispatches` in der Konfiguration der Site auf 1 (`bench --site <site> set-config versandbote_remove_dispatches 1`). Ein Probelauf des Entfernens löscht nichts: Die Zeilen der für Versände erzeugten PDFs gehen in der Transaktion des Entfernens, ihre Dateien auf der Platte erst, wenn sie festgeschrieben ist.

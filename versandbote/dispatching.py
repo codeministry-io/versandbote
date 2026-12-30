@@ -113,8 +113,8 @@ def lock_rule(rule: str) -> None:
 
 def record_for_rule(rule, document):
 	"""The Waiting Dispatch of a rule for a document; None when the rule made one before. The unique rule key refuses a
-	second one even when another transaction made the first one meanwhile."""
-	lock_rule(rule.name)
+	second one even when another transaction made the first one meanwhile; the submit relies on it alone and takes no
+	lock, so that submits of documents a rule sends do not wait for each other."""
 	if existing(rule.name, document):
 		return None
 	dispatch = new_record(
@@ -249,11 +249,12 @@ def follow(name: str) -> None:
 		state = found["recipients"].get((row.address or "").lower())
 		if state and row.status != dispatch_status.SENT:
 			row.status = state
-	attempt.status = found["status"]
-	attempt.error = found["error"]
-	dispatch.status = found["status"]
 	dispatch.error = found["error"]
-	if found["status"] == dispatch_status.SENT:
+	status = settle_recipients(dispatch, found["status"])
+	attempt.status = status
+	attempt.error = dispatch.error
+	dispatch.status = status
+	if status == dispatch_status.SENT:
 		dispatch.sent_on = now_datetime()
 	write(dispatch)
 
@@ -456,13 +457,29 @@ def without(message: dict, sent: set[str]) -> dict:
 	}
 
 
+def record_attempt(dispatch, status: str, **values) -> None:
+	"""One attempt with what it handed over: subject, text, recipients and attachments as the Dispatch holds them now,
+	so that a later attempt, which replaces them on the Dispatch, leaves this one as it was."""
+	dispatch.append(
+		"attempts",
+		{
+			"attempted_on": now_datetime(),
+			"status": status,
+			"content_hash": dispatch.content_hash,
+			"subject": dispatch.subject,
+			"message": dispatch.message,
+			"recipients": "\n".join(f"{row.kind}: {row.address}" for row in dispatch.recipients),
+			"attachments": "\n".join(f"{row.sha256}  {row.file_name}" for row in dispatch.attachments),
+			**values,
+		},
+	)
+
+
 def end(dispatch, code: str) -> None:
 	reason = _(messages.SEND_PROBLEMS[code])
 	dispatch.status = dispatch_status.NOT_SENT
 	dispatch.error = reason
-	dispatch.append(
-		"attempts", {"attempted_on": now_datetime(), "status": dispatch_status.NOT_SENT, "error": reason}
-	)
+	record_attempt(dispatch, dispatch_status.NOT_SENT, error=reason)
 	write(dispatch)
 
 
@@ -470,16 +487,24 @@ def fail(dispatch, error: Exception) -> None:
 	text = dispatch_status.short_error(strip_html(str(error))) or type(error).__name__
 	dispatch.status = dispatch_status.FAILED
 	dispatch.error = text
-	dispatch.append(
-		"attempts",
-		{
-			"attempted_on": now_datetime(),
-			"status": dispatch_status.FAILED,
-			"error": text,
-			"content_hash": dispatch.content_hash,
-		},
-	)
+	record_attempt(dispatch, dispatch_status.FAILED, error=text)
 	write(dispatch)
+
+
+def unsubscribed() -> str:
+	return _(messages.SEND_PROBLEMS["unsubscribed"])
+
+
+def settle_recipients(dispatch, status: str) -> str:
+	"""The status of a dispatch once each recipient has its own: a recipient that failed fails the dispatch, which is
+	never Sent while a recipient was left out."""
+	if any(row.status == dispatch_status.FAILED for row in dispatch.recipients):
+		dispatch.error = dispatch.error or unsubscribed()
+		if status == dispatch_status.SENT or all(
+			row.status == dispatch_status.FAILED for row in dispatch.recipients
+		):
+			return dispatch_status.FAILED
+	return status
 
 
 def document_and_rule(dispatch):
@@ -496,6 +521,8 @@ def hand_over(dispatch) -> None:
 	frappe.db.savepoint(savepoint)
 	try:
 		document, rule = document_and_rule(dispatch)
+		if dispatch.from_record:
+			rule = None
 		reason = end_reason(document, rule)
 		if reason:
 			raise Ended(reason)
@@ -525,6 +552,14 @@ def hand_over(dispatch) -> None:
 		return
 	moment = now_datetime()
 	status = sent["status"] if sent else dispatch_status.SENT
+	dropped = {address for address, state in (sent or {}).get("recipients", {}).items() if state == "Failed"}
+	dispatch.error = None
+	for row in dispatch.recipients:
+		if (row.address or "").lower() in dropped:
+			row.status = dispatch_status.FAILED
+		elif status == dispatch_status.SENT:
+			row.status = dispatch_status.SENT
+	status = settle_recipients(dispatch, status)
 	dispatch.update(
 		{
 			"status": status,
@@ -532,20 +567,13 @@ def hand_over(dispatch) -> None:
 			"communication": (sent and sent["communication"]) or dispatch.communication,
 			"queued_on": moment,
 			"sent_on": moment if status == dispatch_status.SENT else None,
-			"error": None,
 		}
 	)
-	if status == dispatch_status.SENT:
-		for row in dispatch.recipients:
-			row.status = dispatch_status.SENT
-	dispatch.append(
-		"attempts",
-		{
-			"attempted_on": moment,
-			"status": status,
-			"reference_type": sent and sent["reference_type"],
-			"reference_name": sent and sent["reference_name"],
-			"content_hash": dispatch.content_hash,
-		},
+	record_attempt(
+		dispatch,
+		status,
+		reference_type=sent and sent["reference_type"],
+		reference_name=sent and sent["reference_name"],
+		error=dispatch.error,
 	)
 	write(dispatch)

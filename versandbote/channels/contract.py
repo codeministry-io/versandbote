@@ -63,7 +63,9 @@ def check_sent(result: object) -> dict:
 		raise ContractError("sent_shape", repr(result))
 	if not (_optional_text(result.get("sender_account")) and _optional_text(result.get("communication"))):
 		raise ContractError("sent_shape", repr(result))
+	recipients = _recipient_statuses(result, "sent_shape")
 	return {
+		"recipients": recipients,
 		"status": result["status"],
 		"reference_type": reference_type,
 		"reference_name": reference_name,
@@ -81,16 +83,21 @@ def check_status(result: object) -> dict | None:
 	error = result.get("error")
 	if error is not None and not isinstance(error, str):
 		raise ContractError("status_shape", repr(result))
+	return {
+		"status": result["status"],
+		"error": error or None,
+		"recipients": _recipient_statuses(result, "status_shape"),
+	}
+
+
+def _recipient_statuses(result: Mapping, code: str) -> dict:
+	"""The status of each recipient an answer names, by address in lower case."""
 	recipients = result.get("recipients") or {}
 	if not isinstance(recipients, Mapping) or not all(
 		isinstance(address, str) and state in RECIPIENT_STATUSES for address, state in recipients.items()
 	):
-		raise ContractError("status_shape", repr(result))
-	return {
-		"status": result["status"],
-		"error": error or None,
-		"recipients": {address.lower(): state for address, state in recipients.items()},
-	}
+		raise ContractError(code, repr(result))
+	return {address.lower(): state for address, state in recipients.items()}
 
 
 def check_contact(result: object) -> tuple[str, ...]:

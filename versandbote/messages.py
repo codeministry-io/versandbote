@@ -37,12 +37,14 @@ SEND_PROBLEMS = {
 	"reason_missing": "Say why the document is sent again.",
 	"not_sent_again": "Only a dispatch that reached its end can be sent again on request.",
 	"sending_concurrent": "Another request sent this document by the rule at the same moment; try again.",
+	"unsubscribed": "A recipient was left out because the address unsubscribed from e-mails of the document or of the site.",
 }
 
 TEXT_PROBLEMS = {
 	"text_undefined": "The template names a value the document does not have: {0}",
 	"text_syntax": "The template is no valid template: {0}",
 	"text_unsafe": "The template uses something the sandbox of templates refuses: {0}",
+	"text_empty": "A value the template puts out is empty; give it a default with the filter default, or ask for it with if.",
 }
 
 CHANNEL_PROBLEMS = {

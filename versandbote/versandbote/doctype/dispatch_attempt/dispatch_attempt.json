@@ -10,7 +10,12 @@
   "reference_type",
   "reference_name",
   "content_hash",
-  "error"
+  "error",
+  "sent_section",
+  "subject",
+  "recipients",
+  "attachments",
+  "message"
  ],
  "fields": [
   {
@@ -54,6 +59,38 @@
    "fieldtype": "Small Text",
    "label": "Error",
    "in_list_view": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "sent_section",
+   "fieldtype": "Section Break",
+   "label": "What This Attempt Sent"
+  },
+  {
+   "fieldname": "subject",
+   "fieldtype": "Small Text",
+   "label": "Subject",
+   "ignore_xss_filter": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "recipients",
+   "fieldtype": "Small Text",
+   "label": "Recipients",
+   "read_only": 1
+  },
+  {
+   "fieldname": "attachments",
+   "fieldtype": "Small Text",
+   "label": "Attachments",
+   "description": "One line per attachment: its SHA-256 and its file name.",
+   "read_only": 1
+  },
+  {
+   "fieldname": "message",
+   "fieldtype": "Code",
+   "label": "Text",
+   "options": "HTML",
    "read_only": 1
   }
  ],

@@ -58,11 +58,11 @@ The object has these attributes:
 
 `message` is a dict: `dispatch` (the name of the Dispatch), `document_type`, `document_name`, `recipients`, `cc` and `bcc` (lists of str; a Dispatch sent again lists only the recipients not reported as sent), `subject` (str), `message` (str, HTML), `attachments` (list of dicts with `file`, the name of the `File`, `file_name`, `sha256`, the SHA-256 of its content in lower-case hexadecimal, and `size` in bytes), `sender_account` and `sender_name` (str or `None`) and `target` (the name of a `Dispatch Target`, or `None`; always `None` until dispatch targets are available, and a channel that uses one is refused until then).
 
-`send` returns a dict with `status` (`"Queued"` or `"Sent"`), `reference_type` and `reference_name` (the DocType and name of the channel's own record of the message, such as an `Email Queue`, or `None`) and optionally `sender_account`, the account the channel used, and `communication`, the name of a `Communication` it made. `status` returns a dict with `status` (`"Queued"`, `"Sent"`, `"Failed"` or `"Unknown"`, the last when the channel's own record is gone), optionally `error` (str) and optionally `recipients`, a dict of each address and its status (`"Queued"`, `"Sent"`, `"Failed"` or `"Unknown"`). Versandbote checks both shapes and records a channel that answers otherwise as failed.
+`send` returns a dict with `status` (`"Queued"` or `"Sent"`), `reference_type` and `reference_name` (the DocType and name of the channel's own record of the message, such as an `Email Queue`, or `None`) and optionally `sender_account`, the account the channel used, `communication`, the name of a `Communication` it made, and `recipients`, a dict of each address the channel left out with the status `"Failed"`. `status` returns a dict with `status` (`"Queued"`, `"Sent"`, `"Failed"` or `"Unknown"`, the last when the channel's own record is gone), optionally `error` (str) and optionally `recipients`, a dict of each address and its status (`"Queued"`, `"Sent"`, `"Failed"` or `"Unknown"`). Versandbote checks both shapes and records a channel that answers otherwise as failed.
 
 ## The Dispatch record
 
-Each sending leaves one `Dispatch` document, named `DSP-00001` and so on. Other apps read it by name; only Versandbote writes it, and nobody deletes it. A document a Dispatch names cannot be deleted while the Dispatch exists, because Frappe keeps a document that another document links to. Whoever may read the document may read its dispatches, and nobody else (the hooks `has_permission` and `permission_query_conditions` of Versandbote). State: available since 0.1.0.
+Each sending leaves one `Dispatch` document, named `DSP-00001` and so on. Other apps read it by name; only Versandbote writes it, and nobody deletes it. A document a Dispatch names cannot be deleted while the Dispatch exists, because Frappe keeps a document that another document links to. Whoever may read the document may read its dispatches, and nobody else (the hooks `has_permission` and `permission_query_conditions` of Versandbote); a list of dispatches leaves out the document types the person reads only with a restriction ([Sending](sending.md#roles)). State: available since 0.1.0.
 
 | Field | Meaning |
 |---|---|
@@ -79,7 +79,7 @@ Each sending leaves one `Dispatch` document, named `DSP-00001` and so on. Other 
 | `communication` | the `Communication` on the timeline of the document, for an e-mail |
 | `attachments` | child table `Dispatch Attachment`: `file`, `file_name`, `sha256` and `size`, taken when the message was handed over |
 | `content_hash` | the SHA-256 over subject, text and the hashes of the attachments |
-| `attempts` | child table `Dispatch Attempt`, one row per hand-over: `attempted_on`, `status`, `reference_type` and `reference_name` (the channel's own record, such as the `Email Queue` entry), `content_hash` and `error` |
+| `attempts` | child table `Dispatch Attempt`, one row per hand-over: `attempted_on`, `status`, `reference_type` and `reference_name` (the channel's own record, such as the `Email Queue` entry), `content_hash`, `error`, and `subject`, `message`, `recipients` and `attachments` as this attempt handed them over |
 | `queued_on`, `sent_on` | when the message was last handed to the channel and when the channel reported it sent |
 
 ## Dispatch targets

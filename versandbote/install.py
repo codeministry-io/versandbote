@@ -6,6 +6,8 @@ module with its workspace and sidebar; this module removes the rail entry, the b
 and permission of it, the history and timeline entries of the app's DocTypes, the PDFs rendered for dispatches, and
 the scheduled job of the sweep with its log."""
 
+import os
+
 import frappe
 
 from versandbote import messages
@@ -38,14 +40,22 @@ def ensure_roles():
 
 def before_uninstall():
 	"""Removing the app is refused while dispatches exist, unless the site configuration says so: a dispatch may be a
-	record a company has to keep. The PDFs rendered for dispatches go while their DocType still exists, because Frappe
-	notes the deletion of a file in the timeline of the document it is attached to."""
+	record a company has to keep. The rows of the PDFs rendered for dispatches go in the transaction of the removal and
+	their files on the disk only once it is committed, so that a dry run, which commits nothing, deletes nothing."""
 	count = frappe.db.count("Dispatch")
 	if count and not frappe.conf.get(REMOVE_DISPATCHES):
 		frappe.throw(frappe._(messages.UNINSTALL_REFUSED).format(count))
-	for doctype in DOCTYPES:
-		for file in frappe.get_all("File", filters={"attached_to_doctype": doctype}, pluck="name"):
-			frappe.delete_doc("File", file, ignore_permissions=True, force=True)
+	names = frappe.get_all("File", filters={"attached_to_doctype": ("in", DOCTYPES)}, pluck="name")
+	paths = [frappe.get_doc("File", name).get_full_path() for name in names]
+	if names:
+		frappe.db.delete("File", {"name": ("in", names)})
+		frappe.db.after_commit.add(lambda: remove_from_disk(paths))
+
+
+def remove_from_disk(paths: list[str]) -> None:
+	for path in paths:
+		if os.path.exists(path):
+			os.remove(path)
 
 
 def after_uninstall():

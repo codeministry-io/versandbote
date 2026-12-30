@@ -3,7 +3,8 @@
 The templates are Jinja in a sandbox. In the text, which is HTML, every value of the document is escaped, so that a
 customer name with an ampersand or a bracket reaches the recipient as written and never as markup; the subject is
 plain text and one line. A placeholder the document does not have fails the sending rather than reaching the
-recipient as an empty gap or as "{{ x }}". The values are a read-only copy of the document's values, never the
+recipient as an empty gap or as "{{ x }}", and so does a value that is empty, unless the template gives it a default,
+such as {{ doc.contact_display | default("", true) }}, or asks for it with {% if %}. The values are a read-only copy of the document's values, never the
 document itself, so that a template cannot call its methods or change it."""
 
 from collections.abc import Mapping
@@ -11,11 +12,6 @@ from types import MappingProxyType
 
 from jinja2 import StrictUndefined, TemplateSyntaxError, UndefinedError
 from jinja2.sandbox import SandboxedEnvironment, SecurityError
-
-_ENVIRONMENTS = {
-	html: SandboxedEnvironment(autoescape=html, undefined=StrictUndefined, keep_trailing_newline=False)
-	for html in (True, False)
-}
 
 
 class TextError(ValueError):
@@ -25,6 +21,22 @@ class TextError(ValueError):
 		super().__init__(f"{code}: {detail}" if detail else code)
 		self.code = code
 		self.detail = detail
+
+
+def _filled(value):
+	"""Every value a template puts out, refused when it is empty: an empty field of the document would reach the
+	recipient as "None"."""
+	if value is None:
+		raise TextError("text_empty")
+	return value
+
+
+_ENVIRONMENTS = {
+	html: SandboxedEnvironment(
+		autoescape=html, undefined=StrictUndefined, keep_trailing_newline=False, finalize=_filled
+	)
+	for html in (True, False)
+}
 
 
 def frozen(value):

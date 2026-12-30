@@ -2,7 +2,9 @@
 Notification does, hands it to Frappe's own e-mail queue with the chosen outgoing account and that Communication, so
 that a reply is filed to the document, and follows the status of the entry of the queue and of each of its
 recipients. Frappe sends the entry, retries it and applies the site's settings of footer, signature, tracking and
-unsubscribing; the channel adds nothing of its own to the e-mail."""
+unsubscribing; the channel adds nothing of its own to the e-mail. A recipient the queue leaves out, because the address
+unsubscribed from e-mails of the document or of the site, is reported as failed. The "always BCC" address of an
+e-mail account receives the mail without being a recipient of the dispatch."""
 
 from email.utils import formataddr
 
@@ -64,7 +66,10 @@ class EmailChannel:
 		)
 		if not queued:
 			raise frappe.ValidationError(_(messages.SEND_PROBLEMS["nothing_queued"]))
+		taken = {(row.recipient or "").lower() for row in queued.recipients}
+		intended = [*message["recipients"], *message["cc"], *message["bcc"]]
 		return {
+			"recipients": {address.lower(): "Failed" for address in intended if address.lower() not in taken},
 			"status": "Queued",
 			"reference_type": QUEUE,
 			"reference_name": queued.name,

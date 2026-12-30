@@ -155,6 +155,11 @@ Only a Versandbote Manager or a System Manager sends a dispatch again.,Nur ein V
 "Versandbote keeps {0} dispatches, which may be records a company has to keep. Export them first; to remove the app with them, set versandbote_remove_dispatches to 1 in the configuration of the site.","Versandbote hält {0} Versände, die Unterlagen sein können, die ein Unternehmen aufbewahren muss. Exportieren Sie sie zuerst; um die App mit ihnen zu entfernen, setzen Sie versandbote_remove_dispatches in der Konfiguration der Site auf 1."
 Send Again on Request,Auf Anfrage erneut senden
 Another request sent this document by the rule at the same moment; try again.,Eine andere Anfrage hat dieses Dokument im selben Augenblick nach der Regel versendet; versuchen Sie es erneut.
+Sent as Recorded,Wie festgehalten gesendet
+What This Attempt Sent,Was dieser Versuch gesendet hat
+One line per attachment: its SHA-256 and its file name.,Eine Zeile je Anhang: sein SHA-256 und sein Dateiname.
+A recipient was left out because the address unsubscribed from e-mails of the document or of the site.,"Ein Empfänger wurde ausgelassen, weil sich die Adresse von E-Mails des Dokuments oder der Site abgemeldet hat."
+"A value the template puts out is empty; give it a default with the filter default, or ask for it with if.","Ein Wert, den die Vorlage ausgibt, ist leer; geben Sie ihm mit dem Filter default einen Ersatz oder fragen Sie ihn mit if ab."
 Document Type,Dokumenttyp,Dispatch
 Document,Dokument,Dispatch
 Dispatch Rule,Versandregel,Dispatch
@@ -177,6 +182,7 @@ Attachments,Anhänge,Dispatch
 Content Hash,Inhalts-Hash,Dispatch
 Attempts,Versuche,Dispatch
 Rule Key,Regelschlüssel,Dispatch
+Sent as Recorded,Wie festgehalten gesendet,Dispatch
 File,Datei,Dispatch Attachment
 File Name,Dateiname,Dispatch Attachment
 SHA-256,SHA-256,Dispatch Attachment
@@ -187,6 +193,11 @@ Reference Type,Referenztyp,Dispatch Attempt
 Reference,Referenz,Dispatch Attempt
 Content Hash,Inhalts-Hash,Dispatch Attempt
 Error,Fehler,Dispatch Attempt
+What This Attempt Sent,Was dieser Versuch gesendet hat,Dispatch Attempt
+Subject,Betreff,Dispatch Attempt
+Recipients,Empfänger,Dispatch Attempt
+Attachments,Anhänge,Dispatch Attempt
+Text,Text,Dispatch Attempt
 Kind,Art,Dispatch Recipient
 Address,Adresse,Dispatch Recipient
 Status,Status,Dispatch Recipient

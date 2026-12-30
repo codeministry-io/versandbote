@@ -1,4 +1,4 @@
-<!-- translated from docs/en/interfaces.md sha256 92be02f4f81a6d3d9b129e68b83834fd4bdfc9fe6e1a3ddfde0867816799c608 -->
+<!-- translated from docs/en/interfaces.md sha256 a78f4f62c0419a3dd3ff5d7a6da794ee426d75a3ce8b108d5321ef8a6a0f785a -->
 # Schnittstellen
 
 [English](../en/interfaces.md)
@@ -59,11 +59,11 @@ Das Objekt hat diese Attribute:
 
 `message` ist ein Dict: `dispatch` (der Name des Versands), `document_type`, `document_name`, `recipients`, `cc` und `bcc` (Listen von str; ein erneut gesendeter Versand nennt nur die Empfänger, die nicht als versendet gemeldet sind), `subject` (str), `message` (str, HTML), `attachments` (Liste von Dicts mit `file`, dem Namen der `File`, `file_name`, `sha256`, dem SHA-256 ihres Inhalts in hexadezimalen Kleinbuchstaben, und `size` in Bytes), `sender_account` und `sender_name` (str oder `None`) und `target` (der Name eines `Dispatch Target` oder `None`; immer `None`, bis Versandziele verfügbar sind, und ein Kanal, der eines nutzt, wird bis dahin abgelehnt).
 
-`send` gibt ein Dict mit `status` (`"Queued"` oder `"Sent"`), `reference_type` und `reference_name` (DocType und Name des eigenen Datensatzes des Kanals zur Nachricht, etwa ein `Email Queue`, oder `None`) und wahlweise `sender_account` zurück, dem Konto, das der Kanal benutzt hat, und `communication`, dem Namen einer `Communication`, die er angelegt hat. `status` gibt ein Dict mit `status` (`"Queued"`, `"Sent"`, `"Failed"` oder `"Unknown"`, Letzteres, wenn der eigene Datensatz des Kanals verschwunden ist), wahlweise `error` (str) und wahlweise `recipients` zurück, einem Dict jeder Adresse mit ihrem Status (`"Queued"`, `"Sent"`, `"Failed"` oder `"Unknown"`). Versandbote prüft beide Formen und hält einen Kanal, der anders antwortet, als fehlgeschlagen fest.
+`send` gibt ein Dict mit `status` (`"Queued"` oder `"Sent"`), `reference_type` und `reference_name` (DocType und Name des eigenen Datensatzes des Kanals zur Nachricht, etwa ein `Email Queue`, oder `None`) und wahlweise `sender_account` zurück, dem Konto, das der Kanal benutzt hat, `communication`, dem Namen einer `Communication`, die er angelegt hat, und `recipients`, einem Dict jeder Adresse, die der Kanal ausgelassen hat, mit dem Status `"Failed"`. `status` gibt ein Dict mit `status` (`"Queued"`, `"Sent"`, `"Failed"` oder `"Unknown"`, Letzteres, wenn der eigene Datensatz des Kanals verschwunden ist), wahlweise `error` (str) und wahlweise `recipients` zurück, einem Dict jeder Adresse mit ihrem Status (`"Queued"`, `"Sent"`, `"Failed"` oder `"Unknown"`). Versandbote prüft beide Formen und hält einen Kanal, der anders antwortet, als fehlgeschlagen fest.
 
 ## Der Versanddatensatz
 
-Jeder Versand hinterlässt ein `Dispatch`-Dokument mit dem Namen `DSP-00001` und so fort. Andere Apps lesen es beim Namen; nur Versandbote schreibt es, und niemand löscht es. Ein Dokument, das ein Versand nennt, lässt sich nicht löschen, solange es den Versand gibt, weil Frappe ein Dokument behält, auf das ein anderes verweist. Wer das Dokument lesen darf, darf seine Versände lesen, und sonst niemand (die Hooks `has_permission` und `permission_query_conditions` von Versandbote). Stand: verfügbar seit 0.1.0.
+Jeder Versand hinterlässt ein `Dispatch`-Dokument mit dem Namen `DSP-00001` und so fort. Andere Apps lesen es beim Namen; nur Versandbote schreibt es, und niemand löscht es. Ein Dokument, das ein Versand nennt, lässt sich nicht löschen, solange es den Versand gibt, weil Frappe ein Dokument behält, auf das ein anderes verweist. Wer das Dokument lesen darf, darf seine Versände lesen, und sonst niemand (die Hooks `has_permission` und `permission_query_conditions` von Versandbote); eine Liste der Versände lässt die Dokumenttypen aus, die die Person nur mit einer Einschränkung liest ([Versand](sending.md#rollen)). Stand: verfügbar seit 0.1.0.
 
 | Feld | Bedeutung |
 |---|---|
@@ -80,7 +80,7 @@ Jeder Versand hinterlässt ein `Dispatch`-Dokument mit dem Namen `DSP-00001` und
 | `communication` | die `Communication` in der Zeitleiste des Dokuments, bei einer E-Mail |
 | `attachments` | Untertabelle `Dispatch Attachment`: `file`, `file_name`, `sha256` und `size`, erhoben bei der Übergabe der Nachricht |
 | `content_hash` | der SHA-256 über Betreff, Text und die Hashes der Anhänge |
-| `attempts` | Untertabelle `Dispatch Attempt`, eine Zeile je Übergabe: `attempted_on`, `status`, `reference_type` und `reference_name` (der eigene Datensatz des Kanals, etwa der Eintrag der `Email Queue`), `content_hash` und `error` |
+| `attempts` | Untertabelle `Dispatch Attempt`, eine Zeile je Übergabe: `attempted_on`, `status`, `reference_type` und `reference_name` (der eigene Datensatz des Kanals, etwa der Eintrag der `Email Queue`), `content_hash`, `error` sowie `subject`, `message`, `recipients` und `attachments`, wie dieser Versuch sie übergeben hat |
 | `queued_on`, `sent_on` | wann die Nachricht dem Kanal zuletzt übergeben wurde und wann der Kanal sie als versendet gemeldet hat |
 
 ## Versandziele

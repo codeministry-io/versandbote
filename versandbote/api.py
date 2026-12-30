@@ -140,7 +140,8 @@ def retry(dispatch: str, *, ignore_permissions: bool = False):
 
 def send_again(dispatch: str, reason: str, *, ignore_permissions: bool = False):
 	"""Sends a document once more on request, after a dispatch of it reached its end: a new Dispatch with the reason,
-	linked to the first, composed anew from the rule, or from the first dispatch when it had no rule."""
+	linked to the first. A dispatch a rule made is composed anew from the rule; any other, such as one from the e-mail
+	dialog, is sent again as it was recorded, with its rule only as a reference."""
 	first = frappe.get_doc(DISPATCH, dispatch)
 	document = frappe.get_doc(first.document_type, first.document_name)
 	if not ignore_permissions:
@@ -157,6 +158,7 @@ def send_again(dispatch: str, reason: str, *, ignore_permissions: bool = False):
 		first.channel,
 		origin=dispatching.SEND_AGAIN_ORIGIN,
 		rule=first.rule,
+		from_record=int(first.origin != dispatching.RULE_ORIGIN or bool(first.from_record)),
 		previous=first.name,
 		reason=reason.strip(),
 		subject=first.subject,
