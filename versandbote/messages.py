@@ -40,6 +40,8 @@ SEND_PROBLEMS = {
 	"nothing_queued": "The e-mail queue took no message, for example because every recipient unsubscribed.",
 	"stored_file_missing": "The stored file is not attached yet.",
 	"reason_missing": "Say why the document is sent again.",
+	"accept_reason_missing": "Say why the new stored file is accepted.",
+	"accept_only_failed": "Only a failed dispatch of a stored file can accept a new stored file.",
 	"template_not_html": (
 		"The e-mail template no longer uses HTML, because the rich-text editor can change placeholders and control "
 		"blocks: tick Use HTML in the template and put the text into its field Response (HTML)."
@@ -47,6 +49,14 @@ SEND_PROBLEMS = {
 	"template_other_doctype": "The e-mail template is meant for another document type.",
 	"not_sent_again": "Only a dispatch that reached its end can be sent again on request.",
 	"sending_concurrent": "Another request sent this document by the rule at the same moment; try again.",
+	"stored_file_never_arrived": "The stored file is missing: it was not attached within the hours the rule waits.",
+	"stored_file_changed": (
+		"The stored file of the document is not the one an earlier dispatch handed over: the field points at another "
+		"file since."
+	),
+	"stored_pdf_too_large": "The stored PDF is too large to look for its e-invoice.",
+	"einvoice_missing": "The stored PDF contains no embedded e-invoice.",
+	"handover_interrupted": "The hand-over was started {0} times without finishing, for example because the stored PDF stopped the reader.",
 	"unsubscribed": "A recipient was left out because the address unsubscribed from e-mails of the document or of the site.",
 }
 
@@ -54,7 +64,7 @@ TEXT_PROBLEMS = {
 	"text_undefined": "The template names a value the document does not have: {0}",
 	"text_syntax": "The template is no valid template: {0}",
 	"text_unsafe": "The template uses something the sandbox of templates refuses: {0}",
-	"text_empty": "A value the template puts out is empty; give it a default with the filter default, or ask for it with if.",
+	"text_empty": "The value {0} the template puts out is empty; give it a default with the filter default, or ask for it with if.",
 }
 
 CHANNEL_PROBLEMS = {
@@ -67,6 +77,23 @@ CHANNEL_PROBLEMS = {
 	"status_shape": "The channel answered the status in a form Versandbote does not know.",
 	"contact_shape": "The channel answered the contact in a form Versandbote does not know.",
 }
+
+PRESET_NOTES = {
+	"no_pdf_app": (
+		"No installed app stores the PDF of an invoice at submit: the rule waits until a file is attached to the "
+		"field Invoice PDF of the invoice."
+	),
+	"pdf_row_missing": (
+		"PDF on Submit stores no PDF of a Sales Invoice in the field Invoice PDF yet: add a row for Sales Invoice "
+		"with that field in its settings."
+	),
+	"no_direct_debit": (
+		"No mode of payment declares SEPA direct debit on this site: the e-mail takes the neutral wording of "
+		"payment until Forderungsbote adds that declaration."
+	),
+}
+PRESET_UNKNOWN = "Choose a preset and a language Versandbote offers."
+PRESET_LOADED = "The preset is loaded."
 
 # The labels of the channels this app brings.
 EMAIL_LABEL = "E-Mail"
@@ -92,4 +119,7 @@ TEXTS = (
 	MANAGERS_ONLY,
 	UNINSTALL_REFUSED,
 	EMAIL_LABEL,
+	*PRESET_NOTES.values(),
+	PRESET_UNKNOWN,
+	PRESET_LOADED,
 )

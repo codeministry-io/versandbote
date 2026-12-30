@@ -14,9 +14,21 @@
   "status",
   "queued_on",
   "sent_on",
+  "waiting_since",
+  "handovers_started",
   "error",
   "previous",
   "reason",
+  "stored_section",
+  "stored_field",
+  "stored_file",
+  "stored_sha256",
+  "column_break_stored",
+  "accepted_sha256",
+  "previous_sha256",
+  "accepted_by",
+  "accepted_on",
+  "accepted_reason",
   "recipients_section",
   "sender_account",
   "recipients",
@@ -101,6 +113,20 @@
    "read_only": 1
   },
   {
+   "fieldname": "waiting_since",
+   "fieldtype": "Datetime",
+   "label": "Waiting Since",
+   "read_only": 1
+  },
+  {
+   "fieldname": "handovers_started",
+   "fieldtype": "Int",
+   "label": "Hand-Overs Started",
+   "hidden": 1,
+   "default": "0",
+   "read_only": 1
+  },
+  {
    "fieldname": "error",
    "fieldtype": "Small Text",
    "label": "Error",
@@ -117,6 +143,67 @@
    "fieldname": "reason",
    "fieldtype": "Small Text",
    "label": "Reason for Sending Again",
+   "read_only": 1
+  },
+  {
+   "fieldname": "stored_section",
+   "fieldtype": "Section Break",
+   "label": "Stored File",
+   "depends_on": "eval:doc.stored_field"
+  },
+  {
+   "fieldname": "stored_field",
+   "fieldtype": "Data",
+   "label": "Field of the Stored File",
+   "read_only": 1
+  },
+  {
+   "fieldname": "stored_file",
+   "fieldtype": "Link",
+   "label": "Stored File",
+   "options": "File",
+   "description": "The file this dispatch took from the field. A later dispatch must send the file the last handed-over dispatch sent, unless a manager accepts a new one.",
+   "read_only": 1
+  },
+  {
+   "fieldname": "stored_sha256",
+   "fieldtype": "Data",
+   "label": "SHA-256 of the Stored File",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_stored",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "accepted_sha256",
+   "fieldtype": "Data",
+   "label": "Accepted SHA-256",
+   "read_only": 1
+  },
+  {
+   "fieldname": "previous_sha256",
+   "fieldtype": "Data",
+   "label": "SHA-256 Handed Over Before",
+   "read_only": 1
+  },
+  {
+   "fieldname": "accepted_by",
+   "fieldtype": "Link",
+   "label": "Accepted By",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "accepted_on",
+   "fieldtype": "Datetime",
+   "label": "Accepted On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "accepted_reason",
+   "fieldtype": "Small Text",
+   "label": "Reason for Accepting",
    "read_only": 1
   },
   {

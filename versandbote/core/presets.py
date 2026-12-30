@@ -1,0 +1,124 @@
+"""The presets a manager loads into a site, without Frappe: their rules, and their e-mail templates with subject and
+text in English and German.
+The texts are a starting point for the company to change; they name nothing of a real company.
+
+The preset "invoice by e-mail on submit" sends a submitted Sales Invoice to its contact with exactly the PDF that was
+stored on it at submit, the hybrid PDF with the embedded e-invoice, in the field invoice_pdf, and fails the sending
+when that PDF carries no embedded e-invoice. Its text takes one of four wordings of payment (core/wording.py) and names
+the amount still outstanding."""
+
+from versandbote.core import rules
+
+INVOICE_EMAIL = "invoice_email"
+PRESETS = (INVOICE_EMAIL,)
+TITLES = {INVOICE_EMAIL: "Invoice by E-Mail on Submit"}
+LANGUAGES = ("de", "en")
+STORED_FIELD = "invoice_pdf"
+STORED_FIELD_LABEL = "Invoice PDF"
+# The attach field the stored PDF of an invoice lies in. It belongs to the invoices, not to Versandbote: it has no
+# module, so that removing the app leaves the links to the stored PDFs in place. It cannot be changed after submit:
+# the app that stores the PDF writes it directly, and nobody can point a submitted invoice at another file.
+STORED_FIELD_DEFINITION = {
+	"fieldname": STORED_FIELD,
+	"label": STORED_FIELD_LABEL,
+	"fieldtype": "Attach",
+	"read_only": 1,
+	"no_copy": 1,
+	"print_hide": 1,
+	"insert_after": "amended_from",
+}
+
+# The texts use only names both renderings know, the document's values by name, and guard what only Versandbote offers
+# (formatted values and the wording of payment) with "is defined", so that Frappe's e-mail dialog, which renders the
+# template with the form's values alone, shows the text without those parts instead of failing.
+_AMOUNT = "{{ formatted.outstanding_amount }}"
+_DUE = "{{ formatted.due_date }}"
+
+TEXTS = {
+	"en": {
+		"title": "Invoice by E-Mail",
+		"subject": "Invoice {{ name }}",
+		"message": (
+			"<p>Dear Sir or Madam,</p>\n"
+			"<p>please find attached our invoice {{ name }}"
+			"{% if formatted is defined %} of {{ formatted.posting_date }}{% endif %}.</p>\n"
+			"{% if payment_wording is defined %}"
+			'{% if payment_wording == "settled" %}'
+			"<p>Nothing is outstanding on this invoice.</p>\n"
+			'{% elif payment_wording == "direct_debit" %}'
+			f"<p>We will collect the amount of {_AMOUNT} by SEPA direct debit from your account under the mandate "
+			"you granted us.</p>\n"
+			'{% elif payment_wording == "transfer" %}'
+			f"<p>Please transfer the amount of {_AMOUNT} by {_DUE}, quoting the invoice number.</p>\n"
+			"{% else %}"
+			f"<p>The amount of {_AMOUNT} is due on {_DUE}.</p>\n"
+			"{% endif %}"
+			"{% endif %}"
+			"<p>Kind regards</p>"
+		),
+	},
+	"de": {
+		"title": "Rechnung per E-Mail",
+		"subject": "Rechnung {{ name }}",
+		"message": (
+			"<p>Sehr geehrte Damen und Herren,</p>\n"
+			"<p>anbei erhalten Sie unsere Rechnung {{ name }}"
+			"{% if formatted is defined %} vom {{ formatted.posting_date }}{% endif %}.</p>\n"
+			"{% if payment_wording is defined %}"
+			'{% if payment_wording == "settled" %}'
+			"<p>Auf diese Rechnung ist nichts mehr offen.</p>\n"
+			'{% elif payment_wording == "direct_debit" %}'
+			f"<p>Den Betrag von {_AMOUNT} ziehen wir per SEPA-Lastschrift aufgrund des uns erteilten Mandats von "
+			"Ihrem Konto ein.</p>\n"
+			'{% elif payment_wording == "transfer" %}'
+			f"<p>Bitte überweisen Sie den Betrag von {_AMOUNT} bis zum {_DUE} unter Angabe der Rechnungsnummer.</p>\n"
+			"{% else %}"
+			f"<p>Der Betrag von {_AMOUNT} ist am {_DUE} fällig.</p>\n"
+			"{% endif %}"
+			"{% endif %}"
+			"<p>Mit freundlichen Grüßen</p>"
+		),
+	},
+}
+
+
+def template_name(language: str) -> str:
+	"""The name of the e-mail template of the preset in a language, which says where it comes from."""
+	return f"Versandbote: {TEXTS[language]['title']}"
+
+
+def invoice_email_template(language: str) -> dict:
+	"""The values of the e-mail template of the preset in a language, in HTML mode."""
+	texts = TEXTS[language]
+	return {
+		"doctype": "Email Template",
+		"name": template_name(language),
+		"reference_doctype": "Sales Invoice",
+		"subject": texts["subject"],
+		"use_html": 1,
+		"response_html": texts["message"],
+	}
+
+
+def invoice_email_rule(language: str, company: str, sender_account: str, bcc: str) -> dict:
+	"""The values of the rule of the preset invoice by e-mail on submit in a language."""
+	texts = TEXTS[language]
+	return {
+		"doctype": "Dispatch Rule",
+		"title": f"{texts['title']} ({company})",
+		"preset": INVOICE_EMAIL,
+		"document_type": "Sales Invoice",
+		"event": rules.SUBMIT,
+		"company": company,
+		"include_returns": 0,
+		"channel": rules.EMAIL,
+		"recipient_source": rules.FROM_CONTACT,
+		"bcc": bcc or "",
+		"sender_account": sender_account,
+		"email_template": template_name(language),
+		"attachment_source": rules.STORED_FILE,
+		"attachment_field": STORED_FIELD,
+		"require_einvoice": 1,
+		"wait_hours": 4,
+		"use_in_email_dialog": 1,
+	}

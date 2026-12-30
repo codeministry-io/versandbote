@@ -23,6 +23,8 @@ Versandbote requires only ERPNext. It imports no other app of the family; where 
 - `versandbote/versandbote/doctype/`: Dispatch Rule, Dispatch and its child tables Dispatch Recipient, Dispatch Attachment and Dispatch Attempt.
 - `versandbote/core/texts.py`: rendering subject and text in a sandbox that escapes every value (without Frappe).
 - `versandbote/permissions.py`: who may read a dispatch.
+- `versandbote/presets.py` with `versandbote/core/presets.py` (texts and values, without Frappe): loading a preset; `versandbote/core/wording.py`, `core/einvoice.py` and `core/waiting.py`: the wording of payment, the embedded e-invoice of a PDF and how long a sending waits (without Frappe).
+- `versandbote/dialog.py`: the wrap of the e-mail dialog's method; `versandbote/public/js/versandbote.js`: Send by Rule and the note on the form of a document.
 - `versandbote/messages.py`: every message of the server (without Frappe).
 - `versandbote/install.py`: the role Versandbote Manager, and what removing the app takes away beyond its module.
 - `versandbote/translations/de.csv`: the German texts of the user interface.

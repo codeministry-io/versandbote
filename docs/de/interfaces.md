@@ -1,4 +1,4 @@
-<!-- translated from docs/en/interfaces.md sha256 d0491b83eb3ead3e6020c54fa3a418b6d4cdfd23e05e018625b4ec50d81f1f99 -->
+<!-- translated from docs/en/interfaces.md sha256 93be2948d27f8d8485339adda85c0ff3ff8ebef1468329a10e7a6b03edda6b14 -->
 # Schnittstellen
 
 [English](../en/interfaces.md)
@@ -17,8 +17,8 @@ Versandbote importiert keine andere App der Familie, und keine App der Familie i
 | [Einen Kanal anmelden](#einen-kanal-anmelden) | Hook `versandbote_channels` | andere Apps bieten an, Versandbote liest | verfügbar seit 0.1.0 |
 | [Der Versanddatensatz](#der-versanddatensatz) | DocType `Dispatch` | andere Apps lesen | verfügbar seit 0.1.0 |
 | [Versandziele](#versandziele) | DocType `Dispatch Target`, `versandbote.api.target_endpoint` | Kanäle lesen | geplant |
-| [Die Lastschrift-Angabe einer Zahlungsweise](#die-lastschrift-angabe-einer-zahlungsweise) | Feld von `Mode of Payment`, beim Namen gelesen | Versandbote liest | geplant |
-| [Der E-Mail-Dialog](#der-e-mail-dialog) | `override_whitelisted_methods` | Versandbote ändert die Site | geplant |
+| [Die Lastschrift-Angabe einer Zahlungsweise](#die-lastschrift-angabe-einer-zahlungsweise) | Feld von `Mode of Payment`, beim Namen gelesen | Versandbote liest | verfügbar seit 0.1.0 |
+| [Der E-Mail-Dialog](#der-e-mail-dialog) | `override_whitelisted_methods` | Versandbote ändert die Site | verfügbar seit 0.1.0 |
 
 ## Ein Dokument versenden
 
@@ -90,8 +90,8 @@ Ein `Dispatch Target` hält einen Endpunkt, an den ein Kanal sendet, mit einem v
 
 ## Die Lastschrift-Angabe einer Zahlungsweise
 
-Versandbote liest ein Feld, das die Schwester-App Forderungsbote an ERPNexts `Mode of Payment` anfügt: das Häkchen, das eine Zahlungsweise als per SEPA-Lastschrift eingezogen erklärt. Versandbote liest es beim Namen und nur, wenn es das Feld gibt, und gibt Vorlagen die Variable `payment_wording`: `direct_debit`, wenn jede Zeile des Zahlungsplans des Dokuments eine Zahlungsweise mit gesetztem Häkchen hat, sonst `transfer`, und `neutral`, wenn es das Feld auf der Site nicht gibt. Stand: geplant.
+Versandbote liest, was die Schwester-App Forderungsbote an ERPNext anfügt: das Häkchen `sepa_direct_debit` an `Mode of Payment`, das eine Zahlungsweise als per SEPA-Lastschrift eingezogen erklärt, und das Mandat `sepa_mandate` an `Sales Invoice`. Ist Forderungsbote installiert, fragt es `forderungsbote.api.is_sepa_direct_debit(mode_of_payment)`, erst beim Aufruf gesucht; gibt es diese Funktion im installierten Stand nicht oder lehnt sie die sendende Person mangels Rechten an Mode of Payment ab, und ohne Forderungsbote, liest es das Häkchen beim Namen, wenn es das gibt, ohne Rücksicht auf die Rechte der sendenden Person, da die Formulierung keinen Datensatz einer Zahlungsweise offenlegt. Es legt keines der Felder selbst an und gibt Vorlagen die Variable `payment_wording`: `settled`, wenn auf das Dokument nichts mehr offen ist, `direct_debit`, wenn jede Zeile seines Zahlungsplans mit einem Betrag eine per Lastschrift eingezogene Zahlungsweise hat und das Dokument ein Mandat nennt, `neutral`, wenn es kein Mandat nennt oder es die Angabe auf der Site nicht gibt, und sonst `transfer`. Stand: verfügbar seit 0.1.0.
 
 ## Der E-Mail-Dialog
 
-Damit der E-Mail-Dialog des Desks die gespeicherte Datei eines Dokuments statt eines neuen Drucks versendet, umhüllt Versandbote Frappes freigegebene Methode `frappe.core.doctype.communication.email.make` über den Hook `override_whitelisted_methods`. Nur eine App einer Site kann eine Methode überschreiben; eine App, die dieselbe Methode überschreibt, steht im Konflikt mit Versandbote. Stand: geplant.
+Damit der E-Mail-Dialog des Desks die gespeicherte Datei eines Dokuments statt eines neuen Drucks versendet, umhüllt Versandbote Frappes freigegebene Methode `frappe.core.doctype.communication.email.make` über den Hook `override_whitelisted_methods`. Frappe ruft die letzte Überschreibung einer Methode auf, die die installierten Apps nennen; Versandbote gibt jeden Aufruf an die Überschreibung einer App weiter, die in den Hooks vor ihr steht, sonst an die Methode von Frappe, sodass eine frühere Überschreibung weiter wirkt; eine App, die nach Versandbote steht, übernimmt die Methode von ihr. Die Hülle führt zuerst Frappes Prüfung des Rechts `email` aus, nimmt dieselben HTTP-Methoden an wie die Methode von Frappe, gibt jedes Argument unverändert weiter und berührt nur `print_format`, `print_html` und `attachments`, und nur für ein gebuchtes Dokument oder eines, dessen Typ sich nicht buchen lässt, für das eine Regel mit „Gespeicherte Datei aus dem E-Mail-Dialog senden“ gilt; ein solcher Versand hinterlässt einen Versanddatensatz mit der Herkunft `E-Mail Dialog`. Sie umfasst Aufrufer der Methode über HTTP, etwa den E-Mail-Dialog des Desks, nicht die Benachrichtigung von Frappe, die automatische Wiederholung oder direkte Aufrufe in Python ([Versand](sending.md#der-e-mail-dialog)). Stand: verfügbar seit 0.1.0.

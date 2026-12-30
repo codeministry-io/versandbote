@@ -18,9 +18,15 @@ concurrency:
 
 jobs:
   core:
-    name: App without bench
+    name: App without bench (pypdf ${{ matrix.pypdf }})
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # The app reads PDFs with the library Frappe installs and pins none of its own: the tests run on the version a
+    # site of Frappe 16 has and on the newer one requirements-dev.txt pins.
+    strategy:
+      fail-fast: false
+      matrix:
+        pypdf: ['6.21.4', '7.2.0']
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -33,7 +39,11 @@ jobs:
           cache-dependency-path: requirements-dev.txt
 
       - name: Install the test tools
-        run: python -m pip install -r requirements-dev.txt
+        env:
+          PYPDF: ${{ matrix.pypdf }}
+        run: |
+          python -m pip install -r requirements-dev.txt
+          python -m pip install "pypdf==${PYPDF}"
 
       - name: Run the tests without bench with coverage
         run: python -m pytest --cov --cov-report=term-missing

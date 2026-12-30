@@ -1,12 +1,13 @@
-"""The methods the desk calls: the choices of the form of a rule, and sending a dispatch again. Sending again is for a
+"""The methods the desk calls: the choices of the form of a rule, sending a dispatch again, the rules of a document
+with the button Send by Rule, loading a preset, and the document types the desk asks about. Sending again is for a
 Versandbote Manager or a System Manager who may e-mail the document; another app calls versandbote.api instead."""
 
 import frappe
 from frappe import _
 
-from versandbote import api, messages
+from versandbote import api, dispatching, messages, presets
 from versandbote.channels import registry
-from versandbote.core import rules
+from versandbote.core import fingerprint, rules
 from versandbote.core import status as dispatch_status
 
 MANAGERS = ("Versandbote Manager", "System Manager")
@@ -59,3 +60,78 @@ def send_again(dispatch: str, reason: str) -> dict:
 	frappe.has_permission("Dispatch", "read", dispatch, throw=True)
 	again = api.send_again(dispatch, reason)
 	return {"name": again.name, "status": again.status}
+
+
+@frappe.whitelist(methods=["POST"])
+def accept_stored_file(dispatch: str, reason: str) -> str:
+	check_manager()
+	frappe.has_permission("Dispatch", "read", dispatch, throw=True)
+	dispatching.accept_stored_file(frappe.get_doc("Dispatch", dispatch), reason)
+	return api.retry(dispatch).status
+
+
+def boot(bootinfo) -> None:
+	"""The document types that have an enabled rule, so that the desk asks for the rules of a form only there."""
+	bootinfo.versandbote_doctypes = sorted(
+		set(frappe.get_all("Dispatch Rule", filters={"disabled": 0}, pluck="document_type"))
+	)
+
+
+@frappe.whitelist()
+def rules_for(doctype: str, name: str) -> list[dict]:
+	"""The enabled rules of a submitted or unsubmittable document that hold for it, each with the dispatch it made;
+	none for a cancelled document or a draft."""
+	document = frappe.get_doc(doctype, name)
+	document.check_permission("read")
+	if dispatching.end_reason(document, None):
+		return []
+	may_send_again = False
+	if set(MANAGERS) & set(frappe.get_roles()) and frappe.has_permission(doctype, "email", name):
+		may_send_again = True
+	found = []
+	for rule_name in frappe.get_all(
+		"Dispatch Rule", filters={"document_type": doctype, "disabled": 0}, pluck="name", order_by="title asc"
+	):
+		rule = frappe.get_doc("Dispatch Rule", rule_name)
+		if not dispatching.rule_holds(rule, document):
+			continue
+		key = fingerprint.rule_key(rule.name, doctype, name)
+		dispatch = frappe.db.get_value("Dispatch", {"rule_key": key}, ["name", "status"], as_dict=True)
+		found.append(
+			{
+				"rule": rule.name,
+				"title": rule.title,
+				"use_in_email_dialog": bool(rule.use_in_email_dialog),
+				"dispatch": dispatch.name if dispatch else None,
+				"status": dispatch.status if dispatch else None,
+				"may_send_again": may_send_again,
+			}
+		)
+	return found
+
+
+# How often Send by Rule starts anew after another request sent the same document by the same rule at the same moment.
+CONCURRENT_TRIES = 3
+
+
+@frappe.whitelist(methods=["POST"])
+def send_by_rule(doctype: str, name: str, rule: str) -> dict:
+	"""Sends a document by a rule; two people who click at once both get the one dispatch, the second after its request
+	started its transaction anew."""
+	for remaining in range(CONCURRENT_TRIES, 0, -1):
+		try:
+			dispatch = api.send(doctype, name, rule=rule)
+			break
+		except frappe.QueryDeadlockError:
+			if remaining == 1:
+				raise
+			frappe.db.rollback()
+	return {"name": dispatch.name, "status": dispatch.status}
+
+
+@frappe.whitelist(methods=["POST"])
+def load_preset(
+	preset: str, language: str, company: str, sender_account: str, bcc: str | None = None
+) -> dict:
+	frappe.has_permission("Dispatch Rule", "create", throw=True)
+	return presets.load(preset, language, company, sender_account, bcc)

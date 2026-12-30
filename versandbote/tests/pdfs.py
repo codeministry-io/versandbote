@@ -1,4 +1,7 @@
-"""A small valid PDF with a line of text, for the tests: Frappe reads a PDF that is attached as a File."""
+"""Small valid PDFs for the tests, one with an embedded XML file as a hybrid e-invoice has: Frappe reads a PDF that
+is attached as a File, and a rule may require the embedded e-invoice."""
+
+from io import BytesIO
 
 
 def minimal_pdf(text: str) -> bytes:
@@ -21,3 +24,20 @@ def minimal_pdf(text: str) -> bytes:
 	output += b"".join(f"{offset:010d} 00000 n \n".encode() for offset in offsets)
 	output += f"trailer\n<< /Size {len(objects) + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n".encode()
 	return bytes(output)
+
+
+def plain_pdf(text: str = "An invented invoice") -> bytes:
+	return minimal_pdf(text)
+
+
+def hybrid_pdf(
+	text: str = "An invented hybrid invoice with its embedded e-invoice", name: str = "factur-x.xml"
+) -> bytes:
+	"""A PDF with an XML file embedded, by default under the name of a Factur-X invoice."""
+	from pypdf import PdfReader, PdfWriter
+
+	writer = PdfWriter(clone_from=PdfReader(BytesIO(minimal_pdf(text))))
+	writer.add_attachment(name, b"<?xml version='1.0'?><Invoice>invented</Invoice>")
+	output = BytesIO()
+	writer.write(output)
+	return output.getvalue()

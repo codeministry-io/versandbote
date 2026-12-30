@@ -1,4 +1,4 @@
-<!-- translated from docs/en/development.md sha256 1c9b154755fd9711b64555d71f24a84248056d77165da73c936f4fc9f917ba1c -->
+<!-- translated from docs/en/development.md sha256 2f391a3e55e11345148cf366e24a96177a3ceedb52c90c7d0f10a04a4de63a86 -->
 # Entwicklung
 
 [English](../en/development.md)
@@ -18,6 +18,7 @@ python3.14 -m venv .venv
 - **Ohne Bench:** `pytest --cov` führt die Tests der Module ohne Frappe aus und die Tests, die die Dateien der App, das Menü, die Übersetzungen und die Dokumentation lesen. Zeilen und Verzweigungen der Module ohne Frappe sind zu 100 % abgedeckt, und der Lauf schlägt darunter fehl. Ohne Bench laufen nur die Testdateien, die unter `testpaths` in `pyproject.toml` stehen; `test_app_files.py` schlägt fehl, wenn dort eine Testdatei ohne Frappe fehlt.
 - **Mit Bench:** `bench --site <site> run-tests --app versandbote` führt alle Tests aus, auch die auf der Site. Eine Bench braucht eine Datenbank und mehrere Gigabyte Speicher; der CI-Job „Frappe site (ERPNext v16)“ baut eine aus Frappe und ERPNext `version-16`, installiert die App auf einer frischen Site, migriert zweimal, führt die Tests aus, entfernt die App und prüft die Site ohne sie (`versandbote/tests/ci.py`).
 - **Ein Site-Test hinterlässt die Site, wie er sie vorgefunden hat.** Jedes Modul mit Site-Tests erklärt `setUpModule, tearDownModule = site_guard()` aus `versandbote/tests/helpers.py`: Das Modul schlägt fehl, wenn es Zeilen der beobachteten DocTypes zurücklässt; `test_site_test_files.py` prüft, dass jedes Modul das erklärt. Eine Testklasse erbt nie die Tests einer anderen Testklasse, weil Frappe sonst die Einrichtung der zweiten Klasse und damit ihr Zurückrollen überspringt.
+- **Die PDF-Bibliothek.** Die App liest PDFs mit der Bibliothek, die Frappe installiert, und legt keine eigene Version fest; die CI führt die Tests ohne Bench mit der Version aus, die eine Site von Frappe 16 hat, und mit der neueren, die `requirements-dev.txt` festlegt.
 - **Kein Test hängt vom echten Datum, von zufälligen Namen oder von der Reihenfolge des Anlegens innerhalb einer Sekunde ab.**
 
 ## Linter
