@@ -65,6 +65,8 @@ TEMPLATE = "Versandbote Test Invoice"
 SUBJECT = "Invoice {{ doc.name }}"
 MESSAGE = "<p>Dear {{ doc.customer_name }}, please find invoice {{ doc.name }} of {{ formatted.grand_total }} attached.</p>"
 PRINT_FORMAT = "Versandbote Invoice Print"
+DUNNING_PRINT_FORMAT = "Versandbote Dunning Print"
+LEVEL_PRINT_FORMAT = "Versandbote Level Print"
 CONTACT = "accounts-payable@example.com"
 STORED_FIELD = "invoice_pdf"
 DIRECT_DEBIT = "Muster Lastschrift"
@@ -202,6 +204,27 @@ def make_data() -> None:
 			"html": "<p>{{ doc.name }}</p>",
 		},
 	)
+	for name in (DUNNING_PRINT_FORMAT, LEVEL_PRINT_FORMAT):
+		make(
+			"Print Format",
+			name,
+			{
+				"name": name,
+				"doc_type": "Dunning",
+				"module": "Accounts",
+				"standard": "No",
+				"custom_format": 1,
+				"print_format_type": "Jinja",
+				"html": "<p>{{ doc.name }}</p>",
+			},
+		)
+	# The Dunning of the tests prints in a plain format of its own, as a site sets its default print format.
+	if frappe.get_meta("Dunning").default_print_format != DUNNING_PRINT_FORMAT:
+		from frappe.custom.doctype.property_setter.property_setter import make_property_setter
+
+		make_property_setter(
+			"Dunning", None, "default_print_format", DUNNING_PRINT_FORMAT, "Data", for_doctype=True
+		)
 	template(TEMPLATE)
 	presets.make_stored_field()
 	make_direct_debit_declaration()

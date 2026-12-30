@@ -67,6 +67,7 @@ class DunningTest(IntegrationTestCase):
 		self.assertEqual([row.address for row in first.recipients if row.kind == "To"], [helpers.CONTACT])
 		(attachment,) = first.attachments
 		self.assertTrue(attachment.file_name.endswith(".pdf"))
+		self.assertEqual(frappe.get_meta("Dunning").default_print_format, helpers.DUNNING_PRINT_FORMAT)
 		again = api.send("Dunning", document.name, rule=rule)
 		self.assertEqual(again.name, first.name)
 		self.assertEqual(frappe.db.count("Dispatch", {"document_name": document.name}), 1)
@@ -75,8 +76,8 @@ class DunningTest(IntegrationTestCase):
 	def test_the_caller_may_pass_the_print_format_of_the_level(self):
 		rule = self.load()
 		document = dunning(invoice())
-		sent = api.send("Dunning", document.name, rule=rule, print_format="Standard")
-		self.assertEqual((sent.status, sent.print_format), ("Queued", "Standard"))
+		sent = api.send("Dunning", document.name, rule=rule, print_format=helpers.LEVEL_PRINT_FORMAT)
+		self.assertEqual((sent.status, sent.print_format), ("Queued", helpers.LEVEL_PRINT_FORMAT))
 		with self.assertRaises(frappe.ValidationError):
 			api.send("Dunning", document.name, rule=rule, subject="x")
 
@@ -138,7 +139,11 @@ class DunningTest(IntegrationTestCase):
 			{"doctype": "Dunning Type", "dunning_type": "Versandbote Reminder", "company": COMPANY}
 		).insert(ignore_permissions=True)
 		other = frappe.get_doc(
-			{"doctype": "Dunning Type", "dunning_type": "Versandbote Reminder", "company": OTHER_COMPANY}
+			{
+				"doctype": "Dunning Type",
+				"dunning_type": "Versandbote Second Reminder",
+				"company": OTHER_COMPANY,
+			}
 		).insert(ignore_permissions=True)
 		self.assertEqual(api.dunning_rules(own.name), [rule])
 		self.assertEqual(api.dunning_rules(other.name), [])
