@@ -133,11 +133,37 @@ def make_email_account(name: str, email: str) -> str:
 	return name
 
 
+# The fields of Forderungsbote that the site tests make in its place where it is not installed, by DocType; each
+# module of site tests removes them again with their columns, so that no site keeps them.
+STAND_INS = {"Sales Invoice": "sepa_mandate", "Mode of Payment": "sepa_direct_debit"}
+
+
+def remove_stand_ins() -> None:
+	if "forderungsbote" in frappe.get_installed_apps():
+		return
+	for doctype, fieldname in STAND_INS.items():
+		name = f"{doctype}-{fieldname}"
+		if frappe.db.exists("Custom Field", name):
+			frappe.delete_doc("Custom Field", name, ignore_permissions=True, force=True)
+		if frappe.db.has_column(doctype, fieldname):
+			frappe.db.sql_ddl(f"alter table `tab{doctype}` drop column `{fieldname}`")
+		frappe.clear_cache(doctype=doctype)
+	frappe.db.commit()  # nosemgrep: frappe-manual-commit -- the next module starts from a site without them
+
+
 def make_direct_debit_declaration() -> None:
 	"""The check Forderungsbote adds to Mode of Payment and the mandate it adds to Sales Invoice, made here in its
-	place, and a mode of payment of each kind."""
+	place where it is not installed, and a mode of payment of each kind."""
 	from frappe.custom.doctype.custom_field.custom_field import create_custom_field
 
+	if "forderungsbote" in frappe.get_installed_apps():
+		for mode, collected in ((DIRECT_DEBIT, 1), (TRANSFER, 0)):
+			make(
+				"Mode of Payment",
+				mode,
+				{"mode_of_payment": mode, "type": "Bank", "sepa_direct_debit": collected},
+			)
+		return
 	if not frappe.db.exists("Custom Field", "Mode of Payment-sepa_direct_debit"):
 		create_custom_field(
 			"Mode of Payment",
@@ -394,6 +420,7 @@ def site_guard():
 			)
 		]
 		frappe.db.rollback()
+		remove_stand_ins()
 		changed = {}
 		for doctype, names in after.items():
 			added, removed = sorted(set(names) - before[doctype]), sorted(before[doctype] - set(names))

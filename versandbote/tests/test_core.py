@@ -345,8 +345,9 @@ class PresetTest(TestCase):
 				stored["link_field"],
 				stored["source"],
 				stored["file_field"],
+				stored["require_einvoice"],
 			),
-			(0, "overdue_payments", "sales_invoice", "Stored File from Field", "invoice_pdf"),
+			(0, "overdue_payments", "sales_invoice", "Stored File from Field", "invoice_pdf", 1),
 		)
 		invoice_rule = presets.invoice_email_rule("en", "Muster GmbH", "Billing", "")
 		self.assertEqual(

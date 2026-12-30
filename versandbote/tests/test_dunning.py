@@ -205,6 +205,17 @@ class DunningTest(IntegrationTestCase):
 		stranger = helpers.make_user("versandbote-title-stranger@example.com", ["Projects User"])
 		with helpers.as_user(stranger):
 			self.assertIsNone(api.rule_title(rule))
+		clerk = helpers.make_user("versandbote-title-clerk@example.com", ["Accounts User"])
+		with helpers.as_user(clerk):
+			self.assertEqual(api.rule_title(rule), RULE_GERMAN)
+		self.assertEqual(api.dunning_rule_options(), [{"value": rule, "label": RULE_GERMAN}])
+
+	def test_a_broken_channel_of_another_app_does_not_stop_the_desk(self):
+		bootinfo = frappe._dict()
+		with mock.patch.object(desk.registry, "channels", side_effect=ValueError("broken channel")):
+			desk.boot(bootinfo)
+		self.assertEqual(bootinfo.versandbote_channel_labels, {})
+		self.assertIsInstance(bootinfo.versandbote_doctypes, list)
 
 	def test_describe_names_the_interface_and_its_functions(self):
 		described = api.describe()
@@ -239,6 +250,27 @@ class RulesOnRequestTest(IntegrationTestCase):
 	def tearDown(self):
 		frappe.db.rollback()
 		super().tearDown()
+
+	def test_a_rule_on_submit_next_to_a_rule_on_request_is_named_and_warned_about(self):
+		rule = presets.load("dunning_email", "de", COMPANY, helpers.ACCOUNT)["rule"]
+		self.assertIsNone(api.check_rule(rule, "Dunning"))
+		frappe.local.message_log = []
+		by_itself = helpers.rule(
+			title="Dunning on submit",
+			document_type="Dunning",
+			email_template="Versandbote: Mahnung per E-Mail",
+			attachment_source="Print Format",
+		)
+		self.assertTrue(any("on request" in str(message) for message in frappe.local.message_log))
+		self.assertEqual(api.check_rule(rule, "Dunning"), "another_rule_sends_by_itself")
+		self.assertEqual(
+			api.rules_sending_by_itself(rule), [{"name": by_itself.name, "title": "Dunning on submit"}]
+		)
+		document = dunning(invoice())
+		self.assertEqual(api.check_rule(rule, "Dunning", document.name), "another_rule_sends_by_itself")
+		frappe.db.set_value("Dispatch Rule", by_itself.name, "company", OTHER_COMPANY)
+		self.assertEqual(api.rules_sending_by_itself(rule, "Dunning", document.name), [])
+		self.assertIsNone(api.check_rule(rule, "Dunning", document.name))
 
 	def test_a_rule_that_sends_by_itself_is_neither_offered_nor_passes_the_check(self):
 		rule = presets.load("dunning_email", "de", COMPANY, helpers.ACCOUNT)["rule"]
@@ -344,6 +376,43 @@ class LinkedAttachmentsTest(IntegrationTestCase):
 		ended = frappe.get_doc("Dispatch", sent.name)
 		self.assertEqual({row.status for row in ended.recipients}, {"Not Sent"})
 
+	def test_a_linked_invoice_the_sender_may_not_read_is_refused(self):
+		self.switch_on(source="Print Format", file_field=None, print_format=helpers.PRINT_FORMAT)
+		document = two_invoice_dunning(invoice(), invoice())
+		allowed = frappe.has_permission
+
+		def without_invoices(doctype, *args, **kwargs):
+			return doctype != "Sales Invoice" and allowed(doctype, *args, **kwargs)
+
+		with mock.patch.object(dispatching.frappe, "has_permission", side_effect=without_invoices):
+			self.assertEqual(
+				api.check_rule(self.rule.name, "Dunning", document.name), "linked_document_not_readable"
+			)
+
+	def test_attachments_larger_than_one_mail_are_refused(self):
+		self.switch_on()
+		first, second = invoice(), invoice()
+		store_pdf(first, hybrid_pdf("First invented invoice"))
+		store_pdf(second, hybrid_pdf("Second invented invoice"))
+		document = two_invoice_dunning(first, second)
+		with mock.patch.object(dispatching, "LARGEST_MAIL", 100):
+			self.assertEqual(
+				api.check_rule(self.rule.name, "Dunning", document.name), "attachments_too_large"
+			)
+			sent = api.send("Dunning", document.name, rule=self.rule.name)
+		self.assertEqual(sent.status, "Failed")
+		self.assertIn("larger than one e-mail may carry", sent.error)
+
+	def test_a_regional_language_takes_the_template_of_its_base_language(self):
+		self.assertEqual(
+			dispatching.template_for(self.rule, frappe._dict(language="en-US")),
+			"Versandbote: Dunning by E-Mail",
+		)
+		self.assertEqual(
+			dispatching.template_for(self.rule, frappe._dict(language="fr")),
+			"Versandbote: Mahnung per E-Mail",
+		)
+
 	def test_a_dunning_in_english_gets_the_english_template(self):
 		document = two_invoice_dunning(invoice(), invoice(), language="en")
 		sent = api.send("Dunning", document.name, rule=self.rule.name)
@@ -419,6 +488,26 @@ class CancelTest(IntegrationTestCase):
 			("Not Sent", "The document is cancelled."),
 		)
 		self.assertEqual(frappe.db.get_value("Email Queue", queue, "status"), "Error")
+
+	def test_cancelling_a_partly_sent_mail_keeps_who_got_it(self):
+		rule = presets.load("dunning_email", "de", COMPANY, helpers.ACCOUNT, "archive@example.com")["rule"]
+		document = dunning(invoice())
+		sent = api.send("Dunning", document.name, rule=rule)
+		queue = sent.attempts[-1].reference_name
+		frappe.db.set_value("Email Queue", queue, "status", "Partially Sent")
+		frappe.db.set_value(
+			"Email Queue Recipient", {"parent": queue, "recipient": helpers.CONTACT}, "status", "Sent"
+		)
+		document.reload()
+		document.cancel()
+		ended = frappe.get_doc("Dispatch", sent.name)
+		self.assertEqual(ended.status, "Not Sent")
+		self.assertEqual(
+			{row.address: row.status for row in ended.recipients},
+			{helpers.CONTACT: "Sent", "archive@example.com": "Not Sent"},
+		)
+		self.assertIn("archive@example.com", ended.attempts[-1].error)
+		self.assertNotIn(helpers.CONTACT, ended.attempts[-1].error)
 
 	def test_cancelling_ends_a_waiting_dispatch_and_leaves_a_sent_one(self):
 		helpers.rule()
