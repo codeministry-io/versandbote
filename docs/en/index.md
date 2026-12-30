@@ -7,6 +7,8 @@ Versandbote is a Frappe app for ERPNext 16 that is meant to send any document th
 ## Pages
 
 - [Architecture](architecture.md): what the app is responsible for, how it is divided, and how it stands beside the other apps of the family.
+- [Interfaces](interfaces.md): what other apps may rely on, what Versandbote reads of other apps and what it changes on a site, with the state of each interface.
+- [Disclaimer](disclaimer.md): no warranty, no legal or tax advice, and the responsibility for every document sent.
 - [Development](development.md): how to run the tests and linters, how the translations are kept in step, and how a change reaches `main`.
 
 ## State

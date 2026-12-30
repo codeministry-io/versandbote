@@ -11,60 +11,110 @@ Part of [ERP-Germany](https://github.com/encircle360-oss/erp-germany), the free 
 [![App](https://github.com/encircle360-oss/versandbote/actions/workflows/app.yml/badge.svg)](https://github.com/encircle360-oss/versandbote/actions/workflows/app.yml)
 [![Linters](https://github.com/encircle360-oss/versandbote/actions/workflows/linters.yml/badge.svg)](https://github.com/encircle360-oss/versandbote/actions/workflows/linters.yml)
 [![Security](https://github.com/encircle360-oss/versandbote/actions/workflows/security.yml/badge.svg)](https://github.com/encircle360-oss/versandbote/actions/workflows/security.yml)
+[![Release](https://img.shields.io/github/v/release/encircle360-oss/versandbote?label=Release&color=blue)](https://github.com/encircle360-oss/versandbote/releases/latest)
+[![Last commit](https://img.shields.io/github/last-commit/encircle360-oss/versandbote?label=Last%20commit)](https://github.com/encircle360-oss/versandbote/commits/main)
 [![License](https://img.shields.io/github/license/encircle360-oss/versandbote?label=License)](LICENSE)
 [![ERPNext 16](https://img.shields.io/badge/ERPNext-16-0089FF)](https://github.com/frappe/erpnext)
 [![Matrix](https://img.shields.io/badge/Matrix-Join%20Chat-0dbd8b?logo=matrix&logoColor=white)](https://matrix.to/#/#oss:encircle360.com)
 
-[Installation](#installation) · [Documentation](#documentation) · [Contributing](#contributing) · [Deutsch](README.de.md)
+[State](#state) · [Installation](#installation) · [Documentation](#documentation) · [Community](#contributing-and-community) · [Deutsch](README.de.md)
 
 </div>
 
-> **Status: before 1.0, first production use still ahead.** Try the app on a copy of your site first. [More on the status](#status)
+> **Status: in development, not yet fit for use.** The app installs and shows its workspace; it sends nothing yet. What exists is listed under [State](#state).
 
-Versandbote is a Frappe app for ERPNext 16. It is meant to send any document through a channel, such as an invoice by e-mail when it is submitted, and to keep a record of every dispatch. "Bote" is German for messenger or courier, and the name follows the naming of its sibling projects.
+## What Versandbote does
 
-## What exists today
+Versandbote is meant to send any document of ERPNext through a channel and to keep a record of every dispatch. A rule says which document is sent when, to whom, from which e-mail account, with which text and with which attachment; every sending leaves a record with its recipient, its time, its status and a hash of what was sent. The first channel is e-mail through ERPNext's own e-mail queue and accounts. Above all, an invoice is meant to go out when it is submitted with exactly the PDF that was stored on it at submit, the PDF/A-3 with the embedded e-invoice, never with a fresh print that lacks it. Later channels, such as a letter by post through a provider, are meant to follow on the same model.
 
-- A Frappe app for Frappe 16 and ERPNext 16 with its module, a workspace, an entry in the sidebar and on the rail of the desk, and the block "About Versandbote" with the installed version.
+"Bote" is German for messenger or courier, and the name follows the naming of its sibling projects.
 
-What the app is meant to become is described under [Architecture](docs/en/architecture.md).
+## State
 
-## Status
-
-The app is at its beginning: it installs, shows its workspace and is removed again without leaving anything behind. In the CI, it is installed on a fresh Frappe site with ERPNext 16, migrated twice, tested there and removed again.
+**Status: in development, not yet fit for use.** Version 0.1.0 is not released yet. The app installs on a site with ERPNext 16, shows its workspace with the block "About Versandbote", and is removed again without leaving anything behind; in the CI it is installed on a fresh site, migrated twice, tested there and removed again. What other apps will be able to rely on is decided in the [Interfaces](docs/en/interfaces.md), each with its state.
 
 ## Requirements
 
-- Frappe 16 and ERPNext 16
-- Python 3.14
+- Frappe and ERPNext from version 16. Only the current major version is supported.
+- Python 3.14.
 
 ## Installation
 
-To try it, first on a copy of a site:
-
-```sh
+```bash
+cd $PATH_TO_YOUR_BENCH
 bench get-app https://github.com/encircle360-oss/versandbote
 bench --site <site> install-app versandbote
 ```
 
+Afterwards "Versandbote" is on the rail of ERPNext; the entry opens its workspace.
+
+## Working together
+
+Versandbote requires only ERPNext and imports no other app; it is meant to work with the apps of the family through the [interfaces](docs/en/interfaces.md) it documents:
+
+- **[Briefbote](https://github.com/encircle360-oss/briefbote)** renders the business documents; Versandbote sends them as they are stored or printed.
+- **[Forderungsbote](https://github.com/encircle360-oss/forderungsbote)** runs the claim after the invoice; Versandbote is meant to read its declaration of the modes of payment collected by SEPA direct debit, to word an invoice e-mail for direct debit or for transfer, and to send its reminders through a channel.
+- **[Automatisierungsbote](https://github.com/encircle360-oss/automatisierungsbote)** decides by rules; its actions are meant to send through Versandbote and find the record of each sending.
+- **[ERP-Germany](https://github.com/encircle360-oss/erp-germany)** is the ready container image with ERPNext 16 and the German apps of the family.
+- **E-invoice:** the hybrid PDF with the embedded e-invoice is made by apps such as eu_einvoice and pdf_on_submit, which store it on the invoice at submit; Versandbote is meant to send exactly that file.
+
 ## Documentation
 
-- [Documentation](docs/en/index.md)
-- [Development](docs/en/development.md)
+- [Documentation](docs/en/index.md): the overview of every page
+- [Architecture](docs/en/architecture.md): responsibility, place in the family and parts of the app
+- [Interfaces](docs/en/interfaces.md): what other apps may rely on, what Versandbote reads and what it changes on a site
+- [Development](docs/en/development.md): set-up, tests, linters and translations
+- [Disclaimer](docs/en/disclaimer.md): no warranty, no legal or tax advice, responsibility for every document sent
 - [Changelog](CHANGELOG.md)
+- [Contributing](CONTRIBUTING.md), [Notes for coding agents](AGENTS.md), [Security](SECURITY.md)
 
-## Contributing
+## Contributing and community
 
-Issues and pull requests are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md). Security issues go through [SECURITY.md](SECURITY.md), not a public issue.
+### Contributions are welcome
 
-For questions and exchange with maintainers and users there is the Matrix room [#oss:encircle360.com](https://matrix.to/#/#oss:encircle360.com).
+Versandbote lives from people with different documents, channels and ways of working taking part. You can
 
-## Licence
+- **become a maintainer**, for a channel or the whole project,
+- **open pull requests** for fixes, channels and documentation,
+- **test**, especially with other mail set-ups and documents than ours,
+- **improve the documentation**,
+- **report problems** or propose features.
 
-Versandbote is free software under the [GNU Affero General Public License v3.0 or later](LICENSE), by encircle360 GmbH and all contributors.
+### How it works
 
-Introduction, operation and support: [encircle360.com](https://encircle360.com/?ref=versandbote)
+1. Fork the repository and create a branch
+2. Write the change with its tests (test first, see [Contributing](CONTRIBUTING.md))
+3. Check locally: `pre-commit run --all-files` and `pytest --cov`
+4. Open a pull request with a short description
+5. Go through the review together until it fits
+
+### Becoming a maintainer
+
+Whoever wants to take on lasting responsibility shows it most easily through pull requests and help in issues and discussions, and then writes to **oss@encircle360.com**.
+
+Who uses the projects is listed at ERP-Germany under [Used by](https://github.com/encircle360-oss/erp-germany/blob/main/ADOPTERS.md).
+
+## Support and professional services
+
+### Community support
+
+- **Matrix:** [#oss:encircle360.com](https://matrix.to/#/#oss:encircle360.com) for direct exchange with maintainers and users
+- **Issues:** [problems and wishes for Versandbote](https://github.com/encircle360-oss/versandbote/issues)
+- **Discussions:** [questions and exchange](https://github.com/encircle360-oss/versandbote/discussions)
+- **Problems in ERPNext or Frappe themselves** please report to the respective project: [frappe/erpnext](https://github.com/frappe/erpnext/issues), [frappe/frappe](https://github.com/frappe/frappe/issues)
+
+### Professional support
+
+For introduction, operation, training or the set-up of your sending: **hello@encircle360.com**
 
 ## Disclaimer
 
-Versandbote comes without any warranty, as the licence says. It is before 1.0, and its first production use is still ahead. Whoever runs it remains responsible for every document their ERPNext sends, including those the app sends.
+Versandbote is provided without any warranty and, as far as the law allows, without liability (sections 15 and 16 of the [licence](LICENSE)). Versandbote is software, not legal or tax advice. Whoever runs it remains responsible for every document sent, its recipient and its content, and for the proof of its delivery. Versandbote is before 1.0 and not yet in productive use. What this means in detail is in the [Disclaimer](docs/en/disclaimer.md).
+
+Versandbote is not an offer of Frappe Technologies Pvt. Ltd. ERPNext is a trademark of Frappe Technologies Pvt. Ltd. Versandbote is not affiliated with it.
+
+## Licence
+
+Versandbote is free software under the [GNU Affero General Public License v3.0 or later](LICENSE) (AGPL-3.0-or-later), by encircle360 GmbH and all contributors. It is compatible with the GPL-3.0 of ERPNext.
+
+Introduction, operation and support: [encircle360.com](https://encircle360.com/?ref=versandbote)

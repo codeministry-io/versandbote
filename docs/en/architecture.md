@@ -8,7 +8,7 @@ Versandbote sends documents of ERPNext through a channel and keeps a record of e
 
 ## Place in the family
 
-Versandbote requires only ERPNext. It imports no other app of the family; where it uses another app's data, it reads it by name when that app is installed, and every such interface is stated in its documentation. Other apps use Versandbote only through the interfaces it documents.
+Versandbote requires only ERPNext. It imports no other app of the family; where it uses another app's data, it reads it by name when that app is installed, and every such interface is stated in its documentation. Other apps use Versandbote only through the interfaces it documents ([Interfaces](interfaces.md)).
 
 ## Parts
 
