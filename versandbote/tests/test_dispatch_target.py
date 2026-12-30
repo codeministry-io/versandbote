@@ -194,7 +194,7 @@ class ChannelWithTargetTest(IntegrationTestCase):
 	def test_a_token_registered_while_following_or_in_a_step_of_the_sweep_is_masked(self):
 		made = target().insert(ignore_permissions=True)
 		document = invoice()
-		queued = {"status": "Queued", "reference_type": "ToDo", "reference_name": "example-1"}
+		queued = {"status": "Queued", "reference_type": None, "reference_name": None}
 		with mock.patch.object(channels.CHANNEL, "send", return_value=queued):
 			dispatch = api.send(
 				"Sales Invoice", document.name, channel="example_upload", subject="x", target=made.name
