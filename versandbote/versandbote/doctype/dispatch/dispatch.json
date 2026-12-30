@@ -21,6 +21,7 @@
   "sender_account",
   "recipients",
   "message_section",
+  "email_template",
   "subject",
   "message",
   "communication",
@@ -141,6 +142,13 @@
    "fieldname": "message_section",
    "fieldtype": "Section Break",
    "label": "Message"
+  },
+  {
+   "fieldname": "email_template",
+   "fieldtype": "Link",
+   "label": "E-Mail Template",
+   "options": "Email Template",
+   "read_only": 1
   },
   {
    "fieldname": "subject",

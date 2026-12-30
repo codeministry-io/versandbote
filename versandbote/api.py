@@ -161,6 +161,7 @@ def send_again(dispatch: str, reason: str, *, ignore_permissions: bool = False):
 		from_record=int(first.origin != dispatching.RULE_ORIGIN or bool(first.from_record)),
 		previous=first.name,
 		reason=reason.strip(),
+		email_template=first.email_template,
 		subject=first.subject,
 		message=first.message,
 		sender_account=first.sender_account,

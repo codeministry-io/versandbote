@@ -6,7 +6,7 @@ This page describes how Versandbote sends a document: the rules, the dispatches 
 
 ## Roles
 
-- **Versandbote Manager** and **System Manager** keep the rules and their texts. Only a System Manager writes the condition of a rule.
+- **Versandbote Manager** and **System Manager** keep the rules. Only a System Manager writes the condition of a rule. The texts are ERPNext's own e-mail templates, which Frappe lets a System Manager write; an administrator who wants the Versandbote Manager to edit them grants the role read, write and create on Email Template in the Role Permission Manager. Versandbote does not change the permissions of Email Template itself.
 - A **dispatch** is open to whoever may read the document it records, and to nobody else. Opening one checks the document itself with all of Frappe's rules. The list, the link search, the API of lists and the tables of recipients and attachments show only the dispatches of document types a person reads without restriction; a type the person reads only under a user permission (such as one company), only as the owner of a document, or under a condition of another app is left out of the list, and its dispatches stay reachable through their documents.
 - **Sending again**, of a failed dispatch or on request, is for a Versandbote Manager or a System Manager who may e-mail the document. Another app calls the functions of the [Interfaces](interfaces.md), which check the right to e-mail the document.
 - Nobody writes or deletes a dispatch; only Versandbote writes it.
@@ -29,21 +29,22 @@ A **Dispatch Rule** (German: Versandregel) says which documents of a type are se
 | CC, BCC | addresses that get a copy or a blind copy |
 | Sender Account | the outgoing e-mail account that sends |
 | Sender Name | the name the recipient sees as the sender; empty: the name of the e-mail account |
-| Subject, Text | the texts of the e-mail ([The texts](#the-texts)) |
+| E-Mail Template | subject and text of the e-mail, from an e-mail template in HTML mode ([The texts](#the-texts)) |
 | Attachment | **Stored File from Field**: the file stored in an attach field of the document, chosen from a list, never a new print; **All Stored Attachments**: every file attached to the document; **Print Format**: a PDF of the document in a print format; **None** |
 
-Several rules may send the same document type on the same event; saving a rule warns when another enabled rule of the same type and event can send the same document. Saving refuses a rule that could not send: the event Submit on a DocType that cannot be submitted, a condition that is no Python expression, a channel no app offers, a recipient field that holds no text, an address that is no e-mail address, an e-mail rule without account or subject, a subject or text that is no valid template, an attachment field that is no attach field, or a print format missing.
+Several rules may send the same document type on the same event; saving a rule warns when another enabled rule of the same type and event can send the same document. Saving refuses a rule that could not send: the event Submit on a DocType that cannot be submitted, a condition that is no Python expression, a channel no app offers, a recipient field that holds no text, an address that is no e-mail address, an e-mail rule without account or e-mail template, a template not in HTML mode or meant for another document type, a subject or text that is no valid template, an attachment field that is no attach field, or a print format missing.
 
 ## The texts
 
-The subject and the text are part of the rule, so a Versandbote Manager keeps them with it. Both are Jinja templates:
+Subject and text come from ERPNext's own **Email Template** that the rule names, the same template a person can pick in the e-mail dialog of the desk. The template must be in HTML mode (Use HTML, with the text in its field Response (HTML)), because the rich-text editor of the other mode can change placeholders and control blocks; saving a rule refuses a template in the other mode, and a dispatch whose template was switched back fails with that reason. A template that names a document type must name the rule's. Versandbote renders subject and text with its own strict rendering, not with the template's; both are Jinja:
 
 - `{{ doc.<field> }}` is a value of the document, such as `{{ doc.name }}` or `{{ doc.customer_name }}`, and `{{ formatted.<field> }}` the same value as the desk shows it, such as an amount with its currency.
-- The text is HTML and is kept in a code field, so no editor changes the template. Every value put into it is escaped: a customer name with an ampersand or a bracket reaches the recipient as written, never as markup.
+- The text is HTML. Every value put into it is escaped: a customer name with an ampersand or a bracket reaches the recipient as written, never as markup.
 - The subject is one line of plain text.
 - A value the document does not have, such as a misspelt field, stops the sending: the dispatch fails with the name of the value, and the recipient never gets a mail with an empty gap or with `{{ x }}`.
 - An empty value, such as a contact name the document does not have, stops the sending too, so that a recipient never reads "Dear None". A template that allows an empty value says so: `{{ doc.contact_display | default('Sir or Madam', true) }}` puts out the default instead, and `{% if doc.contact_display %}` asks for it.
 - The values are a read-only copy; a template cannot call methods of the document or change it.
+- The Dispatch keeps the rendered subject and text and the name of the template they came from. Removing the app leaves the e-mail templates in place; they are the site's data.
 
 ## When a document is submitted
 

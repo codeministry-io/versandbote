@@ -11,9 +11,14 @@ RULE_PROBLEMS = {
 	"cc_invalid": "A CC address is no e-mail address.",
 	"bcc_invalid": "A BCC address is no e-mail address.",
 	"sender_account_missing": "Choose the e-mail account that sends.",
-	"subject_missing": "Enter the subject of the e-mail.",
-	"subject_invalid": "The subject is no valid template.",
-	"message_invalid": "The text is no valid template.",
+	"email_template_missing": "Choose the e-mail template of subject and text.",
+	"template_not_html": (
+		"The e-mail template must use HTML, because the rich-text editor can change placeholders and control blocks: "
+		"tick Use HTML in the template and put the text into its field Response (HTML)."
+	),
+	"template_other_doctype": "The e-mail template is meant for another document type.",
+	"subject_invalid": "The subject of the e-mail template is no valid template.",
+	"message_invalid": "The text of the e-mail template is no valid template.",
 	"attachment_field_invalid": "Choose an attach field of the document type that holds the stored file.",
 	"print_format_missing": "Choose the print format of the attachment.",
 }
@@ -35,6 +40,11 @@ SEND_PROBLEMS = {
 	"nothing_queued": "The e-mail queue took no message, for example because every recipient unsubscribed.",
 	"stored_file_missing": "The stored file is not attached yet.",
 	"reason_missing": "Say why the document is sent again.",
+	"template_not_html": (
+		"The e-mail template no longer uses HTML, because the rich-text editor can change placeholders and control "
+		"blocks: tick Use HTML in the template and put the text into its field Response (HTML)."
+	),
+	"template_other_doctype": "The e-mail template is meant for another document type.",
 	"not_sent_again": "Only a dispatch that reached its end can be sent again on request.",
 	"sending_concurrent": "Another request sent this document by the rule at the same moment; try again.",
 	"unsubscribed": "A recipient was left out because the address unsubscribed from e-mails of the document or of the site.",

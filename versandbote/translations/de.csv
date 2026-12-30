@@ -60,6 +60,7 @@ One address per line.,Eine Adresse je Zeile.
 "Addresses that get a blind copy, one per line.","Adressen, die eine Blindkopie erhalten, eine je Zeile."
 E-Mail,E-Mail
 The outgoing e-mail account that sends.,"Das ausgehende E-Mail-Konto, das versendet."
+E-Mail Template,E-Mail-Vorlage
 Attachment,Anhang
 Stored File from Field,Gespeicherte Datei aus Feld
 All Stored Attachments,Alle gespeicherten Anhänge
@@ -76,6 +77,7 @@ Enter at least one fixed recipient.,Geben Sie mindestens einen festen Empfänger
 A fixed recipient is no e-mail address.,Ein fester Empfänger ist keine E-Mail-Adresse.
 A BCC address is no e-mail address.,Eine BCC-Adresse ist keine E-Mail-Adresse.
 Choose the e-mail account that sends.,"Wählen Sie das E-Mail-Konto, das versendet."
+Choose the e-mail template of subject and text.,Wählen Sie die E-Mail-Vorlage für Betreff und Text.
 Choose an attach field of the document type that holds the stored file.,"Wählen Sie ein Anhangfeld des Dokumenttyps, das die gespeicherte Datei enthält."
 Choose the print format of the attachment.,Wählen Sie das Druckformat des Anhangs.
 Name either a rule or a channel.,Nennen Sie entweder eine Regel oder einen Kanal.
@@ -108,9 +110,7 @@ CC,CC
 Sender Name,Absendername
 The name the recipient sees as the sender; empty: the name of the e-mail account.,"Der Name, den der Empfänger als Absender sieht; leer: der Name des E-Mail-Kontos."
 Texts,Texte
-"One line; it may use the values of the document, such as {{ doc.name }}.","Eine Zeile; sie darf die Werte des Dokuments verwenden, etwa {{ doc.name }}."
 Text,Text
-"HTML; it may use the values of the document, such as {{ doc.customer_name }}, and their formatted form, such as {{ formatted.grand_total }}. Every value is escaped; a value the document does not have stops the sending.","HTML; er darf die Werte des Dokuments verwenden, etwa {{ doc.customer_name }}, und ihre formatierte Form, etwa {{ formatted.grand_total }}. Jeder Wert wird maskiert; ein Wert, den das Dokument nicht hat, hält den Versand an."
 Origin,Herkunft
 Rule,Regel
 Request,Anfrage
@@ -139,9 +139,6 @@ Dispatch Attempt,Versandversuch
 One handing over of a dispatch to its channel.,Eine Übergabe eines Versands an seinen Kanal.
 Attempted On,Versucht am
 A CC address is no e-mail address.,Eine CC-Adresse ist keine E-Mail-Adresse.
-Enter the subject of the e-mail.,Geben Sie den Betreff der E-Mail ein.
-The subject is no valid template.,Der Betreff ist keine gültige Vorlage.
-The text is no valid template.,Der Text ist keine gültige Vorlage.
 Other enabled rules of this document type and event can send the same document: {0},Andere aktive Regeln dieses Dokumenttyps und Ereignisses können dasselbe Dokument versenden: {0}
 The rule does not hold for this document.,Die Regel gilt für dieses Dokument nicht.
 The document is cancelled.,Das Dokument ist storniert.
@@ -160,6 +157,12 @@ What This Attempt Sent,Was dieser Versuch gesendet hat
 One line per attachment: its SHA-256 and its file name.,Eine Zeile je Anhang: sein SHA-256 und sein Dateiname.
 A recipient was left out because the address unsubscribed from e-mails of the document or of the site.,"Ein Empfänger wurde ausgelassen, weil sich die Adresse von E-Mails des Dokuments oder der Site abgemeldet hat."
 "A value the template puts out is empty; give it a default with the filter default, or ask for it with if.","Ein Wert, den die Vorlage ausgibt, ist leer; geben Sie ihm mit dem Filter default einen Ersatz oder fragen Sie ihn mit if ab."
+"Subject and text, from an e-mail template in HTML mode. They may use the values of the document, such as {{ doc.customer_name }}, and their formatted form, such as {{ formatted.grand_total }}; every value is escaped, and an empty or missing value stops the sending.","Betreff und Text aus einer E-Mail-Vorlage im HTML-Modus. Sie dürfen die Werte des Dokuments verwenden, etwa {{ doc.customer_name }}, und ihre formatierte Form, etwa {{ formatted.grand_total }}; jeder Wert wird maskiert, und ein leerer oder fehlender Wert hält den Versand an."
+"The e-mail template must use HTML, because the rich-text editor can change placeholders and control blocks: tick Use HTML in the template and put the text into its field Response (HTML).","Die E-Mail-Vorlage muss HTML verwenden, weil der Texteditor Platzhalter und Steuerblöcke verändern kann: Setzen Sie in der Vorlage das Häkchen HTML verwenden und tragen Sie den Text in ihr Feld Antwort (HTML) ein."
+"The e-mail template no longer uses HTML, because the rich-text editor can change placeholders and control blocks: tick Use HTML in the template and put the text into its field Response (HTML).","Die E-Mail-Vorlage verwendet kein HTML mehr, weil der Texteditor Platzhalter und Steuerblöcke verändern kann: Setzen Sie in der Vorlage das Häkchen HTML verwenden und tragen Sie den Text in ihr Feld Antwort (HTML) ein."
+The e-mail template is meant for another document type.,Die E-Mail-Vorlage ist für einen anderen Dokumenttyp gedacht.
+The subject of the e-mail template is no valid template.,Der Betreff der E-Mail-Vorlage ist keine gültige Vorlage.
+The text of the e-mail template is no valid template.,Der Text der E-Mail-Vorlage ist keine gültige Vorlage.
 Document Type,Dokumenttyp,Dispatch
 Document,Dokument,Dispatch
 Dispatch Rule,Versandregel,Dispatch
@@ -174,6 +177,7 @@ Reason for Sending Again,Grund für das erneute Senden,Dispatch
 Recipients,Empfänger,Dispatch
 Sender Account,Absenderkonto,Dispatch
 Message,Nachricht,Dispatch
+E-Mail Template,E-Mail-Vorlage,Dispatch
 Subject,Betreff,Dispatch
 Text,Text,Dispatch
 Communication,Kommunikation,Dispatch
@@ -220,8 +224,7 @@ E-Mail,E-Mail,Dispatch Rule
 Sender Account,Absenderkonto,Dispatch Rule
 Sender Name,Absendername,Dispatch Rule
 Texts,Texte,Dispatch Rule
-Subject,Betreff,Dispatch Rule
-Text,Text,Dispatch Rule
+E-Mail Template,E-Mail-Vorlage,Dispatch Rule
 Attachment,Anhang,Dispatch Rule
 Attachment Field,Anhangfeld,Dispatch Rule
 Print Format,Druckformat,Dispatch Rule

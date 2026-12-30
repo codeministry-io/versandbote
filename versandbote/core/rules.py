@@ -35,6 +35,8 @@ class Facts:
 	fieldtypes: Mapping[str, str]
 	submittable: bool
 	channels: frozenset[str]
+	# The e-mail template the rule names, as {"use_html", "reference_doctype", "subject", "body"}, or None.
+	template: Mapping | None = None
 
 
 def condition_problem(condition: str | None) -> bool:
@@ -62,13 +64,27 @@ def problems(rule: Mapping, facts: Facts) -> list[str]:
 	if channel == EMAIL:
 		if not rule.get("sender_account"):
 			found.append("sender_account_missing")
-		if not (rule.get("subject") or "").strip():
-			found.append("subject_missing")
-	if texts.problem(rule.get("subject")):
-		found.append("subject_invalid")
-	if texts.problem(rule.get("message")):
-		found.append("message_invalid")
+		if not rule.get("email_template"):
+			found.append("email_template_missing")
+	found += template_problems(rule, facts.template)
 	found += _attachment_problems(rule, facts)
+	return found
+
+
+def template_problems(rule: Mapping, template: Mapping | None) -> list[str]:
+	"""An e-mail template must be in HTML mode, whose code field no rich-text editor changes, be meant for the rule's
+	document type when it names one, and hold a subject and a body that are valid templates."""
+	if not rule.get("email_template") or template is None:
+		return []
+	found = []
+	if not template.get("use_html"):
+		found.append("template_not_html")
+	if template.get("reference_doctype") and template["reference_doctype"] != rule.get("document_type"):
+		found.append("template_other_doctype")
+	if texts.problem(template.get("subject")):
+		found.append("subject_invalid")
+	if texts.problem(template.get("body")):
+		found.append("message_invalid")
 	return found
 
 

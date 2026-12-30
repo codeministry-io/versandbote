@@ -1,4 +1,4 @@
-<!-- translated from docs/en/sending.md sha256 b58d3e4c8c888f11dbc67e6625d185f459e9df1cad5c7f6871c297cb5154cd16 -->
+<!-- translated from docs/en/sending.md sha256 97800c4ee4c611ae2d5f4bf987b3fff08e53aca81a46b314f7ef81e7ba3195cd -->
 # Versand
 
 [English](../en/sending.md)
@@ -7,7 +7,7 @@ Diese Seite beschreibt, wie Versandbote ein Dokument versendet: die Regeln, die 
 
 ## Rollen
 
-- **Versandbote Manager** und **System Manager** pflegen die Regeln und ihre Texte. Nur ein System Manager schreibt die Bedingung einer Regel.
+- **Versandbote Manager** und **System Manager** pflegen die Regeln. Nur ein System Manager schreibt die Bedingung einer Regel. Die Texte sind die eigenen E-Mail-Vorlagen von ERPNext, die Frappe einen System Manager schreiben lässt; ein Administrator, der den Versandbote Manager sie bearbeiten lassen will, gibt der Rolle im Rollenberechtigungs-Manager Lesen, Schreiben und Anlegen auf Email Template. Versandbote ändert die Berechtigungen von Email Template selbst nicht.
 - Ein **Versand** steht jedem offen, der das Dokument lesen darf, das er festhält, und sonst niemandem. Das Öffnen eines Versands prüft das Dokument selbst mit allen Regeln von Frappe. Die Liste, die Suche nach Verweisen, die Listen-API und die Tabellen der Empfänger und Anhänge zeigen nur die Versände der Dokumenttypen, die eine Person ohne Einschränkung liest; einen Typ, den die Person nur unter einer Benutzerberechtigung (etwa für ein Unternehmen), nur als Besitzer eines Dokuments oder unter einer Bedingung einer anderen App liest, lässt die Liste aus, und seine Versände bleiben über ihre Dokumente erreichbar.
 - **Erneut senden**, eines fehlgeschlagenen Versands oder auf Anfrage, ist einem Versandbote Manager oder System Manager vorbehalten, der das Dokument per E-Mail senden darf. Eine andere App ruft die Funktionen der [Schnittstellen](interfaces.md) auf, die das Recht prüfen, das Dokument per E-Mail zu senden.
 - Niemand schreibt oder löscht einen Versand; nur Versandbote schreibt ihn.
@@ -30,21 +30,22 @@ Eine **Versandregel** (Dispatch Rule) sagt, welche Dokumente eines Typs wann, ü
 | CC, BCC | Adressen, die eine Kopie oder Blindkopie erhalten |
 | Absenderkonto | das ausgehende E-Mail-Konto, das versendet |
 | Absendername | der Name, den der Empfänger als Absender sieht; leer: der Name des E-Mail-Kontos |
-| Betreff, Text | die Texte der E-Mail ([Die Texte](#die-texte)) |
+| E-Mail-Vorlage | Betreff und Text der E-Mail aus einer E-Mail-Vorlage im HTML-Modus ([Die Texte](#die-texte)) |
 | Anhang | **Gespeicherte Datei aus Feld**: die Datei, die in einem Anhangfeld des Dokuments gespeichert ist, aus einer Liste gewählt, nie ein neuer Ausdruck; **Alle gespeicherten Anhänge**: jede Datei, die am Dokument hängt; **Druckformat**: ein PDF des Dokuments in einem Druckformat; **Keiner** |
 
-Mehrere Regeln dürfen denselben Dokumenttyp beim selben Ereignis versenden; das Speichern einer Regel warnt, wenn eine andere aktive Regel desselben Typs und Ereignisses dasselbe Dokument versenden kann. Das Speichern lehnt eine Regel ab, die nicht versenden könnte: das Ereignis Buchen bei einem DocType, der sich nicht buchen lässt, eine Bedingung, die kein Python-Ausdruck ist, einen Kanal, den keine App anbietet, ein Empfängerfeld, das keinen Text enthält, eine Adresse, die keine E-Mail-Adresse ist, eine E-Mail-Regel ohne Konto oder Betreff, einen Betreff oder Text, der keine gültige Vorlage ist, ein Anhangfeld, das kein Anhangfeld ist, oder ein fehlendes Druckformat.
+Mehrere Regeln dürfen denselben Dokumenttyp beim selben Ereignis versenden; das Speichern einer Regel warnt, wenn eine andere aktive Regel desselben Typs und Ereignisses dasselbe Dokument versenden kann. Das Speichern lehnt eine Regel ab, die nicht versenden könnte: das Ereignis Buchen bei einem DocType, der sich nicht buchen lässt, eine Bedingung, die kein Python-Ausdruck ist, einen Kanal, den keine App anbietet, ein Empfängerfeld, das keinen Text enthält, eine Adresse, die keine E-Mail-Adresse ist, eine E-Mail-Regel ohne Konto oder E-Mail-Vorlage, eine Vorlage, die nicht im HTML-Modus oder für einen anderen Dokumenttyp ist, einen Betreff oder Text, der keine gültige Vorlage ist, ein Anhangfeld, das kein Anhangfeld ist, oder ein fehlendes Druckformat.
 
 ## Die Texte
 
-Betreff und Text gehören zur Regel, sodass ein Versandbote Manager sie mit ihr pflegt. Beide sind Jinja-Vorlagen:
+Betreff und Text kommen aus der eigenen **E-Mail-Vorlage** (Email Template) von ERPNext, die die Regel nennt, derselben Vorlage, die eine Person im E-Mail-Dialog des Desks wählen kann. Die Vorlage muss im HTML-Modus sein (HTML verwenden, mit dem Text in ihrem Feld Antwort (HTML)), weil der Texteditor des anderen Modus Platzhalter und Steuerblöcke verändern kann; das Speichern einer Regel lehnt eine Vorlage im anderen Modus ab, und ein Versand, dessen Vorlage zurückgestellt wurde, schlägt mit diesem Grund fehl. Eine Vorlage, die einen Dokumenttyp nennt, muss den der Regel nennen. Versandbote erzeugt Betreff und Text mit seiner eigenen strengen Darstellung, nicht mit der der Vorlage; beide sind Jinja:
 
 - `{{ doc.<feld> }}` ist ein Wert des Dokuments, etwa `{{ doc.name }}` oder `{{ doc.customer_name }}`, und `{{ formatted.<feld> }}` derselbe Wert, wie der Desk ihn zeigt, etwa ein Betrag mit Währung.
-- Der Text ist HTML und steht in einem Codefeld, sodass kein Editor die Vorlage verändert. Jeder eingesetzte Wert wird maskiert: Ein Kundenname mit einem kaufmännischen Und oder einer Klammer erreicht den Empfänger, wie er geschrieben ist, nie als Markup.
+- Der Text ist HTML. Jeder eingesetzte Wert wird maskiert: Ein Kundenname mit einem kaufmännischen Und oder einer Klammer erreicht den Empfänger, wie er geschrieben ist, nie als Markup.
 - Der Betreff ist eine Zeile reiner Text.
 - Ein Wert, den das Dokument nicht hat, etwa ein falsch geschriebenes Feld, hält den Versand an: Der Versand schlägt mit dem Namen des Werts fehl, und der Empfänger erhält nie eine E-Mail mit einer leeren Stelle oder mit `{{ x }}`.
 - Ein leerer Wert, etwa ein Kontaktname, den das Dokument nicht hat, hält den Versand ebenso an, sodass ein Empfänger nie „Sehr geehrte None“ liest. Eine Vorlage, die einen leeren Wert erlaubt, sagt es: `{{ doc.contact_display | default('Damen und Herren', true) }}` gibt stattdessen den Ersatz aus, und `{% if doc.contact_display %}` fragt ihn ab.
 - Die Werte sind eine Kopie, die sich nicht ändern lässt; eine Vorlage kann keine Methoden des Dokuments aufrufen und es nicht ändern.
+- Der Versand hält den erzeugten Betreff und Text und den Namen der Vorlage fest, aus der sie stammen. Das Entfernen der App lässt die E-Mail-Vorlagen stehen; sie sind Daten der Site.
 
 ## Wenn ein Dokument gebucht wird
 

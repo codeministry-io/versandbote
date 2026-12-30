@@ -28,8 +28,7 @@
   "column_break_email",
   "sender_name",
   "texts_section",
-  "subject",
-  "message",
+  "email_template",
   "attachment_section",
   "attachment_source",
   "column_break_attachment",
@@ -188,18 +187,11 @@
    "label": "Texts"
   },
   {
-   "fieldname": "subject",
-   "fieldtype": "Small Text",
-   "label": "Subject",
-   "ignore_xss_filter": 1,
-   "description": "One line; it may use the values of the document, such as {{ doc.name }}."
-  },
-  {
-   "fieldname": "message",
-   "fieldtype": "Code",
-   "label": "Text",
-   "options": "HTML",
-   "description": "HTML; it may use the values of the document, such as {{ doc.customer_name }}, and their formatted form, such as {{ formatted.grand_total }}. Every value is escaped; a value the document does not have stops the sending."
+   "fieldname": "email_template",
+   "fieldtype": "Link",
+   "label": "E-Mail Template",
+   "options": "Email Template",
+   "description": "Subject and text, from an e-mail template in HTML mode. They may use the values of the document, such as {{ doc.customer_name }}, and their formatted form, such as {{ formatted.grand_total }}; every value is escaped, and an empty or missing value stops the sending."
   },
   {
    "fieldname": "attachment_section",

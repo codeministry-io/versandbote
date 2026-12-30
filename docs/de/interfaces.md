@@ -1,4 +1,4 @@
-<!-- translated from docs/en/interfaces.md sha256 a78f4f62c0419a3dd3ff5d7a6da794ee426d75a3ce8b108d5321ef8a6a0f785a -->
+<!-- translated from docs/en/interfaces.md sha256 d0491b83eb3ead3e6020c54fa3a418b6d4cdfd23e05e018625b4ec50d81f1f99 -->
 # Schnittstellen
 
 [English](../en/interfaces.md)
@@ -57,7 +57,7 @@ Das Objekt hat diese Attribute:
 | `status(reference_type, reference_name)` | aufrufbar | der Status einer früher übergebenen Nachricht: ein Dict (unten), oder `None`, solange sich nichts geändert hat |
 | `contact(document)` | aufrufbar | die Empfänger, die der Kanal dem Kontakt eines Dokuments entnimmt, als Liste von Zeichenketten; eine leere Liste, wenn es keine gibt |
 
-`message` ist ein Dict: `dispatch` (der Name des Versands), `document_type`, `document_name`, `recipients`, `cc` und `bcc` (Listen von str; ein erneut gesendeter Versand nennt nur die Empfänger, die nicht als versendet gemeldet sind), `subject` (str), `message` (str, HTML), `attachments` (Liste von Dicts mit `file`, dem Namen der `File`, `file_name`, `sha256`, dem SHA-256 ihres Inhalts in hexadezimalen Kleinbuchstaben, und `size` in Bytes), `sender_account` und `sender_name` (str oder `None`) und `target` (der Name eines `Dispatch Target` oder `None`; immer `None`, bis Versandziele verfügbar sind, und ein Kanal, der eines nutzt, wird bis dahin abgelehnt).
+`message` ist ein Dict: `dispatch` (der Name des Versands), `document_type`, `document_name`, `recipients`, `cc` und `bcc` (Listen von str; ein erneut gesendeter Versand nennt nur die Empfänger, die nicht als versendet gemeldet sind), `email_template` (str oder `None`), `subject` (str), `message` (str, HTML), `attachments` (Liste von Dicts mit `file`, dem Namen der `File`, `file_name`, `sha256`, dem SHA-256 ihres Inhalts in hexadezimalen Kleinbuchstaben, und `size` in Bytes), `sender_account` und `sender_name` (str oder `None`) und `target` (der Name eines `Dispatch Target` oder `None`; immer `None`, bis Versandziele verfügbar sind, und ein Kanal, der eines nutzt, wird bis dahin abgelehnt).
 
 `send` gibt ein Dict mit `status` (`"Queued"` oder `"Sent"`), `reference_type` und `reference_name` (DocType und Name des eigenen Datensatzes des Kanals zur Nachricht, etwa ein `Email Queue`, oder `None`) und wahlweise `sender_account` zurück, dem Konto, das der Kanal benutzt hat, `communication`, dem Namen einer `Communication`, die er angelegt hat, und `recipients`, einem Dict jeder Adresse, die der Kanal ausgelassen hat, mit dem Status `"Failed"`. `status` gibt ein Dict mit `status` (`"Queued"`, `"Sent"`, `"Failed"` oder `"Unknown"`, Letzteres, wenn der eigene Datensatz des Kanals verschwunden ist), wahlweise `error` (str) und wahlweise `recipients` zurück, einem Dict jeder Adresse mit ihrem Status (`"Queued"`, `"Sent"`, `"Failed"` oder `"Unknown"`). Versandbote prüft beide Formen und hält einen Kanal, der anders antwortet, als fehlgeschlagen fest.
 
@@ -76,6 +76,7 @@ Jeder Versand hinterlässt ein `Dispatch`-Dokument mit dem Namen `DSP-00001` und
 | `previous`, `reason` | bei einem erneuten Senden auf Anfrage: der erste Versand und der Grund |
 | `sender_account` | das ausgehende `Email Account` |
 | `recipients` | Untertabelle `Dispatch Recipient`: `kind` (`To`, `CC`, `BCC`), `address`, `status` und `postal_address`, ein Verweis auf eine `Address` für einen Kanal, der Briefe versendet |
+| `email_template` | das `Email Template`, aus dem Betreff und Text erzeugt wurden |
 | `subject`, `message` | Betreff und Text genau so, wie sie dem Kanal übergeben wurden; die E-Mail-Warteschlange fügt danach Fußzeile und Signatur hinzu |
 | `communication` | die `Communication` in der Zeitleiste des Dokuments, bei einer E-Mail |
 | `attachments` | Untertabelle `Dispatch Attachment`: `file`, `file_name`, `sha256` und `size`, erhoben bei der Übergabe der Nachricht |

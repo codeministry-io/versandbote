@@ -357,11 +357,28 @@ def template_context(document) -> dict:
 	return {"doc": texts.frozen(values_of(document)), "formatted": texts.frozen(formatted_of(document))}
 
 
+def template_texts(rule, document) -> tuple[str, str]:
+	"""Subject and body of the e-mail template of a rule, which must still be in HTML mode and meant for the rule's
+	document type. A rule without a template, of a channel other than e-mail, has the title of the document as its
+	subject and no text."""
+	if not rule.email_template:
+		return document.get_title() or document.name, ""
+	template = frappe.get_doc("Email Template", rule.email_template)
+	if not template.use_html:
+		raise refusal("template_not_html")
+	if template.reference_doctype and template.reference_doctype != document.doctype:
+		raise refusal("template_other_doctype")
+	return template.subject or "", template.response_html or ""
+
+
 def rendered(rule, document) -> tuple[str, str]:
+	"""Subject and text rendered by Versandbote's own strict rendering, not by the template's methods."""
+	subject_template, body_template = template_texts(rule, document)
 	try:
 		context = template_context(document)
-		subject = texts.render(rule.subject or document.get_title() or document.name, context, html=False)
-		return subject, texts.render(rule.message, context, html=True)
+		return texts.render(subject_template, context, html=False), texts.render(
+			body_template, context, html=True
+		)
 	except texts.TextError as error:
 		raise frappe.ValidationError(_(messages.TEXT_PROBLEMS[error.code]).format(error.detail)) from error
 
@@ -378,6 +395,7 @@ def compose_from_rule(dispatch, rule, document, channel) -> tuple[dict, list]:
 	subject, body = rendered(rule, document)
 	values = {
 		**addresses,
+		"email_template": rule.email_template or None,
 		"subject": subject,
 		"message": body,
 		"sender_account": rule.sender_account or None,
@@ -392,6 +410,7 @@ def compose_from_record(dispatch) -> tuple[dict, list]:
 	}
 	values = {
 		**addresses,
+		"email_template": dispatch.email_template or None,
 		"subject": dispatch.subject or "",
 		"message": dispatch.message or "",
 		"sender_account": dispatch.sender_account or None,
@@ -435,6 +454,7 @@ def keep_message(dispatch, message: dict, sent: set[str]) -> None:
 	digests = [attachment["sha256"] for attachment in message["attachments"]]
 	dispatch.subject = message["subject"]
 	dispatch.message = message["message"]
+	dispatch.email_template = message.get("email_template")
 	dispatch.sender_account = message["sender_account"]
 	dispatch.content_hash = fingerprint.content_hash(message["subject"], message["message"], digests)
 	dispatch.set("recipients", [])

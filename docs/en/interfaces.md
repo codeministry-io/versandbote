@@ -56,7 +56,7 @@ The object has these attributes:
 | `status(reference_type, reference_name)` | callable | the status of a message handed over earlier: a dict (below), or `None` while nothing changed |
 | `contact(document)` | callable | the recipients the channel takes from the contact of a document, as a list of strings; an empty list when there are none |
 
-`message` is a dict: `dispatch` (the name of the Dispatch), `document_type`, `document_name`, `recipients`, `cc` and `bcc` (lists of str; a Dispatch sent again lists only the recipients not reported as sent), `subject` (str), `message` (str, HTML), `attachments` (list of dicts with `file`, the name of the `File`, `file_name`, `sha256`, the SHA-256 of its content in lower-case hexadecimal, and `size` in bytes), `sender_account` and `sender_name` (str or `None`) and `target` (the name of a `Dispatch Target`, or `None`; always `None` until dispatch targets are available, and a channel that uses one is refused until then).
+`message` is a dict: `dispatch` (the name of the Dispatch), `document_type`, `document_name`, `recipients`, `cc` and `bcc` (lists of str; a Dispatch sent again lists only the recipients not reported as sent), `email_template` (str or `None`), `subject` (str), `message` (str, HTML), `attachments` (list of dicts with `file`, the name of the `File`, `file_name`, `sha256`, the SHA-256 of its content in lower-case hexadecimal, and `size` in bytes), `sender_account` and `sender_name` (str or `None`) and `target` (the name of a `Dispatch Target`, or `None`; always `None` until dispatch targets are available, and a channel that uses one is refused until then).
 
 `send` returns a dict with `status` (`"Queued"` or `"Sent"`), `reference_type` and `reference_name` (the DocType and name of the channel's own record of the message, such as an `Email Queue`, or `None`) and optionally `sender_account`, the account the channel used, `communication`, the name of a `Communication` it made, and `recipients`, a dict of each address the channel left out with the status `"Failed"`. `status` returns a dict with `status` (`"Queued"`, `"Sent"`, `"Failed"` or `"Unknown"`, the last when the channel's own record is gone), optionally `error` (str) and optionally `recipients`, a dict of each address and its status (`"Queued"`, `"Sent"`, `"Failed"` or `"Unknown"`). Versandbote checks both shapes and records a channel that answers otherwise as failed.
 
@@ -75,6 +75,7 @@ Each sending leaves one `Dispatch` document, named `DSP-00001` and so on. Other 
 | `previous`, `reason` | for a sending again on request: the first Dispatch and the reason |
 | `sender_account` | the outgoing `Email Account` |
 | `recipients` | child table `Dispatch Recipient`: `kind` (`To`, `CC`, `BCC`), `address`, `status` and `postal_address`, a link to an `Address` for a channel that sends letters |
+| `email_template` | the `Email Template` subject and text were rendered from |
 | `subject`, `message` | subject and text exactly as they were handed to the channel; the e-mail queue adds footer and signature afterwards |
 | `communication` | the `Communication` on the timeline of the document, for an e-mail |
 | `attachments` | child table `Dispatch Attachment`: `file`, `file_name`, `sha256` and `size`, taken when the message was handed over |

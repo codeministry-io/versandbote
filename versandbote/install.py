@@ -4,7 +4,8 @@ Installing and migrating make the role Versandbote Manager when it is missing: w
 dispatch again. Removing the app takes away what it made: Frappe drops the tables of its DocTypes and removes the
 module with its workspace and sidebar; this module removes the rail entry, the block, the role with every assignment
 and permission of it, the history and timeline entries of the app's DocTypes, the PDFs rendered for dispatches, and
-the scheduled job of the sweep with its log."""
+the scheduled job of the sweep with its log. The e-mail templates the rules name
+stay: they are the site's data."""
 
 import os
 
