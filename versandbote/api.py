@@ -279,6 +279,16 @@ def dispatches(doctype: str, name: str, *, ignore_permissions: bool = False) -> 
 	return [{**row, "rule_title": titles.get(row.rule)} for row in found]
 
 
+def rule_title(rule: str | None) -> str | None:
+	"""The readable name of a rule, its field title, for a sister app to show instead of its hash name; None for an
+	unknown rule or for a person who may not read it. Raises nothing."""
+	if not rule or not frappe.db.exists(RULE, rule):
+		return None
+	if not frappe.has_permission(RULE, "read", rule):
+		return None
+	return frappe.db.get_value(RULE, rule, "title")
+
+
 FUNCTIONS = (
 	"send",
 	"retry",
@@ -287,6 +297,7 @@ FUNCTIONS = (
 	"describe",
 	"dispatches",
 	"dunning_rules",
+	"rule_title",
 	"target_endpoint",
 	"mask",
 )
