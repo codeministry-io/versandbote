@@ -133,45 +133,55 @@ def make_email_account(name: str, email: str) -> str:
 	return name
 
 
-# The fields of Forderungsbote that the site tests make in its place where it is not installed, by DocType; each
-# module of site tests removes them again with their columns, so that no site keeps them.
-STAND_INS = {"Sales Invoice": "sepa_mandate", "Mode of Payment": "sepa_direct_debit"}
+# The fields of Forderungsbote that the site tests read, by DocType. Where neither Forderungsbote nor another app
+# (the print app ships the mandate too) brought them, the tests make them and remove at the end of each module
+# exactly what they made; a field or column that was there before is never touched.
+STAND_INS = {
+	"Sales Invoice": {
+		"fieldname": "sepa_mandate",
+		"label": "SEPA Mandate",
+		"fieldtype": "Data",
+		"insert_after": "customer",
+	},
+	"Mode of Payment": {"fieldname": "sepa_direct_debit", "label": "SEPA Direct Debit", "fieldtype": "Check"},
+}
+# What this test run made: (DocType, fieldname) with whether the column was there before.
+MADE_STAND_INS: dict[tuple[str, str], bool] = {}
+
+
+def make_stand_ins() -> None:
+	from frappe.custom.doctype.custom_field.custom_field import create_custom_field
+
+	for doctype, field in STAND_INS.items():
+		fieldname = field["fieldname"]
+		if frappe.get_meta(doctype).has_field(fieldname) or frappe.db.exists(
+			"Custom Field", f"{doctype}-{fieldname}"
+		):
+			continue
+		column_existed = frappe.db.has_column(doctype, fieldname)
+		create_custom_field(doctype, dict(field))
+		MADE_STAND_INS[(doctype, fieldname)] = column_existed
 
 
 def remove_stand_ins() -> None:
-	if "forderungsbote" in frappe.get_installed_apps():
+	"""Removes the fields this test run made, and their columns where it made those too."""
+	if not MADE_STAND_INS:
 		return
-	for doctype, fieldname in STAND_INS.items():
+	for (doctype, fieldname), column_existed in list(MADE_STAND_INS.items()):
 		name = f"{doctype}-{fieldname}"
 		if frappe.db.exists("Custom Field", name):
 			frappe.delete_doc("Custom Field", name, ignore_permissions=True, force=True)
-		if frappe.db.has_column(doctype, fieldname):
+		if not column_existed and frappe.db.has_column(doctype, fieldname):
 			frappe.db.sql_ddl(f"alter table `tab{doctype}` drop column `{fieldname}`")
 		frappe.clear_cache(doctype=doctype)
-	frappe.db.commit()  # nosemgrep: frappe-manual-commit -- the next module starts from a site without them
+		del MADE_STAND_INS[(doctype, fieldname)]
+	frappe.db.commit()  # nosemgrep: frappe-manual-commit -- the next module starts from the site as it was
 
 
 def make_direct_debit_declaration() -> None:
-	"""The check Forderungsbote adds to Mode of Payment and the mandate it adds to Sales Invoice, made here in its
-	place where it is not installed, and a mode of payment of each kind with its check set."""
-	from frappe.custom.doctype.custom_field.custom_field import create_custom_field
-
-	if "forderungsbote" not in frappe.get_installed_apps():
-		if not frappe.db.exists("Custom Field", "Mode of Payment-sepa_direct_debit"):
-			create_custom_field(
-				"Mode of Payment",
-				{"fieldname": "sepa_direct_debit", "label": "SEPA Direct Debit", "fieldtype": "Check"},
-			)
-		if not frappe.db.exists("Custom Field", "Sales Invoice-sepa_mandate"):
-			create_custom_field(
-				"Sales Invoice",
-				{
-					"fieldname": "sepa_mandate",
-					"label": "SEPA Mandate",
-					"fieldtype": "Data",
-					"insert_after": "customer",
-				},
-			)
+	"""The check Forderungsbote adds to Mode of Payment and the mandate it adds to Sales Invoice, made here where no
+	app brought them, and a mode of payment of each kind with its check set."""
+	make_stand_ins()
 	for mode, collected in ((DIRECT_DEBIT, 1), (TRANSFER, 0)):
 		make("Mode of Payment", mode, {"mode_of_payment": mode, "type": "Bank"})
 		# The column may be new since the mode was made, when the previous module removed the stand-in.

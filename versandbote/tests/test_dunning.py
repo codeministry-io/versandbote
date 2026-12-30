@@ -208,16 +208,40 @@ class DunningTest(IntegrationTestCase):
 		clerk = helpers.make_user("versandbote-title-clerk@example.com", ["Accounts User"])
 		with helpers.as_user(clerk):
 			self.assertEqual(api.rule_title(rule), RULE_GERMAN)
+			self.assertEqual(api.dunning_rule_options(), [{"value": rule, "label": RULE_GERMAN}])
 		self.assertEqual(api.dunning_rule_options(), [{"value": rule, "label": RULE_GERMAN}])
+		frappe.get_doc(
+			{"doctype": "User Permission", "user": clerk, "allow": "Company", "for_value": OTHER_COMPANY}
+		).insert(ignore_permissions=True)
+		frappe.clear_cache(user=clerk)
+		with helpers.as_user(clerk):
+			self.assertIsNone(api.rule_title(rule))
+			self.assertEqual(api.dunning_rule_options(), [])
+		frappe.db.set_value("Dispatch Rule", rule, "document_type", "Versandbote Gone DocType")
+		frappe.clear_cache(user=clerk)
+		with helpers.as_user(stranger):
+			self.assertIsNone(api.rule_title(rule))
+		self.assertEqual(api.rule_title(rule), RULE_GERMAN)
+
+	def test_a_field_the_tests_did_not_make_survives_their_cleanup(self):
+		with mock.patch.dict(helpers.MADE_STAND_INS, clear=True):
+			helpers.make_direct_debit_declaration()
+			self.assertEqual(helpers.MADE_STAND_INS, {})
+			helpers.remove_stand_ins()
+		self.assertTrue(frappe.db.exists("Custom Field", "Sales Invoice-sepa_mandate"))
+		self.assertTrue(frappe.db.has_column("Sales Invoice", "sepa_mandate"))
 
 	def test_a_broken_channel_of_another_app_does_not_stop_the_desk(self):
+		frappe.cache.delete_value(desk.BROKEN_CHANNEL_LOGGED)
 		bootinfo = frappe._dict()
 		with mock.patch.object(desk.registry, "channels", side_effect=ValueError("broken channel")):
 			desk.boot(bootinfo)
+			desk.boot(frappe._dict())
 		self.assertEqual(bootinfo.versandbote_channel_labels, {})
 		self.assertIsInstance(bootinfo.versandbote_doctypes, list)
 		(logged,) = frappe.get_all("Error Log", filters={"error": ("like", "%broken channel%")}, pluck="name")
 		frappe.delete_doc("Error Log", logged, ignore_permissions=True, force=True)
+		frappe.cache.delete_value(desk.BROKEN_CHANNEL_LOGGED)
 
 	def test_describe_names_the_interface_and_its_functions(self):
 		described = api.describe()
@@ -270,6 +294,9 @@ class RulesOnRequestTest(IntegrationTestCase):
 		)
 		document = dunning(invoice())
 		self.assertEqual(api.check_rule(rule, "Dunning", document.name), "another_rule_sends_by_itself")
+		self.assertEqual(api.rules_sending_by_itself(rule, "Versandbote Gone DocType", document.name), [])
+		self.assertEqual(api.rules_sending_by_itself(rule, "Dunning", "MAHN-DOES-NOT-EXIST"), [])
+		self.assertEqual(api.rules_sending_by_itself("no-such-rule"), [])
 		frappe.db.set_value("Dispatch Rule", by_itself.name, "company", OTHER_COMPANY)
 		self.assertEqual(api.rules_sending_by_itself(rule, "Dunning", document.name), [])
 		self.assertIsNone(api.check_rule(rule, "Dunning", document.name))
