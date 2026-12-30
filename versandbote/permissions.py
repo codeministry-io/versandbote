@@ -24,9 +24,11 @@ def has_dispatch_permission(doc, ptype=None, user=None, debug=False):
 def narrowed(doctype: str, user: str) -> bool:
 	"""Whether a hook of an app narrows the list of a type for the person."""
 	hooks = frappe.get_hooks("permission_query_conditions", {})
+	methods = hooks.get(doctype, []) + hooks.get("*", [])
+	# The methods are the hooks the installed apps declare, called as Frappe's own list query calls them.
 	return any(
-		frappe.call(frappe.get_attr(method), user, doctype=doctype)
-		for method in hooks.get(doctype, []) + hooks.get("*", [])
+		frappe.call(frappe.get_attr(method), user, doctype=doctype)  # nosemgrep: frappe-codeinjection-eval
+		for method in methods
 	)
 
 
