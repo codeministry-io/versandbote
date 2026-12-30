@@ -282,6 +282,8 @@ The attachments together are larger than one e-mail may carry (20 MB).,"Die Anh�
 Another rule sends these documents by itself on submit; they would go out twice.,Eine andere Regel versendet diese Dokumente von selbst beim Buchen; sie gingen zweimal hinaus.
 The e-mail queue entry was stopped before it was sent to: {0}.,"Der Eintrag der E-Mail-Warteschlange wurde angehalten, bevor er versendet wurde an: {0}."
 "Another rule sends these documents on request; this rule sends each of them by itself on submit as well, also where another app decides that they go out only after a confirmation.","Eine andere Regel versendet diese Dokumente auf Anfrage; diese Regel versendet jedes von ihnen zusätzlich von selbst beim Buchen, auch wo eine andere App entscheidet, dass sie erst nach einer Bestätigung hinausgehen."
+There is no such document type or document.,Diesen Dokumenttyp oder dieses Dokument gibt es nicht.
+You may not send this document by e-mail.,Sie dürfen dieses Dokument nicht per E-Mail senden.
 Document Type,Dokumenttyp,Dispatch
 Document,Dokument,Dispatch
 Dispatch Rule,Versandregel,Dispatch

@@ -236,26 +236,35 @@ def check_rule(
 
 
 def dunning_rule_options(dunning_type: str | None = None) -> list[dict]:
-	"""The rules of dunning_rules with their titles, as the options of a field: {"value": name, "label": title}."""
-	names = dunning_rules(dunning_type)
-	titles = dict(
-		frappe.get_all(RULE, filters={"name": ("in", names or [""])}, fields=["name", "title"], as_list=True)
-	)
-	return [{"value": name, "label": titles.get(name) or name} for name in names]
+	"""The rules of dunning_rules whose title the person may see (rule_title), as the options of a field:
+	{"value": name, "label": title}."""
+	found = []
+	for name in dunning_rules(dunning_type):
+		title = rule_title(name)
+		if title is not None:
+			found.append({"value": name, "label": title})
+	return found
 
 
 def rules_sending_by_itself(rule: str, doctype: str | None = None, name: str | None = None) -> list[dict]:
-	"""The other enabled rules that send the documents of a rule by themselves on submit, as {"name", "title"}, for
-	one document when doctype and name are given: the detail of the code another_rule_sends_by_itself."""
+	"""The other enabled rules that send the documents of a rule by themselves on submit and whose title the person
+	may see, as {"name", "title"}, for one document when doctype and name are given: the detail of the code
+	another_rule_sends_by_itself. An unknown rule, document type or document gives an empty list."""
 	if not rule or not frappe.db.exists(RULE, rule):
 		return []
-	found = frappe.get_doc(RULE, rule)
-	document = frappe.get_doc(doctype, name) if doctype and name else None
-	names = dispatching.rules_sending_by_itself(found, document)
-	titles = dict(
-		frappe.get_all(RULE, filters={"name": ("in", names or [""])}, fields=["name", "title"], as_list=True)
-	)
-	return [{"name": other, "title": titles.get(other)} for other in names]
+	document = None
+	if doctype or name:
+		if not (
+			doctype and name and frappe.db.exists("DocType", doctype) and frappe.db.exists(doctype, name)
+		):
+			return []
+		document = frappe.get_doc(doctype, name)
+	found = []
+	for other in dispatching.rules_sending_by_itself(frappe.get_doc(RULE, rule), document):
+		title = rule_title(other)
+		if title is not None:
+			found.append({"name": other, "title": title})
+	return found
 
 
 def describe() -> dict:
@@ -304,14 +313,20 @@ def dispatches(doctype: str, name: str, *, ignore_permissions: bool = False) -> 
 
 def rule_title(rule: str | None) -> str | None:
 	"""The readable name of a rule, its field title, for a sister app to show instead of its hash name, to anyone who
-	may read the rule or read documents of its document type; None for an unknown rule or anyone else. Raises
-	nothing."""
+	may read the rule, or who may read documents of its document type and, where the rule names a company, that
+	company; None for an unknown rule, a rule whose document type no longer exists, or anyone else. Raises nothing."""
 	if not rule or not frappe.db.exists(RULE, rule):
 		return None
-	title, document_type = frappe.db.get_value(RULE, rule, ["title", "document_type"])
-	if frappe.has_permission(RULE, "read", rule) or frappe.has_permission(document_type, "read"):
+	title, document_type, company = frappe.db.get_value(RULE, rule, ["title", "document_type", "company"])
+	if frappe.has_permission(RULE, "read", rule):
 		return title
-	return None
+	if not document_type or not frappe.db.exists("DocType", document_type):
+		return None
+	if not frappe.has_permission(document_type, "read"):
+		return None
+	if company and not frappe.has_permission("Company", "read", company):
+		return None
+	return title
 
 
 FUNCTIONS = (
