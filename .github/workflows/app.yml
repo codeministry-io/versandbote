@@ -179,7 +179,7 @@ jobs:
           VERSANDBOTE_WITH_FORDERUNGSBOTE: '1'
         run: |
           bench get-app --branch main https://github.com/encircle360-oss/forderungsbote
-          git -C apps/forderungsbote fetch --quiet origin "$FORDERUNGSBOTE_COMMIT"
+          git -C apps/forderungsbote fetch --quiet https://github.com/encircle360-oss/forderungsbote "$FORDERUNGSBOTE_COMMIT"
           git -C apps/forderungsbote checkout --quiet "$FORDERUNGSBOTE_COMMIT"
           bench --site test_site install-app versandbote
           bench --site test_site install-app forderungsbote
