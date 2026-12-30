@@ -224,12 +224,34 @@ class DunningTest(IntegrationTestCase):
 		self.assertEqual(api.rule_title(rule), RULE_GERMAN)
 
 	def test_a_field_the_tests_did_not_make_survives_their_cleanup(self):
+		# A field without the mark of the tests stands for one a real app made.
+		frappe.db.set_value(
+			"Custom Field", "Sales Invoice-sepa_mandate", "description", "Made by another app."
+		)
+		frappe.clear_cache(doctype="Sales Invoice")
 		with mock.patch.dict(helpers.MADE_STAND_INS, clear=True):
 			helpers.make_direct_debit_declaration()
 			self.assertEqual(helpers.MADE_STAND_INS, {})
 			helpers.remove_stand_ins()
-		self.assertTrue(frappe.db.exists("Custom Field", "Sales Invoice-sepa_mandate"))
+		self.assertEqual(
+			frappe.db.get_value("Custom Field", "Sales Invoice-sepa_mandate", "description"),
+			"Made by another app.",
+		)
 		self.assertTrue(frappe.db.has_column("Sales Invoice", "sepa_mandate"))
+
+	def test_a_marked_field_a_killed_run_left_is_removed_before_the_next_run_makes_its_own(self):
+		self.assertTrue(
+			frappe.db.get_value("Custom Field", "Sales Invoice-sepa_mandate", "description").startswith(
+				helpers.STAND_IN_MARK
+			)
+		)
+		leftover = frappe.db.get_value("Custom Field", "Sales Invoice-sepa_mandate", "creation")
+		with mock.patch.dict(helpers.MADE_STAND_INS, clear=True):
+			helpers.make_stand_ins()
+			self.assertIn(("Sales Invoice", "sepa_mandate"), helpers.MADE_STAND_INS)
+		self.assertNotEqual(
+			frappe.db.get_value("Custom Field", "Sales Invoice-sepa_mandate", "creation"), leftover
+		)
 
 	def test_a_broken_channel_of_another_app_does_not_stop_the_desk(self):
 		frappe.cache.delete_value(desk.BROKEN_CHANNEL_LOGGED)
@@ -297,6 +319,18 @@ class RulesOnRequestTest(IntegrationTestCase):
 		self.assertEqual(api.rules_sending_by_itself(rule, "Versandbote Gone DocType", document.name), [])
 		self.assertEqual(api.rules_sending_by_itself(rule, "Dunning", "MAHN-DOES-NOT-EXIST"), [])
 		self.assertEqual(api.rules_sending_by_itself("no-such-rule"), [])
+		stranger = helpers.make_user("versandbote-conditions-stranger@example.com", ["Projects User"])
+		with helpers.as_user(stranger):
+			self.assertEqual(api.rules_sending_by_itself(rule, "Dunning", document.name), [])
+			self.assertEqual(
+				[
+					row["name"]
+					for row in api.rules_sending_by_itself(
+						rule, "Dunning", document.name, ignore_permissions=True
+					)
+				],
+				[] if api.rule_title(by_itself.name) is None else [by_itself.name],
+			)
 		frappe.db.set_value("Dispatch Rule", by_itself.name, "company", OTHER_COMPANY)
 		self.assertEqual(api.rules_sending_by_itself(rule, "Dunning", document.name), [])
 		self.assertIsNone(api.check_rule(rule, "Dunning", document.name))
