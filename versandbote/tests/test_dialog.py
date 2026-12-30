@@ -11,7 +11,7 @@ import frappe
 from frappe.core.doctype.communication import email
 from frappe.tests import IntegrationTestCase
 
-from versandbote import desk, dialog
+from versandbote import api, desk, dialog
 from versandbote.tests import helpers
 from versandbote.tests.helpers import invoice, rule, store_pdf
 from versandbote.tests.pdfs import hybrid_pdf
@@ -76,6 +76,27 @@ class DialogTest(IntegrationTestCase):
 			(sending.name, "Queued", result["name"], helpers.CONTACT),
 		)
 		self.assertEqual(len(dispatch.attachments), 1)
+
+	def test_the_print_of_a_draft_goes_out_as_frappe_makes_it(self):
+		rule(use_in_email_dialog=1)
+		draft = invoice(submit=False)
+		through_frappe(draft)
+		self.assertTrue(
+			[entry for entry in queued_attachments(draft) if entry.get("print_format_attachment")]
+		)
+		self.assertFalse(frappe.db.exists("Dispatch", {"document_name": draft.name}))
+
+	def test_a_dialog_dispatch_sent_again_goes_as_it_was_written(self):
+		rule(use_in_email_dialog=1)
+		document = invoice()
+		store_pdf(document, hybrid_pdf())
+		through_frappe(document, recipients="someone-else@example.com", content="<p>As written.</p>")
+		first = frappe.get_doc("Dispatch", {"document_name": document.name, "origin": "E-Mail Dialog"})
+		frappe.db.set_value("Dispatch", first.name, "status", "Sent")
+		again = api.send_again(first.name, "The customer asks for the mail again.")
+		self.assertEqual((again.status, again.from_record), ("Queued", 1))
+		self.assertEqual([row.address for row in again.recipients], ["someone-else@example.com"])
+		self.assertIn("As written.", again.message)
 
 	def test_the_dialog_refuses_while_the_stored_pdf_is_not_there(self):
 		rule(use_in_email_dialog=1)
@@ -161,6 +182,11 @@ class FormTest(IntegrationTestCase):
 		(entry,) = desk.rules_for("Sales Invoice", document.name)
 		self.assertEqual((entry["dispatch"], entry["status"]), (sent["name"], "Queued"))
 		self.assertEqual(desk.send_by_rule("Sales Invoice", document.name, manual.name)["name"], sent["name"])
+		self.assertTrue(entry["may_send_again"])
+		clerk = helpers.make_user("versandbote-clerk@example.com", ["Accounts User"])
+		with helpers.as_user(clerk):
+			(seen,) = desk.rules_for("Sales Invoice", document.name)
+		self.assertFalse(seen["may_send_again"])
 
 	def test_a_cancelled_document_offers_no_rule(self):
 		rule(title="By hand", event="Manual")

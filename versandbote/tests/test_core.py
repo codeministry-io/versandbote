@@ -213,25 +213,30 @@ class AccessTest(TestCase):
 
 
 class WordingTest(TestCase):
-	def wording(self, modes, collected, mandate="MANDATE-1", outstanding="119.00"):
-		return wording.payment_wording(modes, collected, mandate=mandate, outstanding=Decimal(outstanding))
+	COLLECTED: ClassVar[set] = {"Lastschrift"}
 
-	def test_direct_debit_only_with_every_row_collected_and_a_mandate(self):
-		self.assertEqual(self.wording(["Lastschrift", "Lastschrift"], {"Lastschrift"}), wording.DIRECT_DEBIT)
-		self.assertEqual(self.wording(["Lastschrift"], {"Lastschrift"}, mandate=None), wording.NEUTRAL)
+	def wording(self, rows, collected=True, mandate="MANDATE-1", outstanding="119.00"):
+		check = (lambda mode: mode in self.COLLECTED) if collected else None
+		rows = [(mode, Decimal(amount)) for mode, amount in rows]
+		return wording.payment_wording(rows, check, mandate=mandate, outstanding=Decimal(outstanding))
 
-	def test_transfer_when_a_row_is_not_collected_or_there_is_no_row(self):
-		self.assertEqual(self.wording(["Lastschrift", "Bank"], {"Lastschrift"}), wording.TRANSFER)
-		self.assertEqual(self.wording(["Lastschrift", None], {"Lastschrift"}), wording.TRANSFER)
-		self.assertEqual(self.wording([], {"Lastschrift"}), wording.TRANSFER)
-		self.assertEqual(self.wording(["Bank"], set()), wording.TRANSFER)
+	def test_direct_debit_only_with_every_row_with_an_amount_collected_and_a_mandate(self):
+		self.assertEqual(self.wording([("Lastschrift", "60"), ("Lastschrift", "59")]), wording.DIRECT_DEBIT)
+		self.assertEqual(self.wording([("Lastschrift", "119"), ("Bank", "0")]), wording.DIRECT_DEBIT)
+		self.assertEqual(self.wording([("Lastschrift", "119")], mandate=None), wording.NEUTRAL)
+
+	def test_transfer_when_a_row_with_an_amount_is_not_collected_or_there_is_none(self):
+		self.assertEqual(self.wording([("Lastschrift", "60"), ("Bank", "59")]), wording.TRANSFER)
+		self.assertEqual(self.wording([("Lastschrift", "60"), (None, "59")]), wording.TRANSFER)
+		self.assertEqual(self.wording([]), wording.TRANSFER)
+		self.assertEqual(self.wording([("Lastschrift", "0")]), wording.TRANSFER)
 
 	def test_neutral_without_the_declaration_and_settled_with_nothing_outstanding(self):
-		self.assertEqual(self.wording(["Lastschrift"], None), wording.NEUTRAL)
+		self.assertEqual(self.wording([("Lastschrift", "119")], collected=False), wording.NEUTRAL)
 		for outstanding in ("0", "0.00", "-10.00"):
 			with self.subTest(outstanding=outstanding):
 				self.assertEqual(
-					self.wording(["Lastschrift"], {"Lastschrift"}, outstanding=outstanding), wording.SETTLED
+					self.wording([("Lastschrift", "119")], outstanding=outstanding), wording.SETTLED
 				)
 		self.assertEqual(wording.WORDINGS, ("direct_debit", "transfer", "neutral", "settled"))
 
@@ -297,14 +302,32 @@ class PresetTest(TestCase):
 	def test_the_stored_field_belongs_to_the_invoices(self):
 		"""No module: removing the app keeps the links of the invoices to their stored PDFs."""
 		self.assertNotIn("module", presets.STORED_FIELD_DEFINITION)
-		self.assertEqual(presets.STORED_FIELD_DEFINITION["allow_on_submit"], 1)
+		self.assertNotIn("allow_on_submit", presets.STORED_FIELD_DEFINITION)
+		self.assertEqual(presets.STORED_FIELD_DEFINITION["read_only"], 1)
+
+	def test_the_template_of_each_language_is_in_html_mode_and_named_after_its_origin(self):
+		for language in presets.LANGUAGES:
+			with self.subTest(language=language):
+				values = presets.invoice_email_template(language)
+				self.assertEqual((values["use_html"], values["reference_doctype"]), (1, "Sales Invoice"))
+				self.assertTrue(values["name"].startswith("Versandbote: "))
+				self.assertEqual(
+					presets.invoice_email_rule(language, "Muster GmbH", "Billing", "")["email_template"],
+					values["name"],
+				)
 
 
 class EinvoiceTest(TestCase):
-	def test_the_xml_files_embedded_in_a_pdf(self):
-		self.assertEqual(einvoice.embedded_xml(hybrid_pdf()), ["factur-x.xml"])
-		self.assertEqual(einvoice.embedded_xml(plain_pdf()), [])
-		self.assertEqual(einvoice.embedded_xml(b"no pdf"), [])
+	def test_only_an_xml_file_under_a_name_of_an_e_invoice_standard_counts(self):
+		self.assertEqual(einvoice.embedded_einvoice(hybrid_pdf()), ["factur-x.xml"])
+		self.assertEqual(
+			einvoice.embedded_einvoice(hybrid_pdf(name="ZUGFeRD-invoice.xml")), ["ZUGFeRD-invoice.xml"]
+		)
+		self.assertEqual(einvoice.embedded_einvoice(hybrid_pdf(name="xrechnung.xml")), ["xrechnung.xml"])
+		self.assertEqual(einvoice.embedded_einvoice(hybrid_pdf(name="notes.xml")), [])
+		self.assertEqual(einvoice.embedded_einvoice(plain_pdf()), [])
+		self.assertEqual(einvoice.embedded_einvoice(b"no pdf"), [])
+		self.assertEqual(einvoice.EINVOICE_NAMES, {"factur-x.xml", "zugferd-invoice.xml", "xrechnung.xml"})
 
 
 class WaitingTest(TestCase):

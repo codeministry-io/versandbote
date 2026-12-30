@@ -54,11 +54,82 @@ class PresetTest(IntegrationTestCase):
 			("Submit", None, 0, "invoice_pdf", 1),
 		)
 		self.assertEqual(
-			(rule.use_in_email_dialog, rule.bcc, rule.subject),
-			(1, "archive@example.com", "Rechnung {{ doc.name }}"),
+			(rule.use_in_email_dialog, rule.bcc, rule.email_template),
+			(1, "archive@example.com", "Versandbote: Rechnung per E-Mail"),
 		)
+		template = frappe.get_doc("Email Template", "Versandbote: Rechnung per E-Mail")
+		self.assertEqual((template.use_html, template.reference_doctype), (1, "Sales Invoice"))
+		self.assertTrue(frappe.db.exists("Email Template", "Versandbote: Invoice by E-Mail"))
 		field = frappe.get_doc("Custom Field", "Sales Invoice-invoice_pdf")
-		self.assertEqual((field.fieldtype, field.allow_on_submit, field.module), ("Attach", 1, None))
+		self.assertEqual((field.fieldtype, field.allow_on_submit, field.module), ("Attach", 0, None))
+
+	def test_an_edited_template_is_never_overwritten(self):
+		self.load()
+		frappe.db.set_value(
+			"Email Template", "Versandbote: Rechnung per E-Mail", "subject", "Ihre Rechnung {{ doc.name }}"
+		)
+		self.load()
+		self.assertEqual(
+			frappe.db.get_value("Email Template", "Versandbote: Rechnung per E-Mail", "subject"),
+			"Ihre Rechnung {{ doc.name }}",
+		)
+
+	def test_the_stored_file_of_an_invoice_is_never_swapped_for_another_one(self):
+		self.load()
+		document = invoice()
+		store_pdf(document, hybrid_pdf())
+		(name,) = frappe.get_all("Dispatch", filters={"document_name": document.name}, pluck="name")
+		dispatching.process(name)
+		first = frappe.get_doc("Dispatch", name)
+		self.assertEqual(first.status, "Queued")
+		self.assertTrue(first.stored_sha256)
+		frappe.db.set_value("Dispatch", name, "status", "Sent")
+		store_pdf(document, hybrid_pdf("Another invented invoice"))
+		again = api.send_again(name, "The customer asks for the invoice again.")
+		self.assertEqual(again.status, "Failed")
+		self.assertIn("not the one its first dispatch sent", again.error)
+
+	def test_a_hand_over_that_never_finishes_fails_the_dispatch_after_three_starts(self):
+		self.load()
+		document = invoice()
+		store_pdf(document, hybrid_pdf())
+		(name,) = frappe.get_all("Dispatch", filters={"document_name": document.name}, pluck="name")
+		with mock.patch.object(dispatching, "hand_over", side_effect=[None]):
+			dispatching.process(name)
+		self.assertEqual(frappe.db.get_value("Dispatch", name, "handovers_started"), 0)
+		frappe.db.set_value("Dispatch", name, "handovers_started", dispatching.INTERRUPTED_HANDOVERS)
+		dispatching.process(name)
+		self.assertEqual(
+			frappe.db.get_value("Dispatch", name, ["status", "error"]),
+			(
+				"Failed",
+				"The hand-over was started 3 times without finishing, for example because the stored PDF stopped the reader.",
+			),
+		)
+		self.assertFalse(frappe.db.exists("Email Queue", {"reference_name": document.name}))
+
+	def test_with_forderungsbote_its_own_function_decides_direct_debit(self):
+		self.load()
+		asked = []
+
+		def collected(mode):
+			asked.append(mode)
+			return True
+
+		get_attr = frappe.get_attr
+		with (
+			mock.patch.object(dispatching, "forderungsbote_installed", return_value=True),
+			mock.patch.object(
+				dispatching.frappe,
+				"get_attr",
+				side_effect=lambda path: (
+					collected if path == dispatching.DIRECT_DEBIT_FUNCTION else get_attr(path)
+				),
+			),
+		):
+			debit = self.send(mode=helpers.TRANSFER, mandate="MANDATE-0003")
+		self.assertIn("SEPA-Lastschrift", debit.message)
+		self.assertEqual(asked, [helpers.TRANSFER])
 
 	def test_the_notes_say_what_the_site_still_needs(self):
 		notes = self.load()["notes"]

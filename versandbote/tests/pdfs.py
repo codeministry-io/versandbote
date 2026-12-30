@@ -30,12 +30,14 @@ def plain_pdf(text: str = "An invented invoice") -> bytes:
 	return minimal_pdf(text)
 
 
-def hybrid_pdf(text: str = "An invented hybrid invoice with its embedded e-invoice") -> bytes:
-	"""A PDF with an XML file embedded under the name of a Factur-X invoice."""
+def hybrid_pdf(
+	text: str = "An invented hybrid invoice with its embedded e-invoice", name: str = "factur-x.xml"
+) -> bytes:
+	"""A PDF with an XML file embedded, by default under the name of a Factur-X invoice."""
 	from pypdf import PdfReader, PdfWriter
 
 	writer = PdfWriter(clone_from=PdfReader(BytesIO(minimal_pdf(text))))
-	writer.add_attachment("factur-x.xml", b"<?xml version='1.0'?><Invoice>invented</Invoice>")
+	writer.add_attachment(name, b"<?xml version='1.0'?><Invoice>invented</Invoice>")
 	output = BytesIO()
 	writer.write(output)
 	return output.getvalue()
