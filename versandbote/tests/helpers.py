@@ -215,6 +215,8 @@ def make_data() -> None:
 				"standard": "No",
 				"custom_format": 1,
 				"print_format_type": "Jinja",
+				# The site's default PDF generator reaches for the print styles, which a bench without built assets lacks.
+				"pdf_generator": "wkhtmltopdf",
 				"html": "<p>{{ doc.name }}</p>",
 			},
 		)
