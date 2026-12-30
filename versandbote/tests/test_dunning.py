@@ -138,6 +138,18 @@ class DunningTest(IntegrationTestCase):
 		frappe.db.set_value("Dispatch Rule", rule, {"condition": None, "channel": "fax"})
 		self.assertEqual(api.check_rule(rule, "Dunning", document.name), "channel_unknown")
 
+	def test_check_rule_answers_for_documents_it_cannot_find_or_may_not_send(self):
+		rule = self.load()
+		document = dunning(invoice())
+		self.assertEqual(api.check_rule(rule, "No Such DocType", document.name), "document_unknown")
+		self.assertEqual(api.check_rule(rule, None, document.name), "document_unknown")
+		self.assertEqual(api.check_rule(rule, "Sales Invoice", document.name), "document_unknown")
+		self.assertEqual(api.check_rule(rule, "Dunning", "MAHN-DOES-NOT-EXIST"), "document_unknown")
+		stranger = helpers.make_user("versandbote-check-stranger@example.com", ["Projects User"])
+		with helpers.as_user(stranger):
+			self.assertEqual(api.check_rule(rule, "Dunning", document.name), "not_permitted")
+			self.assertIsNone(api.check_rule(rule, "Dunning", document.name, ignore_permissions=True))
+
 	def test_check_rule_reads_the_stored_file_as_the_sending_does(self):
 		stored = helpers.rule(event="Manual", require_einvoice=1)
 		bill = invoice()
