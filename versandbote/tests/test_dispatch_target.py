@@ -3,10 +3,12 @@ or a header that is not one; the secret is kept encrypted, out of the table, the
 that sends to a target gets its endpoint with the secret on the server, while a disabled target or one of another
 channel is refused. The channel of the tests stands for a provider of another app (tests/channels.py)."""
 
+import base64
 from unittest import mock
 
 import frappe
 from frappe.tests import IntegrationTestCase
+from frappe.utils.password import get_decrypted_password
 
 from versandbote import api
 from versandbote.channels import registry
@@ -17,6 +19,9 @@ setUpModule, tearDownModule = helpers.site_guard()
 
 TARGET = "Dispatch Target"
 HEADER_VALUE = "Token example-secret-0001"
+BASIC_VALUE = "example-pass/0001"
+OTHER_VALUE = "other-secret-0002"
+ISSUED_VALUE = "access-token-0003"
 MANAGER = "versandbote-manager@example.com"
 READER = "versandbote-accounts@example.com"
 SYSTEM_MANAGER = "versandbote-system-manager@example.com"
@@ -153,6 +158,38 @@ class ChannelWithTargetTest(IntegrationTestCase):
 		self.assertEqual(dispatch.status, "Failed")
 		self.assertEqual(dispatch.error, "401 for ****")
 		self.assertNotIn("example-secret", str(dispatch.as_dict()))
+
+	def test_every_form_of_the_secret_and_a_registered_token_are_masked(self):
+		made = target(authentication="Basic", header_name=None, username="muster", secret=BASIC_VALUE).insert(
+			ignore_permissions=True
+		)
+		other = target(title="Other Archive", secret=OTHER_VALUE).insert(ignore_permissions=True)
+		basic = base64.b64encode(b"muster:example-pass/0001").decode()
+		token = ISSUED_VALUE
+
+		def failing(message):
+			frappe.get_attr("versandbote.api.mask")(token)
+			raise RuntimeError(
+				f"401 Basic {basic} url=example-pass%2F0001 json=example-pass\\/0001 token={token} other=other-secret-0002"
+			)
+
+		document = invoice()
+		with (
+			mock.patch.object(channels.CHANNEL, "send", side_effect=failing),
+			mock.patch(
+				"frappe.utils.password.get_decrypted_password", wraps=get_decrypted_password
+			) as decrypted,
+		):
+			dispatch = api.send(
+				"Sales Invoice", document.name, channel="example_upload", subject="x", target=made.name
+			)
+		self.assertEqual(dispatch.status, "Failed")
+		self.assertEqual(
+			dispatch.error, "401 Basic **** url=**** json=**** token=**** other=other-secret-0002"
+		)
+		self.assertEqual({call.args[1] for call in decrypted.call_args_list}, {made.name})
+		self.assertFalse(getattr(frappe.local, "versandbote_masked", None))
+		self.assertTrue(other.name)
 
 	def test_a_missing_disabled_or_foreign_target_is_refused(self):
 		document = invoice()

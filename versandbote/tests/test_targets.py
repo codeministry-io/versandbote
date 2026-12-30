@@ -2,10 +2,18 @@
 could hide in, what each kind of authentication needs, the boundary a channel compares an address against, and the
 masking of every secret in an error text."""
 
+import base64
 from unittest import TestCase
 
 from versandbote import messages
-from versandbote.core.targets import AUTHENTICATIONS, base_url_problem, redact, target_problem, within
+from versandbote.core.targets import (
+	AUTHENTICATIONS,
+	base_url_problem,
+	forms_of,
+	redact,
+	target_problem,
+	within,
+)
 
 BASE = {"base_url": "https://archive.example.com"}
 
@@ -122,6 +130,22 @@ class RedactTest(TestCase):
 			"401 for **** and ****, not abc",
 		)
 		self.assertEqual(redact(None, ["x" * 8]), "")
+
+
+class FormsTest(TestCase):
+	def test_a_secret_in_every_form_it_can_take_in_an_error_text(self):
+		self.assertEqual(
+			forms_of('pass/0 "1"', "muster"),
+			[
+				'pass/0 "1"',
+				"pass%2F0%20%221%22",
+				"pass%2F0+%221%22",
+				'pass/0 \\"1\\"',
+				base64.b64encode(b'muster:pass/0 "1"').decode(),
+			],
+		)
+		self.assertEqual(forms_of("token-0001"), ["token-0001"] * 4)
+		self.assertEqual(forms_of(""), [])
 
 
 class WithinTest(TestCase):

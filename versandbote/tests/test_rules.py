@@ -171,7 +171,11 @@ class RuleProblemsTest(TestCase):
 		broken = with_template(use_html=False, reference_doctype="Sales Order", subject="{{", body="{%")
 		codes |= set(rules.problems(RULE, broken))
 		with_targets = rules.Facts(
-			FACTS.fieldtypes, True, FACTS.channels, target_channels=frozenset({"email"}), targets={"t": "other"}
+			FACTS.fieldtypes,
+			True,
+			FACTS.channels,
+			target_channels=frozenset({"email"}),
+			targets={"t": "other"},
 		)
 		for target in (None, "t"):
 			codes |= set(rules.problems(RULE | {"target": target}, with_targets))
