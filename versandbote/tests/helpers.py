@@ -215,8 +215,6 @@ def make_data() -> None:
 				"standard": "No",
 				"custom_format": 1,
 				"print_format_type": "Jinja",
-				# The site's default PDF generator reaches for the print styles, which a bench without built assets lacks.
-				"pdf_generator": "wkhtmltopdf",
 				"html": "<p>{{ doc.name }}</p>",
 			},
 		)
@@ -275,6 +273,13 @@ def invoice(
 
 
 DUNNING_DATE = "2026-04-01"
+
+
+def rendered_print(doctype: str, name: str, **arguments) -> dict:
+	"""What frappe.attach_print returns, in place of a PDF renderer, which the bench of the tests has no print styles
+	for: a small PDF per document and print format, under the name Frappe gives it."""
+	text = f"{doctype} {name} {arguments.get('print_format')}"
+	return {"fname": f"{name}.pdf".replace(" ", "").replace("/", "-"), "fcontent": minimal_pdf(text)}
 
 
 def dunning(document, *, submit: bool = True):

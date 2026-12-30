@@ -31,9 +31,12 @@ class ReceivablesTest(IntegrationTestCase):
 			if WANTED:
 				self.fail("Forderungsbote is not installed although the step installs it.")
 			raise unittest.SkipTest("Forderungsbote is not installed.")
-		patcher = mock.patch("frappe.enqueue")
-		patcher.start()
-		self.addCleanup(patcher.stop)
+		for patcher in (
+			mock.patch("frappe.enqueue"),
+			mock.patch("frappe.attach_print", side_effect=helpers.rendered_print),
+		):
+			patcher.start()
+			self.addCleanup(patcher.stop)
 
 	def tearDown(self):
 		frappe.db.rollback()

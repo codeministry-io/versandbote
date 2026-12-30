@@ -20,9 +20,12 @@ RULE_GERMAN = "Mahnung per E-Mail (Versandbote Muster GmbH)"
 
 class DunningTest(IntegrationTestCase):
 	def setUp(self):
-		patcher = mock.patch("frappe.enqueue")
-		patcher.start()
-		self.addCleanup(patcher.stop)
+		for patcher in (
+			mock.patch("frappe.enqueue"),
+			mock.patch("frappe.attach_print", side_effect=helpers.rendered_print),
+		):
+			patcher.start()
+			self.addCleanup(patcher.stop)
 
 	def tearDown(self):
 		frappe.db.rollback()
