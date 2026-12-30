@@ -216,6 +216,8 @@ class DunningTest(IntegrationTestCase):
 			desk.boot(bootinfo)
 		self.assertEqual(bootinfo.versandbote_channel_labels, {})
 		self.assertIsInstance(bootinfo.versandbote_doctypes, list)
+		(logged,) = frappe.get_all("Error Log", filters={"error": ("like", "%broken channel%")}, pluck="name")
+		frappe.delete_doc("Error Log", logged, ignore_permissions=True, force=True)
 
 	def test_describe_names_the_interface_and_its_functions(self):
 		described = api.describe()

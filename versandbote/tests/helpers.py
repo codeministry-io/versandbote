@@ -153,36 +153,29 @@ def remove_stand_ins() -> None:
 
 def make_direct_debit_declaration() -> None:
 	"""The check Forderungsbote adds to Mode of Payment and the mandate it adds to Sales Invoice, made here in its
-	place where it is not installed, and a mode of payment of each kind."""
+	place where it is not installed, and a mode of payment of each kind with its check set."""
 	from frappe.custom.doctype.custom_field.custom_field import create_custom_field
 
-	if "forderungsbote" in frappe.get_installed_apps():
-		for mode, collected in ((DIRECT_DEBIT, 1), (TRANSFER, 0)):
-			make(
+	if "forderungsbote" not in frappe.get_installed_apps():
+		if not frappe.db.exists("Custom Field", "Mode of Payment-sepa_direct_debit"):
+			create_custom_field(
 				"Mode of Payment",
-				mode,
-				{"mode_of_payment": mode, "type": "Bank", "sepa_direct_debit": collected},
+				{"fieldname": "sepa_direct_debit", "label": "SEPA Direct Debit", "fieldtype": "Check"},
 			)
-		return
-	if not frappe.db.exists("Custom Field", "Mode of Payment-sepa_direct_debit"):
-		create_custom_field(
-			"Mode of Payment",
-			{"fieldname": "sepa_direct_debit", "label": "SEPA Direct Debit", "fieldtype": "Check"},
-		)
-	if not frappe.db.exists("Custom Field", "Sales Invoice-sepa_mandate"):
-		create_custom_field(
-			"Sales Invoice",
-			{
-				"fieldname": "sepa_mandate",
-				"label": "SEPA Mandate",
-				"fieldtype": "Data",
-				"insert_after": "customer",
-			},
-		)
+		if not frappe.db.exists("Custom Field", "Sales Invoice-sepa_mandate"):
+			create_custom_field(
+				"Sales Invoice",
+				{
+					"fieldname": "sepa_mandate",
+					"label": "SEPA Mandate",
+					"fieldtype": "Data",
+					"insert_after": "customer",
+				},
+			)
 	for mode, collected in ((DIRECT_DEBIT, 1), (TRANSFER, 0)):
-		make(
-			"Mode of Payment", mode, {"mode_of_payment": mode, "type": "Bank", "sepa_direct_debit": collected}
-		)
+		make("Mode of Payment", mode, {"mode_of_payment": mode, "type": "Bank"})
+		# The column may be new since the mode was made, when the previous module removed the stand-in.
+		frappe.db.set_value("Mode of Payment", mode, "sepa_direct_debit", collected)
 
 
 def make_data() -> None:
