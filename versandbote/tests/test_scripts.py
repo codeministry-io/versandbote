@@ -97,19 +97,37 @@ const log = [];
 const answer = JSON.parse(state);
 const steps = JSON.parse(plan || "{}");
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+// Frappe's dialog is a Bootstrap modal: hide() is ignored while the modal is still being shown, and shown.bs.modal
+// fires once the showing ends, after steps.shown milliseconds.
+class Wrapper {
+	constructor(dialog) { this.dialog = dialog; this.handlers = {}; this.modal = { _isTransitioning: true }; }
+	data(key) { return key === "bs.modal" ? this.modal : undefined; }
+	one(event, handler) { (this.handlers[event] = this.handlers[event] || []).push(handler); return this; }
+	trigger(event) { const handlers = this.handlers[event] || []; this.handlers[event] = []; handlers.forEach((h) => h()); }
+}
 class Dialog {
 	constructor(composer) {
 		this.values = {};
-		this.display = true;
+		this.display = false;
 		this.primary_disabled = false;
 		this.alert = null;
 		this.primary_action = () => composer.send_action();
+		this.$wrapper = new Wrapper(this);
+		setTimeout(() => {
+			this.$wrapper.modal._isTransitioning = false;
+			this.display = true;
+			this.$wrapper.trigger("shown.bs.modal");
+		}, steps.shown || 0);
 	}
 	set_value(field, value) { this.values[field] = value; return Promise.resolve(); }
 	get_value(field) { return this.values[field]; }
 	disable_primary_action() { this.primary_disabled = true; }
 	enable_primary_action() { this.primary_disabled = false; }
-	hide() { this.display = false; }
+	hide() {
+		if (this.$wrapper.modal._isTransitioning) { log.push({ hide_ignored: true }); return; }
+		this.display = false;
+		this.$wrapper.trigger("hidden.bs.modal");
+	}
 	show() { this.display = true; }
 	set_alert(text) { this.alert = text; }
 }
@@ -138,6 +156,7 @@ class Composer {
 		log.push({ restored: true });
 	}
 	render_attachment_rows() {}
+	clear_cache() { log.push({ cache_cleared: true }); }
 	as_recipient_list(value) { return String(value || "").split(",").map((v) => v.trim()).filter(Boolean); }
 	send_action() {
 		log.push({ sent: { print: this.dialog.values.attach_document_print, recipients: this.dialog.values.recipients, selected: [...this.selected_attachments] } });
@@ -188,9 +207,17 @@ const snapshot = (composer) => ({
 		log.push({ returned: snapshot(composer) });
 	}
 	if (steps.click_before) made[0].click_send();
-	await wait(Math.max(answer.delay || 0, steps.restore || 0) + 20);
+	await wait(Math.max(answer.delay || 0, steps.restore || 0, steps.shown || 0) + 20);
 	if (steps.click_after) made[0].click_send();
-	log.push({ after: snapshot(made[0]), same: made.every((composer) => composer === made[0]) });
+	log.push({
+		after: snapshot(made[0]),
+		same: made.every((composer) => composer === made[0]),
+		kept: Object.keys(context.versandbote.open_composers).length,
+	});
+	if (steps.reopen) {
+		const again = new context.frappe.views.CommunicationComposer({ ...parsed, frm: made[0].frm });
+		log.push({ reopened: again !== made[0] });
+	}
 	process.stdout.write(JSON.stringify(log));
 })();
 """
@@ -308,8 +335,23 @@ class ComposerTest(TestCase):
 				self.assertEqual((after["display"], after["sendable"]), (False, False))
 				self.assertEqual(entries(log, "message"), [f"Not {state}"])
 
+	def test_a_not_ready_answer_closes_the_panel_also_while_it_is_still_being_shown(self):
+		for shown in (0, 40):
+			with self.subTest(shown=shown):
+				log = open_dialog(
+					{"frm": INVOICE_FORM},
+					{"governed": True, "state": "stored_file_missing", "message": "The PDF is missing."},
+					plan={"shown": shown, "reopen": True},
+				)
+				(after,) = entries(log, "after")
+				self.assertEqual((after["display"], after["sendable"]), (False, False))
+				self.assertEqual(entries(log, "message"), ["The PDF is missing."])
+				self.assertEqual(entries(log, "cache_cleared"), [True])
+				self.assertEqual(log[-2]["kept"], 0)
+				self.assertEqual(entries(log, "reopened"), [True])
+
 	def test_two_quick_clicks_open_one_dialog(self):
-		log = open_dialog({"frm": INVOICE_FORM}, READY, times=2)
+		log = open_dialog({"frm": INVOICE_FORM}, READY, times=2, plan={"shown": 40})
 		self.assertEqual(len(entries(log, "built")), 1)
 		self.assertEqual(len(entries(log, "asked")), 1)
 		self.assertTrue(log[-1]["same"])
