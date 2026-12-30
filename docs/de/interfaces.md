@@ -1,4 +1,4 @@
-<!-- translated from docs/en/interfaces.md sha256 61812c2500c2967ca403ee2bcffe433f9977b855658982af66ac683c05eb755b -->
+<!-- translated from docs/en/interfaces.md sha256 93be2948d27f8d8485339adda85c0ff3ff8ebef1468329a10e7a6b03edda6b14 -->
 # Schnittstellen
 
 [English](../en/interfaces.md)
@@ -90,7 +90,7 @@ Ein `Dispatch Target` hält einen Endpunkt, an den ein Kanal sendet, mit einem v
 
 ## Die Lastschrift-Angabe einer Zahlungsweise
 
-Versandbote liest, was die Schwester-App Forderungsbote an ERPNext anfügt: das Häkchen `sepa_direct_debit` an `Mode of Payment`, das eine Zahlungsweise als per SEPA-Lastschrift eingezogen erklärt, und das Mandat `sepa_mandate` an `Sales Invoice`. Ist Forderungsbote installiert, fragt es `forderungsbote.api.is_sepa_direct_debit(mode_of_payment)`, erst beim Aufruf gesucht; sonst liest es das Häkchen beim Namen, wenn es das gibt. Es legt keines der Felder selbst an und gibt Vorlagen die Variable `payment_wording`: `settled`, wenn auf das Dokument nichts mehr offen ist, `direct_debit`, wenn jede Zeile seines Zahlungsplans mit einem Betrag eine per Lastschrift eingezogene Zahlungsweise hat und das Dokument ein Mandat nennt, `neutral`, wenn es kein Mandat nennt oder es die Angabe auf der Site nicht gibt, und sonst `transfer`. Stand: verfügbar seit 0.1.0.
+Versandbote liest, was die Schwester-App Forderungsbote an ERPNext anfügt: das Häkchen `sepa_direct_debit` an `Mode of Payment`, das eine Zahlungsweise als per SEPA-Lastschrift eingezogen erklärt, und das Mandat `sepa_mandate` an `Sales Invoice`. Ist Forderungsbote installiert, fragt es `forderungsbote.api.is_sepa_direct_debit(mode_of_payment)`, erst beim Aufruf gesucht; gibt es diese Funktion im installierten Stand nicht oder lehnt sie die sendende Person mangels Rechten an Mode of Payment ab, und ohne Forderungsbote, liest es das Häkchen beim Namen, wenn es das gibt, ohne Rücksicht auf die Rechte der sendenden Person, da die Formulierung keinen Datensatz einer Zahlungsweise offenlegt. Es legt keines der Felder selbst an und gibt Vorlagen die Variable `payment_wording`: `settled`, wenn auf das Dokument nichts mehr offen ist, `direct_debit`, wenn jede Zeile seines Zahlungsplans mit einem Betrag eine per Lastschrift eingezogene Zahlungsweise hat und das Dokument ein Mandat nennt, `neutral`, wenn es kein Mandat nennt oder es die Angabe auf der Site nicht gibt, und sonst `transfer`. Stand: verfügbar seit 0.1.0.
 
 ## Der E-Mail-Dialog
 

@@ -381,15 +381,43 @@ def forderungsbote_installed() -> bool:
 	return "forderungsbote" in frappe.get_installed_apps()
 
 
-def direct_debit_check():
-	"""Whether a mode of payment is collected by SEPA direct debit, as a function; None when the site has no such
-	declaration."""
-	if forderungsbote_installed():
-		return frappe.get_attr(DIRECT_DEBIT_FUNCTION)
+def declared_direct_debit():
+	"""The check of the field on Mode of Payment, read without regard to the rights of the person sending: the wording
+	of payment discloses no record of a mode. None when the field does not exist."""
 	if not frappe.get_meta("Mode of Payment").has_field(DIRECT_DEBIT_FIELD):
 		return None
 	collected = set(frappe.get_all("Mode of Payment", filters={DIRECT_DEBIT_FIELD: 1}, pluck="name"))
 	return lambda mode: mode in collected
+
+
+def asked_with_fallback(function, fallback):
+	"""Forderungsbote's own answer, or the field's when that function refuses the person sending; its refusal leaves
+	no message for the person."""
+
+	def collected(mode) -> bool:
+		messages_before = len(frappe.local.message_log)
+		try:
+			return bool(function(mode))
+		except frappe.PermissionError:
+			del frappe.local.message_log[messages_before:]
+			return bool(fallback and fallback(mode))
+
+	return collected
+
+
+def direct_debit_check():
+	"""Whether a mode of payment is collected by SEPA direct debit, as a function; None when the site has no such
+	declaration. With Forderungsbote installed and offering its function, the function answers; an installed state
+	without it uses the field."""
+	fallback = declared_direct_debit()
+	if forderungsbote_installed():
+		try:
+			function = frappe.get_attr(DIRECT_DEBIT_FUNCTION)
+		except AttributeError, ImportError:
+			function = None
+		if function is not None:
+			return asked_with_fallback(function, fallback)
+	return fallback
 
 
 def payment_wording_of(document) -> str:
@@ -403,12 +431,17 @@ def payment_wording_of(document) -> str:
 
 
 def template_context(document) -> dict:
-	"""What a template may use: `doc`, the values of the document, `formatted`, the same values formatted, and
-	`payment_wording`, which says whether the document is settled, collected by direct debit, asks for a transfer, or
-	is neither known to be collected nor to be paid by transfer."""
+	"""What a template may use: the values of the document by their names, as Frappe's e-mail dialog offers them,
+	and also as `doc`; `formatted`, the same values formatted; `payment_wording`, which says whether the document is
+	settled, collected by direct debit, asks for a transfer, or is neither known to be collected nor to be paid by
+	transfer; and `email_signature` and `email_footer` as empty texts, because the e-mail queue adds both."""
+	values = values_of(document)
 	return {
-		"doc": texts.frozen(values_of(document)),
-		"formatted": texts.frozen(formatted_of(document)),
+		**texts.frozen(values),
+		"email_signature": "",
+		"email_footer": "",
+		"doc": texts.frozen(values, "doc"),
+		"formatted": texts.frozen(formatted_of(document), "formatted"),
 		"payment_wording": payment_wording_of(document),
 	}
 
@@ -439,34 +472,78 @@ def rendered(rule, document) -> tuple[str, str]:
 		raise frappe.ValidationError(_(messages.TEXT_PROBLEMS[error.code]).format(error.detail)) from error
 
 
-def first_stored(document) -> tuple[str, str] | None:
-	"""The stored file and its SHA-256 the first dispatch of a document sent, or None."""
+# The statuses of a dispatch whose content reached its channel; only such a dispatch fixes the stored file.
+HANDED_OVER = (dispatch_status.QUEUED, dispatch_status.SENT, dispatch_status.UNKNOWN)
+
+
+def stored_reference(document, field: str) -> str | None:
+	"""The SHA-256 of the stored file in a field of a document that the last dispatch handed over to its channel, or
+	None while no dispatch handed one over; a failed attempt fixes nothing."""
 	found = frappe.get_all(
 		DISPATCH,
 		filters={
 			"document_type": document.doctype,
 			"document_name": document.name,
+			"stored_field": field,
 			"stored_sha256": ("is", "set"),
+			"status": ("in", HANDED_OVER),
 		},
-		fields=["stored_file", "stored_sha256"],
-		order_by="creation asc, name asc",
+		pluck="stored_sha256",
+		order_by="creation desc, name desc",
 		limit=1,
 	)
-	return (found[0].stored_file, found[0].stored_sha256) if found else None
+	return found[0] if found else None
+
+
+def stored_file_allowed(document, field: str, digest: str, accepted: str | None = None) -> bool:
+	"""Whether a stored file may go out: it is the one handed over before, or none was, or a manager accepted it."""
+	reference = stored_reference(document, field)
+	return reference in (None, digest) or accepted == digest
+
+
+def accept_stored_file(record, reason: str) -> None:
+	"""Accepts the file now stored in the field of a failed dispatch in place of the one handed over before, with
+	the reason, the earlier and the new SHA-256 and who accepted it recorded on the dispatch; the caller sends it
+	again."""
+	document = frappe.get_doc(record.document_type, record.document_name)
+	document.check_permission("email")
+	if not (reason or "").strip():
+		raise refusal("accept_reason_missing")
+	if record.status != dispatch_status.FAILED or not record.stored_field or not record.rule:
+		raise refusal("accept_only_failed")
+	try:
+		(file,) = stored_files(frappe.get_doc(RULE, record.rule), document)
+	except NotReady:
+		raise refusal("stored_file_missing") from None
+	record.update(
+		{
+			"previous_sha256": stored_reference(document, record.stored_field),
+			"accepted_sha256": fingerprint.digest(file_content(file)),
+			"accepted_by": frappe.session.user,
+			"accepted_on": now_datetime(),
+			"accepted_reason": reason.strip(),
+			"handovers_started": 0,
+		}
+	)
+	write(record)
 
 
 def check_stored(dispatch, rule, document, files: list) -> None:
-	"""The stored file of a document is the one its first dispatch sent: a field pointed at another file since is
-	refused. A stored PDF that must carry an e-invoice is refused when it is too large to open or has none."""
+	"""The stored file in a field of a document is the one an earlier dispatch handed over: a field pointed at
+	another file since is refused, unless a manager accepted the new file on this dispatch. A stored PDF that must
+	carry an e-invoice is refused when it is too large to open or has none."""
 	if rule.attachment_source != rules.STORED_FILE or not files:
 		return
 	(file,) = files
 	content = file_content(file)
 	digest = fingerprint.digest(content)
-	first = first_stored(document)
-	if first and first[1] != digest:
+	dispatch.stored_field, dispatch.stored_file, dispatch.stored_sha256 = (
+		rule.attachment_field,
+		file.name,
+		digest,
+	)
+	if not stored_file_allowed(document, rule.attachment_field, digest, dispatch.get("accepted_sha256")):
 		raise refusal("stored_file_changed")
-	dispatch.stored_file, dispatch.stored_sha256 = file.name, digest
 	if rule.require_einvoice:
 		if len(content) > einvoice.LARGEST_PDF:
 			raise refusal("stored_pdf_too_large")

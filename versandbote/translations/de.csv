@@ -182,7 +182,6 @@ Sent as Recorded,Wie festgehalten gesendet
 What This Attempt Sent,Was dieser Versuch gesendet hat
 One line per attachment: its SHA-256 and its file name.,Eine Zeile je Anhang: sein SHA-256 und sein Dateiname.
 A recipient was left out because the address unsubscribed from e-mails of the document or of the site.,"Ein Empfänger wurde ausgelassen, weil sich die Adresse von E-Mails des Dokuments oder der Site abgemeldet hat."
-"A value the template puts out is empty; give it a default with the filter default, or ask for it with if.","Ein Wert, den die Vorlage ausgibt, ist leer; geben Sie ihm mit dem Filter default einen Ersatz oder fragen Sie ihn mit if ab."
 "Subject and text, from an e-mail template in HTML mode. They may use the values of the document, such as {{ doc.customer_name }}, and their formatted form, such as {{ formatted.grand_total }}; every value is escaped, and an empty or missing value stops the sending.","Betreff und Text aus einer E-Mail-Vorlage im HTML-Modus. Sie dürfen die Werte des Dokuments verwenden, etwa {{ doc.customer_name }}, und ihre formatierte Form, etwa {{ formatted.grand_total }}; jeder Wert wird maskiert, und ein leerer oder fehlender Wert hält den Versand an."
 "The e-mail template must use HTML, because the rich-text editor can change placeholders and control blocks: tick Use HTML in the template and put the text into its field Response (HTML).","Die E-Mail-Vorlage muss HTML verwenden, weil der Texteditor Platzhalter und Steuerblöcke verändern kann: Setzen Sie in der Vorlage das Häkchen HTML verwenden und tragen Sie den Text in ihr Feld Antwort (HTML) ein."
 "The e-mail template no longer uses HTML, because the rich-text editor can change placeholders and control blocks: tick Use HTML in the template and put the text into its field Response (HTML).","Die E-Mail-Vorlage verwendet kein HTML mehr, weil der Texteditor Platzhalter und Steuerblöcke verändern kann: Setzen Sie in der Vorlage das Häkchen HTML verwenden und tragen Sie den Text in ihr Feld Antwort (HTML) ein."
@@ -190,12 +189,22 @@ The e-mail template is meant for another document type.,Die E-Mail-Vorlage ist f
 The subject of the e-mail template is no valid template.,Der Betreff der E-Mail-Vorlage ist keine gültige Vorlage.
 The text of the e-mail template is no valid template.,Der Text der E-Mail-Vorlage ist keine gültige Vorlage.
 Stored File,Gespeicherte Datei
-The file stored on the document that the first dispatch of the document sent; a later one must be the same.,"Die am Dokument gespeicherte Datei, die der erste Versand des Dokuments gesendet hat; ein späterer muss dieselbe senden."
 SHA-256 of the Stored File,SHA-256 der gespeicherten Datei
 Hand-Overs Started,Begonnene Übergaben
-The stored file of the document is not the one its first dispatch sent: the field points at another file since.,"Die gespeicherte Datei des Dokuments ist nicht die, die sein erster Versand gesendet hat: Das Feld verweist seitdem auf eine andere Datei."
 The stored PDF is too large to look for its e-invoice.,"Das gespeicherte PDF ist zu groß, um darin nach der E-Rechnung zu suchen."
 "The hand-over was started {0} times without finishing, for example because the stored PDF stopped the reader.","Die Übergabe wurde {0}-mal begonnen, ohne abzuschließen, etwa weil das gespeicherte PDF das Lesen angehalten hat."
+Field of the Stored File,Feld der gespeicherten Datei
+"The file this dispatch took from the field. A later dispatch must send the file the last handed-over dispatch sent, unless a manager accepts a new one.","Die Datei, die dieser Versand aus dem Feld genommen hat. Ein späterer Versand muss die Datei senden, die der zuletzt übergebene Versand gesendet hat, es sei denn, ein Manager nimmt eine neue an."
+Accepted SHA-256,Angenommener SHA-256
+SHA-256 Handed Over Before,Zuvor übergebener SHA-256
+Accepted By,Angenommen von
+Accepted On,Angenommen am
+Reason for Accepting,Grund für die Annahme
+Accept a New Stored File,Neue gespeicherte Datei annehmen
+Say why the new stored file is accepted.,"Sagen Sie, warum die neue gespeicherte Datei angenommen wird."
+Only a failed dispatch of a stored file can accept a new stored file.,Nur ein fehlgeschlagener Versand einer gespeicherten Datei kann eine neue gespeicherte Datei annehmen.
+The stored file of the document is not the one an earlier dispatch handed over: the field points at another file since.,"Die gespeicherte Datei des Dokuments ist nicht die, die ein früherer Versand übergeben hat: Das Feld verweist seitdem auf eine andere Datei."
+"The value {0} the template puts out is empty; give it a default with the filter default, or ask for it with if.","Der Wert {0}, den die Vorlage ausgibt, ist leer; geben Sie ihm mit dem Filter default einen Standardwert oder fragen Sie ihn mit if ab."
 Document Type,Dokumenttyp,Dispatch
 Document,Dokument,Dispatch
 Dispatch Rule,Versandregel,Dispatch
@@ -205,12 +214,18 @@ Status,Status,Dispatch
 Queued On,Übergeben am,Dispatch
 Sent On,Versendet am,Dispatch
 Waiting Since,Wartet seit,Dispatch
-Stored File,Gespeicherte Datei,Dispatch
-SHA-256 of the Stored File,SHA-256 der gespeicherten Datei,Dispatch
 Hand-Overs Started,Begonnene Übergaben,Dispatch
 Error,Fehler,Dispatch
 Sent Again From,Erneut gesendet von,Dispatch
 Reason for Sending Again,Grund für das erneute Senden,Dispatch
+Stored File,Gespeicherte Datei,Dispatch
+Field of the Stored File,Feld der gespeicherten Datei,Dispatch
+SHA-256 of the Stored File,SHA-256 der gespeicherten Datei,Dispatch
+Accepted SHA-256,Angenommener SHA-256,Dispatch
+SHA-256 Handed Over Before,Zuvor übergebener SHA-256,Dispatch
+Accepted By,Angenommen von,Dispatch
+Accepted On,Angenommen am,Dispatch
+Reason for Accepting,Grund für die Annahme,Dispatch
 Recipients,Empfänger,Dispatch
 Sender Account,Absenderkonto,Dispatch
 Message,Nachricht,Dispatch

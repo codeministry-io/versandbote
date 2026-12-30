@@ -10,6 +10,22 @@ frappe.ui.form.on("Dispatch", {
 					.then(() => frm.reload_doc());
 			});
 		}
+		if (frm.doc.status === "Failed" && frm.doc.stored_field) {
+			frm.add_custom_button(__("Accept a New Stored File"), () => {
+				frappe.prompt(
+					[{ fieldname: "reason", fieldtype: "Small Text", label: __("Reason for Accepting"), reqd: 1 }],
+					(values) => {
+						frappe
+							.xcall("versandbote.desk.accept_stored_file", {
+								dispatch: frm.doc.name,
+								reason: values.reason,
+							})
+							.then(() => frm.reload_doc());
+					},
+					__("Accept a New Stored File")
+				);
+			});
+		}
 		if (["Sent", "Unknown", "Not Sent", "Failed"].includes(frm.doc.status)) {
 			frm.add_custom_button(__("Send Again on Request"), () => {
 				frappe.prompt(

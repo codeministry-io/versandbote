@@ -62,6 +62,14 @@ def send_again(dispatch: str, reason: str) -> dict:
 	return {"name": again.name, "status": again.status}
 
 
+@frappe.whitelist(methods=["POST"])
+def accept_stored_file(dispatch: str, reason: str) -> str:
+	check_manager()
+	frappe.has_permission("Dispatch", "read", dispatch, throw=True)
+	dispatching.accept_stored_file(frappe.get_doc("Dispatch", dispatch), reason)
+	return api.retry(dispatch).status
+
+
 def boot(bootinfo) -> None:
 	"""The document types that have an enabled rule, so that the desk asks for the rules of a form only there."""
 	bootinfo.versandbote_doctypes = sorted(

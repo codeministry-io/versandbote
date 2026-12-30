@@ -28,16 +28,21 @@ STORED_FIELD_DEFINITION = {
 	"insert_after": "amended_from",
 }
 
+# The texts use only names both renderings know, the document's values by name, and guard what only Versandbote offers
+# (formatted values and the wording of payment) with "is defined", so that Frappe's e-mail dialog, which renders the
+# template with the form's values alone, shows the text without those parts instead of failing.
 _AMOUNT = "{{ formatted.outstanding_amount }}"
 _DUE = "{{ formatted.due_date }}"
 
 TEXTS = {
 	"en": {
 		"title": "Invoice by E-Mail",
-		"subject": "Invoice {{ doc.name }}",
+		"subject": "Invoice {{ name }}",
 		"message": (
 			"<p>Dear Sir or Madam,</p>\n"
-			"<p>please find attached our invoice {{ doc.name }} of {{ formatted.posting_date }}.</p>\n"
+			"<p>please find attached our invoice {{ name }}"
+			"{% if formatted is defined %} of {{ formatted.posting_date }}{% endif %}.</p>\n"
+			"{% if payment_wording is defined %}"
 			'{% if payment_wording == "settled" %}'
 			"<p>Nothing is outstanding on this invoice.</p>\n"
 			'{% elif payment_wording == "direct_debit" %}'
@@ -48,15 +53,18 @@ TEXTS = {
 			"{% else %}"
 			f"<p>The amount of {_AMOUNT} is due on {_DUE}.</p>\n"
 			"{% endif %}"
+			"{% endif %}"
 			"<p>Kind regards</p>"
 		),
 	},
 	"de": {
 		"title": "Rechnung per E-Mail",
-		"subject": "Rechnung {{ doc.name }}",
+		"subject": "Rechnung {{ name }}",
 		"message": (
 			"<p>Sehr geehrte Damen und Herren,</p>\n"
-			"<p>anbei erhalten Sie unsere Rechnung {{ doc.name }} vom {{ formatted.posting_date }}.</p>\n"
+			"<p>anbei erhalten Sie unsere Rechnung {{ name }}"
+			"{% if formatted is defined %} vom {{ formatted.posting_date }}{% endif %}.</p>\n"
+			"{% if payment_wording is defined %}"
 			'{% if payment_wording == "settled" %}'
 			"<p>Auf diese Rechnung ist nichts mehr offen.</p>\n"
 			'{% elif payment_wording == "direct_debit" %}'
@@ -66,6 +74,7 @@ TEXTS = {
 			f"<p>Bitte überweisen Sie den Betrag von {_AMOUNT} bis zum {_DUE} unter Angabe der Rechnungsnummer.</p>\n"
 			"{% else %}"
 			f"<p>Der Betrag von {_AMOUNT} ist am {_DUE} fällig.</p>\n"
+			"{% endif %}"
 			"{% endif %}"
 			"<p>Mit freundlichen Grüßen</p>"
 		),

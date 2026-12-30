@@ -19,7 +19,7 @@ versandbote.refresh = (frm) => {
 				frm.add_custom_button(escape(rule.title), () => versandbote.send(frm, rule), __("Send by Rule"));
 				return;
 			}
-			lines.push(__("{0}: {1}", [escape(rule.title), escape(__(rule.status))]));
+			lines.push(versandbote.dispatch_line(rule));
 			if (rule.status === "Failed" && rule.may_send_again) {
 				frm.add_custom_button(
 					escape(rule.title),
@@ -35,6 +35,16 @@ versandbote.refresh = (frm) => {
 			frm.set_intro(lines.join("<br>"), "blue");
 		}
 	});
+};
+
+// A person who reads the document but not the list of dispatches reaches its dispatch through this link.
+versandbote.dispatch_line = (rule) => {
+	const escape = frappe.utils.escape_html;
+	const href = `/app/dispatch/${encodeURIComponent(rule.dispatch)}`;
+	return __("{0}: {1}", [
+		`<a href="${escape(href)}">${escape(rule.title)}</a>`,
+		escape(__(rule.status)),
+	]);
 };
 
 versandbote.send = (frm, rule) => {

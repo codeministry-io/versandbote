@@ -32,9 +32,9 @@ from versandbote.dispatching import (
 	RULE,
 	NotReady,
 	file_content,
-	first_stored,
 	new_record,
 	rule_holds,
+	stored_file_allowed,
 	stored_files,
 	write,
 )
@@ -81,7 +81,7 @@ def _names(attachments) -> list:
 	return list(attachments or [])
 
 
-def record(rule, document, communication: str, email_template: str | None = None) -> None:
+def record(rule, document, communication: str, email_template: str | None = None, files: tuple = ()) -> None:
 	"""The Dispatch of a sending from the dialog that a rule governs, from the Communication and its queue entry."""
 	queue = frappe.db.get_value("Email Queue", {"communication": communication}, "name")
 	if not queue:
@@ -118,6 +118,10 @@ def record(rule, document, communication: str, email_template: str | None = None
 			"attachments",
 			{"file": file.name, "file_name": file.file_name, "sha256": digests[-1], "size": len(content)},
 		)
+	stored = frappe.get_doc("File", files[0]) if files else None
+	if stored:
+		dispatch.stored_field, dispatch.stored_file = rule.attachment_field, stored.name
+		dispatch.stored_sha256 = fingerprint.digest(file_content(stored))
 	dispatch.content_hash = fingerprint.content_hash(dispatch.subject or "", dispatch.message or "", digests)
 	dispatch.append(
 		"attempts",
@@ -141,19 +145,21 @@ def make(**arguments):
 		frappe.has_permission(doctype, doc=name, ptype="email", throw=True)
 	wants_print = arguments.get("print_format") or arguments.get("print_html")
 	found = dialog_rule(doctype, name) if wants_print else None
+	stored_names: tuple = ()
 	if found:
 		rule, document = found
 		try:
 			files = stored_files(rule, document)
 		except NotReady:
 			frappe.throw(_(messages.SEND_PROBLEMS["stored_file_missing"]))
-		first = first_stored(document)
-		if first and first[1] != fingerprint.digest(file_content(files[0])):
+		digest = fingerprint.digest(file_content(files[0]))
+		if not stored_file_allowed(document, rule.attachment_field, digest):
 			frappe.throw(_(messages.SEND_PROBLEMS["stored_file_changed"]))
 		names = _names(arguments.get("attachments"))
 		names += [file.name for file in files if file.name not in names]
+		stored_names = tuple(file.name for file in files)
 		arguments.update({"attachments": names, "print_format": None, "print_html": None})
 	result = previous_method()(**arguments)
 	if found and frappe.utils.cint(arguments.get("send_email")) and result and result.get("name"):
-		record(found[0], found[1], result["name"], arguments.get("email_template"))
+		record(found[0], found[1], result["name"], arguments.get("email_template"), stored_names)
 	return result

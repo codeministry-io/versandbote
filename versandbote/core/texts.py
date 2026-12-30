@@ -23,11 +23,32 @@ class TextError(ValueError):
 		self.detail = detail
 
 
+class Empty:
+	"""An empty value of the document, which knows its name: false in a condition and for the filter default, and
+	refused with its name when a template puts it out."""
+
+	__slots__ = ("name",)
+
+	def __init__(self, name: str):
+		self.name = name
+
+	def __bool__(self) -> bool:
+		return False
+
+	def __eq__(self, other) -> bool:
+		return other is None or isinstance(other, Empty)
+
+	def __hash__(self) -> int:
+		return hash(None)
+
+
 def _filled(value):
 	"""Every value a template puts out, refused when it is empty: an empty field of the document would reach the
 	recipient as "None"."""
+	if isinstance(value, Empty):
+		raise TextError("text_empty", value.name)
 	if value is None:
-		raise TextError("text_empty")
+		raise TextError("text_empty", "None")
 	return value
 
 
@@ -39,12 +60,17 @@ _ENVIRONMENTS = {
 }
 
 
-def frozen(value):
-	"""A read-only copy: mappings become read-only mappings, lists become tuples."""
+def frozen(value, name: str = ""):
+	"""A read-only copy: mappings become read-only mappings, lists become tuples, and an empty value an Empty that
+	names where it lies, such as doc.contact_email."""
 	if isinstance(value, Mapping):
-		return MappingProxyType({key: frozen(item) for key, item in value.items()})
+		return MappingProxyType(
+			{key: frozen(item, f"{name}.{key}" if name else str(key)) for key, item in value.items()}
+		)
 	if isinstance(value, list | tuple):
-		return tuple(frozen(item) for item in value)
+		return tuple(frozen(item, f"{name}[{index}]") for index, item in enumerate(value))
+	if value is None and name:
+		return Empty(name)
 	return value
 
 
