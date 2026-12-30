@@ -10,7 +10,7 @@ import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.utils.password import get_decrypted_password
 
-from versandbote import api
+from versandbote import api, dispatching
 from versandbote.channels import registry
 from versandbote.tests import channels, helpers
 from versandbote.tests.helpers import as_user, invoice, make_user
@@ -190,6 +190,45 @@ class ChannelWithTargetTest(IntegrationTestCase):
 		self.assertEqual({call.args[1] for call in decrypted.call_args_list}, {made.name})
 		self.assertFalse(getattr(frappe.local, "versandbote_masked", None))
 		self.assertTrue(other.name)
+
+	def test_a_token_registered_while_following_or_in_a_step_of_the_sweep_is_masked(self):
+		made = target().insert(ignore_permissions=True)
+		document = invoice()
+		queued = {"status": "Queued", "reference_type": "ToDo", "reference_name": "example-1"}
+		with mock.patch.object(channels.CHANNEL, "send", return_value=queued):
+			dispatch = api.send(
+				"Sales Invoice", document.name, channel="example_upload", subject="x", target=made.name
+			)
+		self.assertEqual(dispatch.status, "Queued")
+
+		def status(reference_type, reference_name):
+			api.mask(ISSUED_VALUE)
+			return {"status": "Failed", "error": f"refused with {ISSUED_VALUE}"}
+
+		with mock.patch.object(channels.CHANNEL, "status", side_effect=status):
+			dispatching.follow(dispatch.name)
+		self.assertEqual(frappe.db.get_value("Dispatch", dispatch.name, "error"), "refused with ****")
+
+		def failing_step(name):
+			api.mask(ISSUED_VALUE)
+			raise RuntimeError(f"stopped with {ISSUED_VALUE}")
+
+		with (
+			mock.patch.object(dispatching.frappe.db, "rollback"),
+			mock.patch.object(dispatching.frappe.db, "commit"),
+		):
+			dispatching._each_on_its_own([dispatch.name], failing_step)
+		(logged,) = frappe.get_all(
+			"Error Log",
+			filters={"reference_name": dispatch.name},
+			fields=["error"],
+			order_by="creation desc",
+			limit=1,
+		)
+		self.assertIn("stopped with ****", logged.error)
+		self.assertNotIn(ISSUED_VALUE, logged.error)
+		api.mask(ISSUED_VALUE)
+		self.assertIsNone(getattr(frappe.local, "versandbote_masked", None))
 
 	def test_a_missing_disabled_or_foreign_target_is_refused(self):
 		document = invoice()
