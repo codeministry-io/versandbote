@@ -197,6 +197,15 @@ class DunningTest(IntegrationTestCase):
 		(entry,) = desk.rules_for("Dunning", document.name)
 		self.assertEqual((entry["dispatch"], entry["status"]), (sent["name"], "Queued"))
 
+	def test_the_title_of_a_rule_for_who_may_read_it(self):
+		rule = self.load()
+		self.assertEqual(api.rule_title(rule), RULE_GERMAN)
+		self.assertIsNone(api.rule_title("no-such-rule"))
+		self.assertIsNone(api.rule_title(None))
+		stranger = helpers.make_user("versandbote-title-stranger@example.com", ["Projects User"])
+		with helpers.as_user(stranger):
+			self.assertIsNone(api.rule_title(rule))
+
 	def test_describe_names_the_interface_and_its_functions(self):
 		described = api.describe()
 		self.assertEqual((described["app"], described["interface"]), ("versandbote", 1))
