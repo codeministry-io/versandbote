@@ -93,13 +93,28 @@ versandbote.default_recipients = (opts) => {
 	return [doc.email, doc.email_id, doc.contact_email, ""].includes(opts.recipients || "");
 };
 
+// Whether the composer's own Send, its Schedule email entry and Ctrl+S may send: they all click the dialog's hidden
+// primary button, which reaches send_action whether disabled or not, so send_action itself is guarded too.
+versandbote.set_sending = (composer, allowed) => {
+	composer.versandbote_state = allowed ? "ready" : composer.versandbote_state;
+	if (allowed) {
+		composer.dialog.enable_primary_action();
+	} else {
+		composer.dialog.disable_primary_action();
+	}
+	if (composer.$composer) {
+		composer.$composer.find(".email-composer-send-btn, .email-composer-send-toggle").prop("disabled", !allowed);
+	}
+};
+
 versandbote.apply_answer = (composer, opts, state) => {
 	const dialog = composer.dialog;
 	if (!state.governed) {
-		dialog.enable_primary_action();
+		versandbote.set_sending(composer, true);
 		return;
 	}
 	if (state.state !== "ready") {
+		composer.versandbote_state = "blocked";
 		dialog.hide();
 		frappe.msgprint({
 			title: __("The E-Mail Is Not Opened"),
@@ -115,8 +130,33 @@ versandbote.apply_answer = (composer, opts, state) => {
 	if (state.recipients.length && versandbote.default_recipients(opts)) {
 		dialog.set_value("recipients", state.recipients);
 	}
-	dialog.enable_primary_action();
+	versandbote.set_sending(composer, true);
 };
+
+// Frappe's composer with its restore of the last unsent draft remembered, so that the server's answer is applied
+// after it, and with send_action refusing until that answer is applied.
+versandbote.guarded = (Original) =>
+	class extends Original {
+		set_values(...args) {
+			const restored = super.set_values(...args);
+			this.versandbote_restored = Promise.resolve(restored).catch(() => null);
+			return restored;
+		}
+
+		send_action(...args) {
+			if (this.versandbote_state !== "ready") {
+				frappe.msgprint({
+					title: __("The E-Mail Is Not Sent"),
+					message: __(
+						"Whether this document may be sent is still being checked, or the check failed; the e-mail is not sent."
+					),
+					indicator: "orange",
+				});
+				return undefined;
+			}
+			return super.send_action(...args);
+		}
+	};
 
 versandbote.open_composers = {};
 
@@ -125,6 +165,7 @@ versandbote.wrap_composer = () => {
 	if (!Original || Original.versandbote_wrapped) {
 		return;
 	}
+	const Guarded = versandbote.guarded(Original);
 	const Wrapped = function (opts) {
 		if (!versandbote.governs(opts || {})) {
 			return new Original(opts);
@@ -135,13 +176,18 @@ versandbote.wrap_composer = () => {
 			open.dialog.show();
 			return open;
 		}
-		const composer = new Original(opts);
+		const composer = new Guarded(opts);
 		versandbote.open_composers[key] = composer;
-		composer.dialog.disable_primary_action();
-		frappe
-			.xcall("versandbote.desk.dialog_state", { doctype: opts.frm.doctype, name: opts.frm.docname })
-			.then((state) => versandbote.apply_answer(composer, opts, state))
+		composer.versandbote_state = "pending";
+		versandbote.set_sending(composer, false);
+		const asked = frappe.xcall("versandbote.desk.dialog_state", {
+			doctype: opts.frm.doctype,
+			name: opts.frm.docname,
+		});
+		Promise.all([asked, composer.versandbote_restored])
+			.then(([state]) => versandbote.apply_answer(composer, opts, state))
 			.catch(() => {
+				composer.versandbote_state = "blocked";
 				composer.dialog.set_alert(
 					__("Whether this document may be sent could not be checked; it is not sent. Try again later."),
 					"danger"

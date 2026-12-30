@@ -288,6 +288,8 @@ You may not send this document by e-mail.,Sie dürfen dieses Dokument nicht per 
 The E-Mail Is Not Opened,Die E-Mail wird nicht geöffnet
 "A draft is not sent: the PDF of record, with its embedded e-invoice, is made on submit. Submit the document first.",Ein Entwurf wird nicht versendet: Das maßgebliche PDF mit seiner eingebetteten E-Rechnung entsteht beim Buchen. Buchen Sie das Dokument zuerst.
 Whether this document may be sent could not be checked; it is not sent. Try again later.,"Ob dieses Dokument versendet werden darf, ließ sich nicht prüfen; es wird nicht versendet. Versuchen Sie es später erneut."
+The E-Mail Is Not Sent,Die E-Mail wird nicht versendet
+"Whether this document may be sent is still being checked, or the check failed; the e-mail is not sent.","Ob dieses Dokument versendet werden darf, wird noch geprüft, oder die Prüfung ist fehlgeschlagen; die E-Mail wird nicht versendet."
 Document Type,Dokumenttyp,Dispatch
 Document,Dokument,Dispatch
 Dispatch Rule,Versandregel,Dispatch
