@@ -1,11 +1,11 @@
-<!-- translated from CHANGELOG.md sha256 6f5699182a316745049878672bef33c54d69a059b71210f8d4ff54e316fda755 -->
+<!-- translated from CHANGELOG.md sha256 32dd8a54e1dd7fb2dbc0689b5c4032987d21a6d3786a0398fd2605e6400fcb9d -->
 # Änderungen
 
 [English](CHANGELOG.md)
 
 Alle nennenswerten Änderungen an Versandbote stehen in dieser Datei. Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), die Versionen folgen [Semantic Versioning](https://semver.org/lang/de/). Diese Datei ist der deutsche Spiegel von [CHANGELOG.md](CHANGELOG.md); eine Änderung wird im selben Pull Request in beide eingetragen.
 
-## [Unreleased]
+## [0.1.0] - 2026-12-30
 
 ### Hinzugefügt
 
