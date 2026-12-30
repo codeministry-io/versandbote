@@ -18,6 +18,8 @@ ACCOUNTS = "versandbote-accounts-user@example.com"
 PROJECTS = "versandbote-projects-user@example.com"
 OWNER_ROLE = "Versandbote Own Invoices"
 OWNER = "versandbote-own-invoices@example.com"
+SELECT_ROLE = "Versandbote Select Invoices"
+SELECTOR = "versandbote-select-invoices@example.com"
 
 
 def send(document):
@@ -34,7 +36,7 @@ class DispatchPermissionTest(IntegrationTestCase):
 
 	def tearDown(self):
 		frappe.db.rollback()
-		for user in (ACCOUNTS, PROJECTS, OWNER):
+		for user in (ACCOUNTS, PROJECTS, OWNER, SELECTOR):
 			frappe.clear_cache(user=user)
 		frappe.clear_cache(doctype="Sales Invoice")
 		super().tearDown()
@@ -76,6 +78,41 @@ class DispatchPermissionTest(IntegrationTestCase):
 		self.assertNotIn("other-company@example.com", addresses)
 		self.assertTrue(frappe.has_permission("Dispatch", "read", own.name, user=ACCOUNTS))
 		self.assertFalse(frappe.has_permission("Dispatch", "read", other.name, user=ACCOUNTS))
+
+	def test_a_role_that_may_only_select_the_type_leaves_it_out_of_the_list(self):
+		if not frappe.db.exists("Role", SELECT_ROLE):
+			frappe.get_doc({"doctype": "Role", "role_name": SELECT_ROLE, "desk_access": 1}).insert(
+				ignore_permissions=True
+			)
+		make_user(SELECTOR, [SELECT_ROLE])
+		frappe.get_doc(
+			{
+				"doctype": "Custom DocPerm",
+				"parent": "Sales Invoice",
+				"parenttype": "DocType",
+				"parentfield": "permissions",
+				"role": SELECT_ROLE,
+				"permlevel": 0,
+				"select": 1,
+			}
+		).insert(ignore_permissions=True)
+		frappe.clear_cache(doctype="Sales Invoice")
+		dispatch = send(invoice())
+		names, addresses = self.listed(SELECTOR)
+		self.assertNotIn(dispatch.name, names)
+		self.assertEqual(addresses, [])
+
+	def test_a_permission_query_server_script_on_the_type_leaves_it_out_of_the_list(self):
+		dispatch = send(invoice())
+		self.assertIn(dispatch.name, self.listed(ACCOUNTS)[0])
+		with mock.patch(
+			"frappe.core.doctype.server_script.server_script_utils.get_server_script_map",
+			return_value={"permission_query": {"Sales Invoice": "Versandbote Example Script"}},
+		):
+			names, addresses = self.listed(ACCOUNTS)
+		self.assertNotIn(dispatch.name, names)
+		self.assertEqual(addresses, [])
+		self.assertTrue(frappe.has_permission("Dispatch", "read", dispatch.name, user=ACCOUNTS))
 
 	def test_a_role_that_reads_only_its_own_documents_leaves_the_type_out_of_the_list(self):
 		if not frappe.db.exists("Role", OWNER_ROLE):

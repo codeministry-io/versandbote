@@ -169,10 +169,10 @@ class AccessTest(TestCase):
 
 	def test_a_type_read_by_a_role_without_restriction(self):
 		self.assertTrue(access.unrestricted("Sales Invoice", self.READ, {"Company"}, {}, False))
-		self.assertTrue(access.unrestricted("Sales Invoice", {"select": 1}, set(), {}, False))
 
 	def test_no_read_owner_only_a_user_permission_or_a_narrowing_condition_restricts(self):
 		self.assertFalse(access.unrestricted("Sales Invoice", {}, set(), {}, False))
+		self.assertFalse(access.unrestricted("Sales Invoice", {"select": 1}, set(), {}, False))
 		owner = {"read": 1, "has_if_owner_enabled": True, "if_owner": {"read": 1}}
 		self.assertFalse(access.unrestricted("Sales Invoice", owner, set(), {}, False))
 		self.assertFalse(
@@ -192,10 +192,15 @@ class AccessTest(TestCase):
 		for_invoices = {"Company": [{"doc": "A", "applicable_for": "Sales Invoice"}]}
 		self.assertFalse(access.unrestricted("Sales Invoice", self.READ, {"Company"}, for_invoices, False))
 
-	def test_owner_only_needs_both_kinds_of_reading_under_the_owner_condition(self):
+	def test_owner_only_when_reading_is_under_the_owner_condition(self):
 		self.assertFalse(access.owner_only({"read": 1}))
 		self.assertFalse(access.owner_only({"read": 1, "has_if_owner_enabled": True}))
 		self.assertFalse(
+			access.owner_only(
+				{"read": 1, "select": 1, "has_if_owner_enabled": True, "if_owner": {"select": 1}}
+			)
+		)
+		self.assertTrue(
 			access.owner_only({"read": 1, "select": 1, "has_if_owner_enabled": True, "if_owner": {"read": 1}})
 		)
 		self.assertTrue(
