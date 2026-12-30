@@ -82,6 +82,21 @@ class RuleProblemsTest(TestCase):
 			with self.subTest(code=code):
 				self.assertEqual(rules.problems(RULE | changes, facts), [code])
 
+	def test_a_channel_that_sends_to_a_target_needs_one_of_its_own(self):
+		facts = rules.Facts(
+			FACTS.fieldtypes,
+			True,
+			frozenset({"email", "letter_post"}),
+			target_channels=frozenset({"letter_post"}),
+			targets={"t-post": "letter_post", "t-other": "archive_upload"},
+		)
+		rule = RULE | {"channel": "letter_post", "sender_account": None, "subject": None}
+		self.assertEqual(rules.problems(rule | {"target": "t-post"}, facts), [])
+		self.assertEqual(rules.problems(rule, facts), ["target_missing"])
+		self.assertEqual(rules.problems(rule | {"target": "t-other"}, facts), ["target_other_channel"])
+		self.assertEqual(rules.problems(rule | {"target": "no-such"}, facts), ["target_other_channel"])
+		self.assertEqual(rules.problems(RULE | {"target": "t-post"}, facts), ["target_not_used"])
+
 	def test_a_rule_of_another_channel_needs_no_account_template_or_e_mail_addresses(self):
 		facts = rules.Facts(FACTS.fieldtypes, True, frozenset({"email", "letter_post"}))
 		rule = RULE | {
@@ -155,6 +170,16 @@ class RuleProblemsTest(TestCase):
 			codes |= set(rules.problems(RULE | changes, rules.Facts(FACTS.fieldtypes, False, FACTS.channels)))
 		broken = with_template(use_html=False, reference_doctype="Sales Order", subject="{{", body="{%")
 		codes |= set(rules.problems(RULE, broken))
+		with_targets = rules.Facts(
+			FACTS.fieldtypes,
+			True,
+			FACTS.channels,
+			target_channels=frozenset({"email"}),
+			targets={"t": "other"},
+		)
+		for target in (None, "t"):
+			codes |= set(rules.problems(RULE | {"target": target}, with_targets))
+		codes |= set(rules.problems(RULE | {"target": "t"}, FACTS))
 		self.assertEqual(sorted(codes), sorted(messages.RULE_PROBLEMS))
 
 

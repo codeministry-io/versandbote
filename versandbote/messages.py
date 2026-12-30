@@ -21,7 +21,27 @@ RULE_PROBLEMS = {
 	"message_invalid": "The text of the e-mail template is no valid template.",
 	"attachment_field_invalid": "Choose an attach field of the document type that holds the stored file.",
 	"print_format_missing": "Choose the print format of the attachment.",
+	"target_missing": "This channel sends to a dispatch target; choose one.",
+	"target_other_channel": "The dispatch target belongs to another channel.",
+	"target_not_used": "This channel sends to no dispatch target; leave the target empty.",
 }
+
+TARGET_PROBLEMS = {
+	"base_url_invalid": "The base URL is no valid address.",
+	"base_url_scheme": "The base URL must begin with https:// or http://.",
+	"base_url_host": "The base URL names no host.",
+	"base_url_user_info": "The base URL must not contain a user or password; put the secret into its own field.",
+	"base_url_query": "The base URL must not contain a query.",
+	"base_url_fragment": "The base URL must not contain a fragment.",
+	"header_name_missing": "A secret in a header needs the name of the header.",
+	"header_name_invalid": "The header name is no valid name of an HTTP header.",
+	"username_missing": "Basic authentication needs a username.",
+	"token_url_invalid": "OAuth2 client credentials need the address that issues the token, with https:// or http://.",
+	"client_id_missing": "OAuth2 client credentials need a client ID.",
+	"secret_missing": "This kind of authentication needs a secret.",
+	"secret_not_used": "A target without authentication keeps no secret; empty the secret or choose a kind of authentication.",
+}
+TARGET_DISABLED = "The dispatch target is disabled."
 RULES_OVERLAP = "Other enabled rules of this document type and event can send the same document: {0}"
 
 SEND_PROBLEMS = {
@@ -36,6 +56,8 @@ SEND_PROBLEMS = {
 	"recipient_invalid": "A recipient is no e-mail address.",
 	"attachment_not_of_document": "An attachment is not attached to the document.",
 	"target_missing": "This channel sends to a dispatch target; name one.",
+	"target_other_channel": "The dispatch target belongs to another channel.",
+	"target_not_used": "This channel sends to no dispatch target.",
 	"sender_account_disabled": "The e-mail account does not send e-mails.",
 	"nothing_queued": "The e-mail queue took no message, for example because every recipient unsubscribed.",
 	"stored_file_missing": "The stored file is not attached yet.",
@@ -109,6 +131,8 @@ UNINSTALL_REFUSED = (
 
 TEXTS = (
 	*RULE_PROBLEMS.values(),
+	*TARGET_PROBLEMS.values(),
+	TARGET_DISABLED,
 	RULES_OVERLAP,
 	*SEND_PROBLEMS.values(),
 	*TEXT_PROBLEMS.values(),

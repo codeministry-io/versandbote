@@ -1,6 +1,6 @@
 {
  "charts": [],
- "content": "[{\"id\": \"vbshort001\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Dispatches\", \"col\": 6}}, {\"id\": \"vbshort002\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Rules\", \"col\": 6}}, {\"id\": \"vbspace001\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"vbabout001\", \"type\": \"custom_block\", \"data\": {\"custom_block_name\": \"Über Versandbote\", \"col\": 12}}]",
+ "content": "[{\"id\": \"vbshort001\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Dispatches\", \"col\": 4}}, {\"id\": \"vbshort002\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Rules\", \"col\": 4}}, {\"id\": \"vbshort003\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Dispatch Targets\", \"col\": 4}}, {\"id\": \"vbspace001\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"vbabout001\", \"type\": \"custom_block\", \"data\": {\"custom_block_name\": \"Über Versandbote\", \"col\": 12}}]",
  "creation": "2026-12-29 12:00:00.000000",
  "custom_blocks": [
   {
@@ -58,6 +58,13 @@
    "doc_view": "List",
    "label": "Rules",
    "link_to": "Dispatch Rule",
+   "type": "DocType"
+  },
+  {
+   "color": "Grey",
+   "doc_view": "List",
+   "label": "Dispatch Targets",
+   "link_to": "Dispatch Target",
    "type": "DocType"
   }
  ],

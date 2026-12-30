@@ -1,4 +1,4 @@
-<!-- translated from docs/en/architecture.md sha256 5446ee2499cc7e700f3729b0bc0def44cb36b39de2e9c2d9f5740676dc7a84db -->
+<!-- translated from docs/en/architecture.md sha256 6fbe5f90a9a38693aa23f5746236e66346ab779c760b96da098c8488348b526d -->
 # Architektur
 
 [English](../en/architecture.md)
@@ -21,9 +21,10 @@ Versandbote setzt nur ERPNext voraus. Die App importiert keine andere App der Fa
 - `versandbote/channels/`: der Vertrag eines Kanals (`contract.py`, ohne Frappe), das Verzeichnis, das den Hook `versandbote_channels` liest (`registry.py`), und der eingebaute E-Mail-Kanal (`email.py`).
 - `versandbote/dispatching.py`: der Hook beim Buchen, der Auftrag, der einen Versand seinem Kanal übergibt, der Hook bei einer neuen Datei und der Durchlauf.
 - `versandbote/api.py`: die Funktionen, die andere Apps aufrufen ([Schnittstellen](interfaces.md)); `versandbote/desk.py`: die Methoden, die der Desk aufruft.
-- `versandbote/versandbote/doctype/`: Versandregel, Versand und seine Untertabellen Versandempfänger, Versandanhang und Versandversuch.
+- `versandbote/versandbote/doctype/`: Versandregel, Versand und seine Untertabellen Versandempfänger, Versandanhang und Versandversuch, und Versandziel.
 - `versandbote/core/texts.py`: das Erzeugen von Betreff und Text in einer Sandbox, die jeden Wert maskiert (ohne Frappe).
 - `versandbote/permissions.py`: wer einen Versand lesen darf.
+- `versandbote/core/targets.py`: was ein Versandziel halten darf, die Grenze seiner Basis-URL und das Maskieren von Geheimnissen (ohne Frappe).
 - `versandbote/presets.py` mit `versandbote/core/presets.py` (Texte und Werte, ohne Frappe): das Laden einer Vorlage; `versandbote/core/wording.py`, `core/einvoice.py` und `core/waiting.py`: die Formulierung der Zahlung, die eingebettete E-Rechnung eines PDF und wie lange ein Versand wartet (ohne Frappe).
 - `versandbote/dialog.py`: die Hülle um die Methode des E-Mail-Dialogs; `versandbote/public/js/versandbote.js`: Nach Regel senden und der Hinweis im Formular eines Dokuments.
 - `versandbote/messages.py`: jede Meldung des Servers (ohne Frappe).

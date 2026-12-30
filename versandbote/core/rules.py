@@ -2,7 +2,7 @@
 code that messages.py words. The controller of the DocType gives it the facts of the site."""
 
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from versandbote.core import texts
 from versandbote.core.addresses import invalid_emails, split
@@ -37,6 +37,9 @@ class Facts:
 	channels: frozenset[str]
 	# The e-mail template the rule names, as {"use_html", "reference_doctype", "subject", "body"}, or None.
 	template: Mapping | None = None
+	# The channels that send to a Dispatch Target, and each target by name with its channel.
+	target_channels: frozenset[str] = frozenset()
+	targets: Mapping[str, str] = field(default_factory=dict)
 
 
 def condition_problem(condition: str | None) -> bool:
@@ -60,6 +63,7 @@ def problems(rule: Mapping, facts: Facts) -> list[str]:
 	channel = rule.get("channel") or ""
 	if channel not in facts.channels:
 		found.append("channel_unknown")
+	found += target_problems(channel, rule.get("target"), facts)
 	found += _recipient_problems(rule, facts)
 	if channel == EMAIL:
 		if not rule.get("sender_account"):
@@ -69,6 +73,18 @@ def problems(rule: Mapping, facts: Facts) -> list[str]:
 	found += template_problems(rule, facts.template)
 	found += _attachment_problems(rule, facts)
 	return found
+
+
+def target_problems(channel: str, target: str | None, facts: Facts) -> list[str]:
+	"""A channel that sends to a target needs one of its own; any other channel takes none."""
+	if channel in facts.target_channels:
+		if not target:
+			return ["target_missing"]
+		if facts.targets.get(target) != channel:
+			return ["target_other_channel"]
+	elif target:
+		return ["target_not_used"]
+	return []
 
 
 def template_problems(rule: Mapping, template: Mapping | None) -> list[str]:

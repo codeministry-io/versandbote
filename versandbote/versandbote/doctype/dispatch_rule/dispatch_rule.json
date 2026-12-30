@@ -17,6 +17,7 @@
   "condition",
   "recipients_section",
   "channel",
+  "target",
   "recipient_source",
   "recipient_field",
   "recipients",
@@ -123,6 +124,13 @@
    "default": "email",
    "reqd": 1,
    "description": "How the document is sent; the installed apps offer the channels."
+  },
+  {
+   "fieldname": "target",
+   "fieldtype": "Link",
+   "label": "Dispatch Target",
+   "options": "Dispatch Target",
+   "description": "The endpoint of a channel that sends to one."
   },
   {
    "fieldname": "recipient_source",

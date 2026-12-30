@@ -3,7 +3,7 @@
 Installing and migrating make the role Versandbote Manager when it is missing: who keeps the rules and sends a failed
 dispatch again. Removing the app takes away what it made: Frappe drops the tables of its DocTypes and removes the
 module with its workspace and sidebar; this module removes the rail entry, the block, the role with every assignment
-and permission of it, the history and timeline entries of the app's DocTypes, the PDFs rendered for dispatches, and
+and permission of it, the history and timeline entries of the app's DocTypes, the encrypted secrets of the dispatch targets, the PDFs rendered for dispatches, and
 the scheduled job of the sweep with its log. The e-mail templates the rules name
 stay: they are the site's data."""
 
@@ -18,7 +18,14 @@ APP = "versandbote"
 SIDEBAR = "Versandbote"
 MANAGER_ROLE = "Versandbote Manager"
 ROLES = (MANAGER_ROLE,)
-DOCTYPES = ("Dispatch Rule", "Dispatch", "Dispatch Recipient", "Dispatch Attachment", "Dispatch Attempt")
+DOCTYPES = (
+	"Dispatch Rule",
+	"Dispatch",
+	"Dispatch Recipient",
+	"Dispatch Attachment",
+	"Dispatch Attempt",
+	"Dispatch Target",
+)
 # The key of the site configuration that allows removing the app while dispatches exist.
 REMOVE_DISPATCHES = "versandbote_remove_dispatches"
 
@@ -71,6 +78,8 @@ def after_uninstall():
 	for doctype in DOCTYPES:
 		frappe.db.delete("Version", {"ref_doctype": doctype})
 		frappe.db.delete("Comment", {"reference_doctype": doctype})
+		# Frappe keeps the values of password fields in __Auth and drops only the table of the DocType.
+		frappe.db.delete("__Auth", {"doctype": doctype})
 	for job in frappe.get_all("Scheduled Job Type", filters={"method": ["like", f"{APP}.%"]}, pluck="name"):
 		frappe.db.delete("Scheduled Job Log", {"scheduled_job_type": job})
 		frappe.delete_doc("Scheduled Job Type", job, ignore_permissions=True, force=True)

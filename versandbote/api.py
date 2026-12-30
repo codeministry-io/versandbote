@@ -25,6 +25,7 @@ def send(
 	attachments: list[str] | None = None,
 	print_format: str | None = None,
 	sender_account: str | None = None,
+	target: str | None = None,
 	ignore_permissions: bool = False,
 ):
 	"""Sends one document now, by a rule or through a channel, and returns its Dispatch document."""
@@ -37,7 +38,7 @@ def send(
 	if not ignore_permissions:
 		document.check_permission("email")
 	if rule is not None:
-		explicit = (recipients, cc, bcc, subject, message, attachments, print_format, sender_account)
+		explicit = (recipients, cc, bcc, subject, message, attachments, print_format, sender_account, target)
 		if any(value is not None for value in explicit):
 			raise refusal("rule_with_arguments")
 		return _send_by_rule(document, frappe.get_doc(RULE, rule))
@@ -50,6 +51,7 @@ def send(
 		attachments=attachments,
 		print_format=print_format,
 		sender_account=sender_account,
+		target=target,
 	)
 
 
@@ -73,10 +75,9 @@ def _send_by_rule(document, rule):
 
 
 def _send_through_channel(
-	document, channel, *, addresses, subject, message, attachments, print_format, sender_account
+	document, channel, *, addresses, subject, message, attachments, print_format, sender_account, target
 ):
-	if channel.uses_target:
-		raise refusal("target_missing")
+	dispatching.checked_target(channel, target)
 	reason = dispatching.end_reason(document, None)
 	if reason:
 		raise refusal(reason)
@@ -97,6 +98,7 @@ def _send_through_channel(
 		document,
 		channel.name,
 		origin=dispatching.REQUEST_ORIGIN,
+		target=target,
 		subject=subject or "",
 		message=message or "",
 		sender_account=sender_account,
@@ -159,6 +161,7 @@ def send_again(dispatch: str, reason: str, *, ignore_permissions: bool = False):
 		document,
 		first.channel,
 		origin=dispatching.SEND_AGAIN_ORIGIN,
+		target=first.target,
 		rule=first.rule,
 		from_record=int(first.origin != dispatching.RULE_ORIGIN or bool(first.from_record)),
 		previous=first.name,
@@ -177,3 +180,30 @@ def send_again(dispatch: str, reason: str, *, ignore_permissions: bool = False):
 	dispatching.write(again)
 	dispatching.hand_over(again)
 	return again
+
+
+def mask(value: str | None) -> None:
+	"""Registers a value no error text of the current hand-over or status check may repeat, such as a token a
+	channel's provider handed back; it holds until that step of the dispatch ends, and is ignored outside one."""
+	masked = getattr(frappe.local, "versandbote_masked", None)
+	if value and masked is not None:
+		masked.append(str(value))
+
+
+def target_endpoint(name: str) -> dict:
+	"""The endpoint of an enabled Dispatch Target for the channel that sends to it: base URL, kind of authentication,
+	its fields and the decrypted secret. For the server only; it is no method of the desk, and nothing of it belongs in
+	a log."""
+	target = frappe.get_doc("Dispatch Target", name)
+	if target.disabled:
+		raise frappe.ValidationError(frappe._(messages.TARGET_DISABLED))
+	return {
+		"base_url": target.base_url,
+		"authentication": target.authentication,
+		"header_name": target.header_name or None,
+		"username": target.username or None,
+		"token_url": target.token_url or None,
+		"client_id": target.client_id or None,
+		"scope": target.scope or None,
+		"secret": target.get_password("secret", raise_exception=False) or None,
+	}

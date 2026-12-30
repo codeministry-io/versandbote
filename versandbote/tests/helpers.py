@@ -305,6 +305,7 @@ def rule(title: str = "Invoice by e-mail", subject: str | None = None, message: 
 WATCHED = (
 	"Dispatch",
 	"Email Template",
+	"Dispatch Target",
 	"Communication",
 	"Note",
 	"Dispatch Rule",

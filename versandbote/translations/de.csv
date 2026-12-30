@@ -121,6 +121,30 @@ Language,Sprache
 German,Deutsch
 English,Englisch
 Invoice PDF,Rechnungs-PDF
+Dispatch Target,Versandziel
+Dispatch Targets,Versandziele
+The name rules and dispatches show for this target.,"Der Name, den Regeln und Versände für dieses Ziel zeigen."
+The channel that sends to this target.,"Der Kanal, der an dieses Ziel sendet."
+Nothing is sent to a disabled target.,An ein deaktiviertes Ziel wird nichts gesendet.
+Endpoint,Endpunkt
+Base URL,Basis-URL
+"The address the channel sends to, with scheme, host and port, such as https://archive.example.com; the channel sends only to addresses at or below it.","Die Adresse, an die der Kanal sendet, mit Schema, Host und Port, etwa https://archive.example.com; der Kanal sendet nur an Adressen an oder unter ihr."
+Header Name,Header-Name
+"The header that carries the secret, such as Authorization.","Der Header, der das Geheimnis trägt, etwa Authorization."
+Secret,Geheimnis
+The endpoint of a channel that sends to one.,"Der Endpunkt eines Kanals, der an einen sendet."
+This channel sends to a dispatch target; choose one.,Dieser Kanal sendet an ein Versandziel; wählen Sie eines.
+The dispatch target belongs to another channel.,Das Versandziel gehört zu einem anderen Kanal.
+This channel sends to no dispatch target; leave the target empty.,Dieser Kanal sendet an kein Versandziel; lassen Sie das Ziel leer.
+This channel sends to no dispatch target.,Dieser Kanal sendet an kein Versandziel.
+The base URL is no valid address.,Die Basis-URL ist keine gültige Adresse.
+The base URL must begin with https:// or http://.,Die Basis-URL muss mit https:// oder http:// beginnen.
+The base URL names no host.,Die Basis-URL nennt keinen Host.
+The base URL must not contain a user or password; put the secret into its own field.,Die Basis-URL darf keinen Benutzer und kein Passwort enthalten; tragen Sie das Geheimnis in sein eigenes Feld ein.
+The base URL must not contain a query.,Die Basis-URL darf keine Abfrage enthalten.
+The base URL must not contain a fragment.,Die Basis-URL darf kein Fragment enthalten.
+The header name is no valid name of an HTTP header.,Der Header-Name ist kein gültiger Name eines HTTP-Headers.
+The dispatch target is disabled.,Das Versandziel ist deaktiviert.
 Also Send Returns,Auch Rückgaben senden
 "Also send a return, such as a credit note made from an invoice. For document types with a field Is Return.","Auch eine Rückgabe senden, etwa eine Gutschrift aus einer Rechnung. Für Dokumenttypen mit einem Feld Ist Rückgabe."
 "For experts, written by a System Manager: a Python expression on a read-only copy of the values of the document, such as doc.grand_total > 0; empty: every document.","Für Fachleute, geschrieben von einem System Manager: ein Python-Ausdruck über eine Kopie der Werte des Dokuments, etwa doc.grand_total > 0; leer: jedes Dokument."
@@ -177,6 +201,25 @@ How long a sending waits for its stored file before it fails; it can then be sen
 Waiting Since,Wartet seit
 The stored file is missing: it was not attached within the hours the rule waits.,"Die gespeicherte Datei fehlt: Sie wurde nicht innerhalb der Stunden angehängt, die die Regel wartet."
 The stored PDF contains no embedded e-invoice.,Das gespeicherte PDF enthält keine eingebettete E-Rechnung.
+Authentication,Authentifizierung
+Header Secret,Geheimnis im Header
+Basic,Basic
+OAuth2 Client Credentials,OAuth2 Client Credentials
+How the channel proves itself to the endpoint.,Wie sich der Kanal beim Endpunkt ausweist.
+Username,Benutzername
+Token URL,Token-URL
+The address that issues the access token.,"Die Adresse, die das Zugriffstoken ausstellt."
+Client ID,Client-ID
+Scope,Scope
+"The header value, the password or the client secret; it is stored encrypted and shown in no list.","Der Wert des Headers, das Passwort oder das Client-Geheimnis; es wird verschlüsselt gespeichert und in keiner Liste gezeigt."
+"An endpoint a channel sends to, with the way it authenticates and the encrypted secret it uses.","Ein Endpunkt, an den ein Kanal sendet, mit der Art, wie er sich ausweist, und dem verschlüsselten Geheimnis, das er nutzt."
+A secret in a header needs the name of the header.,Ein Geheimnis im Header braucht den Namen des Headers.
+Basic authentication needs a username.,Basic-Authentifizierung braucht einen Benutzernamen.
+"OAuth2 client credentials need the address that issues the token, with https:// or http://.","OAuth2 Client Credentials brauchen die Adresse, die das Token ausstellt, mit https:// oder http://."
+OAuth2 client credentials need a client ID.,OAuth2 Client Credentials brauchen eine Client-ID.
+This kind of authentication needs a secret.,Diese Art der Authentifizierung braucht ein Geheimnis.
+A target without authentication keeps no secret; empty the secret or choose a kind of authentication.,Ein Ziel ohne Authentifizierung hält kein Geheimnis; leeren Sie das Geheimnis oder wählen Sie eine Art der Authentifizierung.
+No Authentication,Ohne Authentifizierung
 Another request sent this document by the rule at the same moment; try again.,Eine andere Anfrage hat dieses Dokument im selben Augenblick nach der Regel versendet; versuchen Sie es erneut.
 Sent as Recorded,Wie festgehalten gesendet
 What This Attempt Sent,Was dieser Versuch gesendet hat
@@ -209,6 +252,7 @@ Document Type,Dokumenttyp,Dispatch
 Document,Dokument,Dispatch
 Dispatch Rule,Versandregel,Dispatch
 Channel,Kanal,Dispatch
+Dispatch Target,Versandziel,Dispatch
 Origin,Herkunft,Dispatch
 Status,Status,Dispatch
 Queued On,Übergeben am,Dispatch
@@ -267,6 +311,7 @@ Company,Unternehmen,Dispatch Rule
 Also Send Returns,Auch Rückgaben senden,Dispatch Rule
 Channel and Recipients,Kanal und Empfänger,Dispatch Rule
 Channel,Kanal,Dispatch Rule
+Dispatch Target,Versandziel,Dispatch Rule
 Recipients From,Empfänger aus,Dispatch Rule
 Recipient Field,Empfängerfeld,Dispatch Rule
 Fixed Recipients,Feste Empfänger,Dispatch Rule
@@ -284,3 +329,15 @@ The Stored PDF Must Contain an E-Invoice,Das gespeicherte PDF muss eine E-Rechnu
 Wait for the Stored File (Hours),Auf die gespeicherte Datei warten (Stunden),Dispatch Rule
 Send the Stored File from the E-Mail Dialog,Gespeicherte Datei aus dem E-Mail-Dialog senden,Dispatch Rule
 Preset,Vorlage,Dispatch Rule
+Title,Titel,Dispatch Target
+Channel,Kanal,Dispatch Target
+Disabled,Deaktiviert,Dispatch Target
+Endpoint,Endpunkt,Dispatch Target
+Base URL,Basis-URL,Dispatch Target
+Authentication,Authentifizierung,Dispatch Target
+Header Name,Header-Name,Dispatch Target
+Username,Benutzername,Dispatch Target
+Token URL,Token-URL,Dispatch Target
+Client ID,Client-ID,Dispatch Target
+Scope,Scope,Dispatch Target
+Secret,Geheimnis,Dispatch Target

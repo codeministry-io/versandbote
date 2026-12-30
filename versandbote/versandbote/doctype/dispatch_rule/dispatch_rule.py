@@ -16,11 +16,14 @@ RULE_FIELDS = ("name", "title", "document_type", "event", "company", "disabled")
 
 def facts_of(document_type: str, template: str | None = None) -> rules.Facts:
 	meta = frappe.get_meta(document_type)
+	channels = registry.channels()
 	return rules.Facts(
 		fieldtypes={field.fieldname: field.fieldtype for field in meta.fields},
 		submittable=bool(meta.is_submittable),
-		channels=frozenset(registry.channels()),
+		channels=frozenset(channels),
 		template=template_of(template),
+		target_channels=frozenset(name for name, channel in channels.items() if channel.uses_target),
+		targets=dict(frappe.get_all("Dispatch Target", fields=["name", "channel"], as_list=True)),
 	)
 
 

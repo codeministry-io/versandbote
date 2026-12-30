@@ -11,9 +11,24 @@ import frappe
 APP = "versandbote"
 MODULE = "Versandbote"
 BLOCK = "Über Versandbote"
-DOCTYPES = ("Dispatch Rule", "Dispatch", "Dispatch Recipient", "Dispatch Attachment", "Dispatch Attempt")
+DOCTYPES = (
+	"Dispatch Rule",
+	"Dispatch",
+	"Dispatch Recipient",
+	"Dispatch Attachment",
+	"Dispatch Attempt",
+	"Dispatch Target",
+)
 ROLE = "Versandbote Manager"
 SWEEP = "versandbote.dispatching.sweep"
+# The dispatch target the step before the removal makes with a secret, which Frappe keeps outside the table of the
+# DocType and which the removal has to take away with it.
+TARGET_TITLE = "Versandbote CI target"
+
+
+def secrets_of(doctype: str) -> int:
+	"""How many encrypted values of password fields of the DocType the site keeps."""
+	return frappe.db.sql("select count(*) from `__Auth` where doctype = %s", doctype)[0][0]
 
 
 def check_the_site_with_the_app():
@@ -60,7 +75,20 @@ def leave_records_on_the_site():
 			"attached_to_name": dispatch.name,
 		}
 	).insert(ignore_permissions=True)
+	if not frappe.db.exists("Dispatch Target", {"title": TARGET_TITLE}):
+		frappe.get_doc(
+			{
+				"doctype": "Dispatch Target",
+				"title": TARGET_TITLE,
+				"channel": "example_upload",
+				"base_url": "https://archive.example.com",
+				"authentication": "Header Secret",
+				"header_name": "Authorization",
+				"secret": "Token example-ci-0001",
+			}
+		).insert(ignore_permissions=True)
 	frappe.db.commit()  # nosemgrep: frappe-manual-commit -- a step of its own between two bench commands
+	assert secrets_of("Dispatch Target") == 1
 	assert frappe.db.exists("Dispatch", dispatch.name)
 	assert frappe.db.exists("Has Role", {"role": ROLE})
 
@@ -80,6 +108,7 @@ def check_the_site_without_the_app():
 		assert not frappe.db.exists("File", {"attached_to_doctype": doctype}), doctype
 		assert not frappe.db.exists("Version", {"ref_doctype": doctype}), doctype
 	assert not frappe.db.exists("Role", ROLE)
+	assert secrets_of("Dispatch Target") == 0
 	assert not frappe.db.exists("Has Role", {"role": ROLE})
 	assert not frappe.db.exists("Scheduled Job Type", {"method": ["like", "versandbote.%"]})
 
