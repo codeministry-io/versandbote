@@ -183,12 +183,10 @@ def send_again(dispatch: str, reason: str, *, ignore_permissions: bool = False):
 
 
 def mask(value: str | None) -> None:
-	"""Registers a value no error text of the current hand-over may repeat, such as a token a channel's provider
-	handed back; it holds until the hand-over ends."""
-	if value:
-		masked = getattr(frappe.local, "versandbote_masked", None)
-		if masked is None:
-			masked = frappe.local.versandbote_masked = []
+	"""Registers a value no error text of the current hand-over or status check may repeat, such as a token a
+	channel's provider handed back; it holds until that step of the dispatch ends, and is ignored outside one."""
+	masked = getattr(frappe.local, "versandbote_masked", None)
+	if value and masked is not None:
 		masked.append(str(value))
 
 
