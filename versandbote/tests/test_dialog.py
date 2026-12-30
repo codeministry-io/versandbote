@@ -77,8 +77,16 @@ class DialogTest(IntegrationTestCase):
 		)
 		self.assertEqual(len(dispatch.attachments), 1)
 
-	def test_the_print_of_a_draft_goes_out_as_frappe_makes_it(self):
+	def test_a_draft_a_dialog_rule_covers_is_not_sent(self):
 		rule(use_in_email_dialog=1)
+		draft = invoice(submit=False)
+		with self.assertRaises(frappe.ValidationError) as raised:
+			through_frappe(draft)
+		self.assertIn("draft", str(raised.exception))
+		self.assertFalse(frappe.db.exists("Email Queue", {"reference_name": draft.name}))
+
+	def test_the_print_of_a_draft_no_dialog_rule_covers_goes_out_as_frappe_makes_it(self):
+		rule()
 		draft = invoice(submit=False)
 		through_frappe(draft)
 		self.assertTrue(
@@ -199,4 +207,80 @@ class FormTest(IntegrationTestCase):
 		bootinfo = frappe._dict()
 		desk.boot(bootinfo)
 		self.assertIn("Sales Invoice", bootinfo.versandbote_doctypes)
+		self.assertEqual(bootinfo.versandbote_dialog_doctypes, [])
+		rule(title="Dialog", use_in_email_dialog=1, event="Manual")
+		desk.boot(bootinfo)
+		self.assertEqual(bootinfo.versandbote_dialog_doctypes, ["Sales Invoice"])
 		self.assertEqual(bootinfo.versandbote_channel_labels, {"email": "E-Mail"})
+
+
+class DialogStateTest(IntegrationTestCase):
+	"""What the desk asks before it opens the e-mail dialog of a document."""
+
+	def setUp(self):
+		patcher = mock.patch("frappe.enqueue")
+		patcher.start()
+		self.addCleanup(patcher.stop)
+
+	def tearDown(self):
+		frappe.db.rollback()
+		super().tearDown()
+
+	def test_a_document_no_dialog_rule_covers_keeps_frappe_s_dialog(self):
+		rule()
+		document = invoice()
+		self.assertEqual(desk.dialog_state("Sales Invoice", document.name), {"governed": False})
+		cancelled = invoice()
+		rule(title="Dialog", use_in_email_dialog=1, event="Manual")
+		cancelled.cancel()
+		self.assertEqual(desk.dialog_state("Sales Invoice", cancelled.name), {"governed": False})
+
+	def test_a_draft_opens_no_dialog(self):
+		rule(use_in_email_dialog=1)
+		draft = invoice(submit=False)
+		state = desk.dialog_state("Sales Invoice", draft.name)
+		self.assertEqual((state["governed"], state["state"]), (True, "draft"))
+		self.assertIn("made on submit", state["message"])
+
+	def test_a_missing_stored_pdf_opens_no_dialog_and_is_named(self):
+		rule(use_in_email_dialog=1)
+		document = invoice()
+		state = desk.dialog_state("Sales Invoice", document.name)
+		self.assertEqual((state["governed"], state["state"]), (True, "stored_file_missing"))
+		self.assertIn("Invoice PDF", state["message"])
+		self.assertIn("not", state["message"])
+
+	def test_the_dialog_gets_the_stored_pdf_and_the_contact_as_recipient(self):
+		rule(use_in_email_dialog=1)
+		document = invoice()
+		file = store_pdf(document, hybrid_pdf())
+		state = desk.dialog_state("Sales Invoice", document.name)
+		self.assertEqual(
+			(state["governed"], state["state"], state["file"], state["recipients"]),
+			(True, "ready", file.name, [helpers.CONTACT]),
+		)
+
+	def test_the_rule_s_recipients_win_and_the_contact_is_the_fallback(self):
+		rule(
+			use_in_email_dialog=1,
+			recipient_source="Fixed Addresses",
+			recipients="billing-box@example.com",
+		)
+		document = invoice()
+		store_pdf(document, hybrid_pdf())
+		self.assertEqual(
+			desk.dialog_state("Sales Invoice", document.name)["recipients"], ["billing-box@example.com"]
+		)
+		frappe.db.set_value(
+			"Dispatch Rule",
+			{"use_in_email_dialog": 1},
+			{"recipient_source": "Document Field", "recipient_field": "po_no", "recipients": None},
+		)
+		self.assertEqual(desk.dialog_state("Sales Invoice", document.name)["recipients"], [helpers.CONTACT])
+
+	def test_only_who_may_e_mail_the_document_is_told(self):
+		rule(use_in_email_dialog=1)
+		document = invoice()
+		stranger = helpers.make_user("versandbote-dialog-stranger@example.com", ["Projects User"])
+		with helpers.as_user(stranger), self.assertRaises(frappe.PermissionError):
+			desk.dialog_state("Sales Invoice", document.name)
