@@ -9,6 +9,8 @@ from decimal import Decimal
 from typing import ClassVar
 from unittest import TestCase
 
+from jinja2 import Environment
+
 from versandbote.core import access, einvoice, fingerprint, presets, rules, status, texts, waiting, wording
 from versandbote.core.addresses import invalid_emails, lines, split
 from versandbote.tests.pdfs import hybrid_pdf, plain_pdf
@@ -146,10 +148,20 @@ class TextsTest(TestCase):
 		self.assertEqual(texts.render("{{ doc['items'][0].qty }}", self.CONTEXT, html=True), "1")
 
 	def test_an_empty_value_stops_the_sending_unless_the_template_handles_it(self):
-		context = {"doc": texts.frozen({"contact_display": None})}
+		context = {"doc": texts.frozen({"contact_display": None}, "doc")}
 		with self.assertRaises(texts.TextError) as raised:
 			texts.render("<p>Dear {{ doc.contact_display }},</p>", context, html=True)
-		self.assertEqual(raised.exception.code, "text_empty")
+		self.assertEqual(
+			(raised.exception.code, raised.exception.detail), ("text_empty", "doc.contact_display")
+		)
+		with self.assertRaises(texts.TextError) as raised:
+			texts.render("{{ contact_display }}", texts.frozen({"contact_display": None}), html=False)
+		self.assertEqual(raised.exception.detail, "contact_display")
+		with self.assertRaises(texts.TextError) as raised:
+			texts.render("{{ none_value }}", {"none_value": None}, html=False)
+		self.assertEqual(raised.exception.detail, "None")
+		self.assertEqual(texts.render("{{ x == None }}", texts.frozen({"x": None}), html=False), "True")
+		self.assertEqual(texts.render("{{ {x: 1}[None] }}", texts.frozen({"x": None}), html=False), "1")
 		self.assertEqual(
 			texts.render(
 				"<p>Dear {{ doc.contact_display | default('Sir or Madam', true) }},</p>", context, html=True
@@ -258,7 +270,8 @@ class PresetTest(TestCase):
 
 	def test_every_wording_renders_with_the_values_of_an_invoice(self):
 		context = {
-			"doc": texts.frozen({"name": "RE-0001"}),
+			"name": "RE-0001",
+			"doc": texts.frozen({"name": "RE-0001"}, "doc"),
 			"formatted": texts.frozen(
 				{"posting_date": "02.03.2026", "due_date": "16.03.2026", "outstanding_amount": "1.190,00 €"}
 			),
@@ -269,6 +282,17 @@ class PresetTest(TestCase):
 					text = texts.render(values["message"], context | {"payment_wording": value}, html=True)
 					self.assertIn("RE-0001", text)
 					self.assertEqual(texts.render(values["subject"], context, html=False)[-7:], "RE-0001")
+
+	def test_a_lenient_rendering_with_the_form_values_alone_shows_the_text_without_the_wording(self):
+		# Frappe's e-mail dialog renders with a lenient Jinja environment and the form's values at the top level.
+		lenient = Environment(autoescape=True)
+		form = {"name": "RE-0001", "doctype": "Sales Invoice", "email_signature": "", "email_footer": ""}
+		for language, values in presets.TEXTS.items():
+			with self.subTest(language=language):
+				text = lenient.from_string(values["message"]).render(**form)
+				self.assertIn("RE-0001", text)
+				self.assertNotIn("SEPA", text)
+				self.assertEqual(lenient.from_string(values["subject"]).render(**form)[-7:], "RE-0001")
 
 	def test_the_rule_sends_the_stored_pdf_with_its_e_invoice_to_the_contact(self):
 		values = presets.invoice_email_rule("de", "Muster GmbH", "Billing", "")

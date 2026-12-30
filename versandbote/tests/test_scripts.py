@@ -1,7 +1,10 @@
 """The scripts of the desk, read without a bench: they use only the public API of Frappe's forms and dialogs, never
 the internals of the e-mail dialog that a minor release may change."""
 
+import json
 import re
+import shutil
+import subprocess
 from pathlib import Path
 from unittest import TestCase
 
@@ -33,3 +36,35 @@ class ScriptsTest(TestCase):
 			for method in re.findall(r'"versandbote\.desk\.([a-z_]+)"', path.read_text(encoding="utf-8")):
 				with self.subTest(method=method):
 					self.assertRegex(desk, rf"@frappe\.whitelist\([^)]*\)\ndef {method}\(")
+
+
+# Runs the form script with the few parts of the desk it touches stubbed, and prints the note line of a dispatch.
+NOTE_LINE = """
+const vm = require("node:vm");
+const fs = require("node:fs");
+const [path, rule] = process.argv.slice(1);
+const escape = (text) => String(text).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const context = {
+	frappe: { provide: () => {}, utils: { escape_html: escape } },
+	__: (text, args) => (args || []).reduce((out, arg, i) => out.replace(`{${i}}`, arg), text),
+	$: () => ({ on: () => {} }),
+	document: {},
+	versandbote: {},
+};
+vm.runInNewContext(fs.readFileSync(path, "utf8"), context);
+process.stdout.write(context.versandbote.dispatch_line(JSON.parse(rule)));
+"""
+
+
+class NoteTest(TestCase):
+	def test_each_dispatch_in_the_note_is_an_escaped_link_to_it(self):
+		node = shutil.which("node")
+		self.assertIsNotNone(node, "the test runs the form script with node")
+		rule = {"title": 'Invoice <b>"A&B"</b>', "dispatch": "DSP 1/<x>", "status": "Failed"}
+		line = subprocess.run(  # noqa: S603 -- node runs the app's own script with a fixed program
+			[node, "-e", NOTE_LINE, str(FORM), json.dumps(rule)], capture_output=True, text=True, check=True
+		).stdout
+		self.assertEqual(
+			line,
+			'<a href="/app/dispatch/DSP%201%2F%3Cx%3E">Invoice &#60;b&#62;&#34;A&#38;B&#34;&#60;/b&#62;</a>: Failed',
+		)

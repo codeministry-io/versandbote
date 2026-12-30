@@ -12,7 +12,7 @@ from unittest import mock
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from versandbote import api, dispatching, presets
+from versandbote import api, desk, dispatching, presets
 from versandbote.tests import helpers
 from versandbote.tests.helpers import COMPANY, invoice, store_pdf
 from versandbote.tests.pdfs import hybrid_pdf, plain_pdf
@@ -87,7 +87,158 @@ class PresetTest(IntegrationTestCase):
 		store_pdf(document, hybrid_pdf("Another invented invoice"))
 		again = api.send_again(name, "The customer asks for the invoice again.")
 		self.assertEqual(again.status, "Failed")
-		self.assertIn("not the one its first dispatch sent", again.error)
+		self.assertIn("not the one an earlier dispatch handed over", again.error)
+		self.assertEqual(again.stored_field, "invoice_pdf")
+
+	def test_a_stored_pdf_repaired_after_a_failed_dispatch_is_sent(self):
+		self.load()
+		failed = self.send(plain_pdf())
+		self.assertEqual(failed.error, "The stored PDF contains no embedded e-invoice.")
+		store_pdf(frappe.get_doc("Sales Invoice", failed.document_name), hybrid_pdf())
+		self.assertEqual(api.retry(failed.name).status, "Queued")
+
+	def test_the_stored_file_is_fixed_per_field(self):
+		self.load()
+		document = invoice()
+		store_pdf(document, hybrid_pdf())
+		(name,) = frappe.get_all("Dispatch", filters={"document_name": document.name}, pluck="name")
+		dispatching.process(name)
+		handed = frappe.get_doc("Dispatch", name)
+		other = "0" * 64
+		self.assertTrue(dispatching.stored_file_allowed(document, "invoice_pdf", handed.stored_sha256))
+		self.assertFalse(dispatching.stored_file_allowed(document, "invoice_pdf", other))
+		self.assertTrue(dispatching.stored_file_allowed(document, "delivery_note_pdf", other))
+		self.assertTrue(dispatching.stored_file_allowed(document, "invoice_pdf", other, accepted=other))
+		frappe.db.set_value("Dispatch", name, "status", "Failed")
+		self.assertTrue(dispatching.stored_file_allowed(document, "invoice_pdf", other))
+
+	def refused_after_a_swap(self):
+		self.load()
+		document = invoice()
+		store_pdf(document, hybrid_pdf())
+		(name,) = frappe.get_all("Dispatch", filters={"document_name": document.name}, pluck="name")
+		dispatching.process(name)
+		frappe.db.set_value("Dispatch", name, "status", "Sent")
+		store_pdf(document, hybrid_pdf("Another invented invoice"))
+		again = api.send_again(name, "The customer asks for the invoice again.")
+		self.assertEqual(again.status, "Failed")
+		return name, again
+
+	def test_a_manager_accepts_a_new_stored_file_with_a_reason(self):
+		first, again = self.refused_after_a_swap()
+		manager = helpers.make_user(
+			"versandbote-accepting-manager@example.com", ["Versandbote Manager", "Accounts User"]
+		)
+		frappe.db.set_value("Dispatch", again.name, "handovers_started", 2)
+		with helpers.as_user(manager):
+			with self.assertRaises(frappe.ValidationError):
+				desk.accept_stored_file(again.name, " ")
+			self.assertEqual(desk.accept_stored_file(again.name, "The PDF was corrected."), "Queued")
+		accepted = frappe.get_doc("Dispatch", again.name)
+		self.assertEqual(
+			(
+				accepted.previous_sha256,
+				accepted.accepted_sha256,
+				accepted.accepted_by,
+				accepted.accepted_reason,
+			),
+			(
+				frappe.db.get_value("Dispatch", first, "stored_sha256"),
+				accepted.stored_sha256,
+				manager,
+				"The PDF was corrected.",
+			),
+		)
+		self.assertNotEqual(accepted.previous_sha256, accepted.accepted_sha256)
+		self.assertEqual(accepted.handovers_started, 0)
+
+	def test_accepting_a_new_stored_file_needs_a_manager(self):
+		_first, again = self.refused_after_a_swap()
+		clerk = helpers.make_user("versandbote-accepting-clerk@example.com", ["Accounts User"])
+		with helpers.as_user(clerk), self.assertRaises(frappe.PermissionError):
+			desk.accept_stored_file(again.name, "The PDF was corrected.")
+		self.assertFalse(frappe.db.get_value("Dispatch", again.name, "accepted_sha256"))
+
+	def test_a_retry_starts_the_count_of_hand_overs_anew(self):
+		self.load()
+		document = invoice()
+		store_pdf(document, hybrid_pdf())
+		(name,) = frappe.get_all("Dispatch", filters={"document_name": document.name}, pluck="name")
+		frappe.db.set_value("Dispatch", name, "handovers_started", dispatching.INTERRUPTED_HANDOVERS)
+		dispatching.process(name)
+		self.assertEqual(frappe.db.get_value("Dispatch", name, "status"), "Failed")
+		self.assertEqual(api.retry(name).status, "Queued")
+		self.assertEqual(frappe.db.get_value("Dispatch", name, "handovers_started"), 0)
+
+	def test_the_preset_template_renders_in_frappes_e_mail_dialog_without_the_wording(self):
+		self.load()
+		document = invoice(mode=helpers.TRANSFER)
+		for name in ("Versandbote: Rechnung per E-Mail", "Versandbote: Invoice by E-Mail"):
+			with self.subTest(template=name):
+				formatted = frappe.get_doc("Email Template", name).get_formatted_email(document.as_dict())
+				self.assertIn(document.name, formatted["subject"])
+				self.assertIn(document.name, formatted["message"])
+				self.assertNotIn("überweisen", formatted["message"])
+				template = frappe.get_doc("Email Template", name)
+				lenient = frappe.render_template(template.response_html, document.as_dict())
+				self.assertIn(document.name, lenient)
+
+	def test_a_template_written_for_the_dialog_sends_by_a_rule(self):
+		helpers.rule(
+			subject="Invoice {{ name }}", message="<p>{{ name }}</p>{{ email_signature }}{{ email_footer }}"
+		)
+		document = invoice()
+		store_pdf(document, hybrid_pdf())
+		dispatch = self.send_existing(document)
+		self.assertEqual(dispatch.status, "Queued")
+		self.assertEqual(dispatch.subject, f"Invoice {document.name}")
+
+	def test_an_empty_value_names_itself_in_the_reason(self):
+		helpers.rule(message="<p>{{ doc.amended_from }}</p>")
+		document = invoice()
+		store_pdf(document, hybrid_pdf())
+		dispatch = self.send_existing(document)
+		self.assertEqual(dispatch.status, "Failed")
+		self.assertIn("The value doc.amended_from the template puts out is empty", dispatch.error)
+
+	def send_existing(self, document):
+		for name in frappe.get_all("Dispatch", filters={"document_name": document.name}, pluck="name"):
+			dispatching.process(name)
+		return self.dispatch_of(document)
+
+	def test_a_versandbote_manager_without_accounting_roles_gets_the_wording_of_direct_debit(self):
+		self.load()
+		manager = helpers.make_user("versandbote-manager-only@example.com", ["Versandbote Manager"])
+
+		def gated(mode):
+			frappe.has_permission("Mode of Payment", "read", throw=True)
+			return True
+
+		get_attr = frappe.get_attr
+		for function in (gated, None):
+			with self.subTest(function=function and function.__name__):
+
+				def attr(path, function=function):
+					if path != dispatching.DIRECT_DEBIT_FUNCTION:
+						return get_attr(path)
+					if function is None:
+						raise AttributeError(path)
+					return function
+
+				document = invoice(mode=helpers.DIRECT_DEBIT, mandate="MANDATE-0004")
+				store_pdf(document, hybrid_pdf())
+				(name,) = frappe.get_all("Dispatch", filters={"document_name": document.name}, pluck="name")
+				with (
+					mock.patch.object(dispatching, "forderungsbote_installed", return_value=True),
+					mock.patch.object(dispatching.frappe, "get_attr", side_effect=attr),
+					helpers.as_user(manager),
+				):
+					frappe.local.message_log = []
+					dispatching.process(name)
+					self.assertEqual(frappe.local.message_log, [])
+				dispatch = self.dispatch_of(document)
+				self.assertEqual(dispatch.status, "Queued")
+				self.assertIn("SEPA-Lastschrift", dispatch.message)
 
 	def test_a_hand_over_that_never_finishes_fails_the_dispatch_after_three_starts(self):
 		self.load()
