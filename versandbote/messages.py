@@ -136,6 +136,14 @@ EMAIL_LABEL = "E-Mail"
 
 DISPATCH_WRITTEN_BY_APP = "Only Versandbote writes a dispatch."
 DISPATCH_NOT_DELETED = "A dispatch is a record and is never deleted."
+DIALOG_DRAFT = (
+	"A draft is not sent: the PDF of record, with its embedded e-invoice, is made when the document is submitted. "
+	"Submit it first."
+)
+DIALOG_STORED_FILE_MISSING = (
+	"The stored file in the field {0} is missing, so this document is not sent: wait until the PDF of record is "
+	"attached, or ask who keeps the site."
+)
 QUEUE_STOPPED = "The e-mail queue entry was stopped before it was sent to: {0}."
 SUBMIT_NEXT_TO_ON_REQUEST = (
 	"Another rule sends these documents on request; this rule sends each of them by itself on submit as well, also "
@@ -160,6 +168,8 @@ TEXTS = (
 	DISPATCH_NOT_DELETED,
 	RETRY_ONLY_FAILED,
 	QUEUE_STOPPED,
+	DIALOG_DRAFT,
+	DIALOG_STORED_FILE_MISSING,
 	SUBMIT_NEXT_TO_ON_REQUEST,
 	MANAGERS_ONLY,
 	UNINSTALL_REFUSED,

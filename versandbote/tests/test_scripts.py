@@ -11,7 +11,10 @@ from unittest import TestCase
 APP = Path(__file__).resolve().parents[1]
 FORM = APP / "public" / "js" / "versandbote.js"
 # Internals of Frappe's e-mail dialog (frappe/public/js/frappe/views/communication.js) and of the form.
-INTERNALS = ("CommunicationComposer", "selected_attachments", "email_doc", "data-file-name", "cscript")
+INTERNALS = ("email_doc", "data-file-name", "cscript", "compose_mail")
+# The one part of Frappe's e-mail dialog the form script uses, wrapped in one place: its constructor and the
+# options it takes, since Frappe offers no hook before the dialog opens.
+COMPOSER_PARTS = ("CommunicationComposer", "selected_attachments")
 
 
 class ScriptsTest(TestCase):
@@ -21,12 +24,24 @@ class ScriptsTest(TestCase):
 				source = path.read_text(encoding="utf-8")
 				self.assertEqual([name for name in INTERNALS if name in source], [])
 
+	def test_only_the_form_script_touches_the_constructor_of_the_dialog(self):
+		for path in APP.rglob("*.js"):
+			source = path.read_text(encoding="utf-8")
+			with self.subTest(script=str(path.relative_to(APP))):
+				used = [name for name in COMPOSER_PARTS if name in source]
+				self.assertEqual(used, list(COMPOSER_PARTS) if path == FORM else [])
+
 	def test_the_form_script_listens_to_the_refresh_of_every_form_and_calls_only_the_app(self):
 		source = FORM.read_text(encoding="utf-8")
 		self.assertIn('$(document).on("form-refresh"', source)
 		self.assertEqual(
 			sorted(set(re.findall(r'"(versandbote\.[a-z_.]+)"', source))),
-			["versandbote.desk.retry", "versandbote.desk.rules_for", "versandbote.desk.send_by_rule"],
+			[
+				"versandbote.desk.dialog_state",
+				"versandbote.desk.retry",
+				"versandbote.desk.rules_for",
+				"versandbote.desk.send_by_rule",
+			],
 		)
 		self.assertIn("frappe.boot.versandbote_doctypes", source)
 

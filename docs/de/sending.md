@@ -1,4 +1,4 @@
-<!-- translated from docs/en/sending.md sha256 4e0506640be75dd9ea8a8c089acb26fd58983ae7e1fe8283cb6a121197b8aceb -->
+<!-- translated from docs/en/sending.md sha256 bb2f3474392e71c8114c86f93d38631ba8573684505288a67deaa7d5137bfa52 -->
 # Versand
 
 [English](../en/sending.md)
@@ -127,9 +127,17 @@ ERPNext übernimmt die Kontakt-E-Mail der Rechnung in eine daraus erstellte Mahn
 
 ## Der E-Mail-Dialog
 
-Hat eine aktive Regel des Dokumenttyps **Gespeicherte Datei aus dem E-Mail-Dialog senden**, gilt sie für das Dokument und ist das Dokument gebucht oder von einem Typ, der sich nicht buchen lässt, sendet der E-Mail-Dialog des Desks die gespeicherte Datei dieser Regel statt des Ausdrucks, den er anhängen würde, und hält einen Versand mit der Herkunft E-Mail-Dialog fest; das Formular des Dokuments sagt das über seinen Feldern. Solange die gespeicherte Datei nicht da ist oder wenn sie nicht die Datei ist, die der erste Versand des Dokuments gesendet hat, lehnt der Dialog das Senden ab, damit nie ein frischer Ausdruck ohne die eingebettete E-Rechnung an ihrer Stelle hinausgeht. Der Ausdruck eines Entwurfs geht hinaus, wie Frappe ihn erzeugt, und ein Dialog, der keinen Ausdruck sendet, bleibt, wie er ist; Frappes eigene Prüfung des Rechts, das Dokument per E-Mail zu senden, kommt zuerst. Ein solcher Versand, auf Anfrage erneut gesendet, geht an dieselben Empfänger mit dem, was die Person geschrieben hat. Wer im Dialog die E-Mail-Vorlage der Regel wählt, erhält dieselbe Textquelle wie die Regel.
+Hat eine aktive Regel des Dokumenttyps **Gespeicherte Datei aus dem E-Mail-Dialog senden** und gilt sie für das Dokument, ist der E-Mail-Dialog des Desks für dieses Dokument der von Versandbote, ob er aus dem Menü des Formulars oder über die Schaltfläche Neue E-Mail der Zeitleiste geöffnet wird:
 
-Der Dialog selbst ist unverändert: Frappe bietet keinen stabilen Weg, darin einen Anhang vorzuwählen, deshalb ändert die App auf dem Server, was der Dialog sendet, über den Hook `override_whitelisted_methods` an der Methode des Dialogs ([Schnittstellen](interfaces.md#der-e-mail-dialog)). Das umfasst den E-Mail-Dialog des Desks und jeden anderen Aufrufer dieser Methode über HTTP. Es umfasst nicht die Benachrichtigung von Frappe, die automatische Wiederholung und Python-Code, der die E-Mail-Funktionen von Frappe direkt aufruft: Sie senden, was in ihnen eingerichtet ist.
+- **Ein gebuchtes Dokument** oder eines, dessen Typ sich nicht buchen lässt, öffnet den Dialog mit der gespeicherten Datei der Regel angehängt und ausgewählt und ohne den Ausdruck, den Frappe anhängen würde; der Empfänger ist mit den Empfängern der Regel vorbelegt (ihren festen Adressen, ihrem Feld des Dokuments oder dem Kontakt des Dokuments) und, wo diese keinen ergeben, mit der Kontakt-E-Mail des Dokuments.
+- **Ein Entwurf** öffnet keinen Dialog: Eine Meldung sagt, dass ein Entwurf nicht versendet wird und dass das maßgebliche PDF mit seiner eingebetteten E-Rechnung beim Buchen entsteht.
+- **Ein gebuchtes Dokument, dessen gespeicherte Datei fehlt**, öffnet keinen Dialog: Eine Meldung nennt das Feld der fehlenden Datei und sagt, dass das Dokument nicht versendet wird. Dasselbe gilt, wenn die Datei nicht die ist, die ein früherer Versand übergeben hat.
+
+Auf dem Server gilt dasselbe für jeden Aufrufer der Methode des Dialogs: Ein Ausdruck wird durch die gespeicherte Datei ersetzt, ein Entwurf abgelehnt und eine fehlende oder geänderte gespeicherte Datei abgelehnt, damit nie ein frischer Ausdruck ohne die eingebettete E-Rechnung an ihrer Stelle hinausgeht. Ein Versand hinterlässt einen Versand mit der Herkunft E-Mail-Dialog; das Formular des Dokuments sagt das über seinen Feldern; Frappes eigene Prüfung des Rechts, das Dokument per E-Mail zu senden, kommt zuerst. Ein solcher Versand, auf Anfrage erneut gesendet, geht an dieselben Empfänger mit dem, was die Person geschrieben hat. Wer im Dialog die E-Mail-Vorlage der Regel wählt, erhält dieselbe Textquelle wie die Regel.
+
+Das Antworten auf eine bestehende Kommunikation und ihr Weiterleiten behalten Frappes eigenen Dialog, ebenso jedes Dokument, für das keine solche Regel gilt, auch ein storniertes.
+
+Frappe bietet keinen Hook, bevor sich sein E-Mail-Dialog öffnet, deshalb umhüllt das Desk-Skript der App den einen Konstruktor, den beide Schaltflächen nutzen, `frappe.views.CommunicationComposer`, und übergibt Frappes eigene Optionen für den Anhang (`attach_document_print`, `selected_attachments`) und die Empfänger; ohne diesen Konstruktor wird nichts umhüllt. Die Serverseite geht über den Hook `override_whitelisted_methods` an der Methode des Dialogs ([Schnittstellen](interfaces.md#der-e-mail-dialog)). Keines davon umfasst die Benachrichtigung von Frappe, die automatische Wiederholung oder Python-Code, der die E-Mail-Funktionen von Frappe direkt aufruft: Sie senden, was in ihnen eingerichtet ist.
 
 ## Nach Regel senden
 

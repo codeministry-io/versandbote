@@ -284,6 +284,9 @@ The e-mail queue entry was stopped before it was sent to: {0}.,"Der Eintrag der 
 "Another rule sends these documents on request; this rule sends each of them by itself on submit as well, also where another app decides that they go out only after a confirmation.","Eine andere Regel versendet diese Dokumente auf Anfrage; diese Regel versendet jedes von ihnen zusätzlich von selbst beim Buchen, auch wo eine andere App entscheidet, dass sie erst nach einer Bestätigung hinausgehen."
 There is no such document type or document.,Diesen Dokumenttyp oder dieses Dokument gibt es nicht.
 You may not send this document by e-mail.,Sie dürfen dieses Dokument nicht per E-Mail senden.
+"A draft is not sent: the PDF of record, with its embedded e-invoice, is made when the document is submitted. Submit it first.",Ein Entwurf wird nicht versendet: Das maßgebliche PDF mit seiner eingebetteten E-Rechnung entsteht beim Buchen des Dokuments. Buchen Sie es zuerst.
+"The stored file in the field {0} is missing, so this document is not sent: wait until the PDF of record is attached, or ask who keeps the site.","Die gespeicherte Datei im Feld {0} fehlt, deshalb wird dieses Dokument nicht versendet: Warten Sie, bis das maßgebliche PDF angehängt ist, oder fragen Sie, wer die Site betreut."
+The E-Mail Is Not Opened,Die E-Mail wird nicht geöffnet
 Document Type,Dokumenttyp,Dispatch
 Document,Dokument,Dispatch
 Dispatch Rule,Versandregel,Dispatch

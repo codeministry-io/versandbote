@@ -5,7 +5,7 @@ Versandbote Manager or a System Manager who may e-mail the document; another app
 import frappe
 from frappe import _
 
-from versandbote import api, dispatching, messages, presets
+from versandbote import api, dialog, dispatching, messages, presets
 from versandbote.channels import registry
 from versandbote.core import fingerprint, rules
 from versandbote.core import status as dispatch_status
@@ -70,6 +70,13 @@ def accept_stored_file(dispatch: str, reason: str) -> str:
 	return api.retry(dispatch).status
 
 
+@frappe.whitelist()
+def dialog_state(doctype: str, name: str) -> dict:
+	"""Asked by the desk before it opens the e-mail dialog of a document (dialog.dialog_state)."""
+	frappe.has_permission(doctype, "email", name, throw=True)
+	return dialog.dialog_state(doctype, name)
+
+
 BROKEN_CHANNEL_LOGGED = "versandbote:broken_channel_logged"
 
 
@@ -78,6 +85,13 @@ def boot(bootinfo) -> None:
 	translated label of each channel, which the desk shows in place of its name."""
 	bootinfo.versandbote_doctypes = sorted(
 		set(frappe.get_all("Dispatch Rule", filters={"disabled": 0}, pluck="document_type"))
+	)
+	bootinfo.versandbote_dialog_doctypes = sorted(
+		set(
+			frappe.get_all(
+				"Dispatch Rule", filters={"disabled": 0, "use_in_email_dialog": 1}, pluck="document_type"
+			)
+		)
 	)
 	try:
 		labels = {name: _(channel.label) for name, channel in registry.channels().items()}
