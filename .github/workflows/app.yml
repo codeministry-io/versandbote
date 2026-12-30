@@ -176,7 +176,7 @@ jobs:
         # fields the site tests made in its place go first, as a real site never has both.
         working-directory: /home/runner/frappe-bench
         env:
-          FORDERUNGSBOTE_COMMIT: 58df1833c3f9ccb966fa33f11b6f48b76f2179e8
+          FORDERUNGSBOTE_COMMIT: a73a891e393364a5fac61577e7861be5cbf2c56d
           VERSANDBOTE_WITH_FORDERUNGSBOTE: '1'
         run: |
           bench get-app --branch main https://github.com/encircle360-oss/forderungsbote
