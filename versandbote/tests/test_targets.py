@@ -141,10 +141,11 @@ class FormsTest(TestCase):
 				"pass%2F0%20%221%22",
 				"pass%2F0+%221%22",
 				'pass/0 \\"1\\"',
+				'pass\\/0 \\"1\\"',
 				base64.b64encode(b'muster:pass/0 "1"').decode(),
 			],
 		)
-		self.assertEqual(forms_of("token-0001"), ["token-0001"] * 4)
+		self.assertEqual(forms_of("token-0001"), ["token-0001"] * 5)
 		self.assertEqual(forms_of(""), [])
 
 
