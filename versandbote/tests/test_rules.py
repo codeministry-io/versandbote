@@ -179,7 +179,69 @@ class RuleProblemsTest(TestCase):
 		for target in (None, "t"):
 			codes |= set(rules.problems(RULE | {"target": target}, with_targets))
 		codes |= set(rules.problems(RULE | {"target": "t"}, FACTS))
+		codes |= set(rules.problems(RULE | {"templates": [{"language": "de"}, {"language": "de"}]}, FACTS))
+		for row in LINKED_ROWS:
+			codes.add(rules.linked_problem(row, DUNNING_FIELDS, CHILD_FIELDS, LINKED_FIELDS))
+		codes.discard(None)
 		self.assertEqual(sorted(codes), sorted(messages.RULE_PROBLEMS))
+
+
+DUNNING_FIELDS = {"overdue_payments": ("Table", "Overdue Payment"), "customer": ("Link", "Customer")}
+CHILD_FIELDS = {
+	"Overdue Payment": {"sales_invoice": ("Link", "Sales Invoice"), "description": ("Small Text", None)}
+}
+LINKED_FIELDS = {"Sales Invoice": {"invoice_pdf": "Attach", "remarks": "Small Text"}, "Customer": {}}
+INVOICE_COPY = {
+	"table_field": "overdue_payments",
+	"link_field": "sales_invoice",
+	"source": rules.STORED_FILE,
+	"file_field": "invoice_pdf",
+}
+LINKED_ROWS = (
+	INVOICE_COPY | {"table_field": "customer"},
+	INVOICE_COPY | {"link_field": "description"},
+	INVOICE_COPY | {"source": "Something"},
+	INVOICE_COPY | {"file_field": "remarks"},
+)
+
+
+class LinkedAttachmentTest(TestCase):
+	def test_a_link_field_of_a_table_or_of_the_document_with_its_source(self):
+		check = lambda row: rules.linked_problem(row, DUNNING_FIELDS, CHILD_FIELDS, LINKED_FIELDS)  # noqa: E731
+		self.assertIsNone(check(INVOICE_COPY))
+		self.assertIsNone(check(INVOICE_COPY | {"source": rules.PRINT_FORMAT, "file_field": None}))
+		self.assertIsNone(check({"link_field": "customer", "source": rules.PRINT_FORMAT}))
+		self.assertEqual(
+			[check(row) for row in LINKED_ROWS],
+			[
+				"linked_table_invalid",
+				"linked_field_invalid",
+				"linked_source_invalid",
+				"linked_file_field_invalid",
+			],
+		)
+		self.assertEqual(
+			check({"link_field": "customer", "source": rules.STORED_FILE, "file_field": "x"}),
+			"linked_file_field_invalid",
+		)
+
+	def test_each_language_once_and_each_template_checked_like_the_default(self):
+		facts = rules.Facts(
+			FACTS.fieldtypes,
+			True,
+			FACTS.channels,
+			template=FACTS.template,
+			language_templates={"Englisch": FACTS.template | {"use_html": False}, "Deutsch": FACTS.template},
+		)
+		rows = [
+			{"language": "en", "email_template": "Englisch"},
+			{"language": "de", "email_template": "Deutsch"},
+		]
+		self.assertEqual(rules.problems(RULE | {"templates": rows}, facts), ["template_not_html"])
+		self.assertEqual(rules.problems(RULE | {"templates": rows[1:]}, facts), [])
+		self.assertEqual(
+			rules.problems(RULE | {"templates": [rows[1], rows[1]]}, facts), ["template_language_twice"]
+		)
 
 
 class OverlapTest(TestCase):

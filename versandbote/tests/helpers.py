@@ -255,6 +255,7 @@ def invoice(
 			"plc_conversion_rate": 1,
 			"ignore_pricing_rule": 1,
 			"contact_email": contact,
+			"language": "de",
 			"items": [{"item_code": ITEM, "qty": 1, "rate": rate}],
 			"payment_schedule": [
 				{

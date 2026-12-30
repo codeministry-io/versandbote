@@ -13,6 +13,8 @@ MODULE = "Versandbote"
 BLOCK = "Über Versandbote"
 DOCTYPES = (
 	"Dispatch Rule",
+	"Dispatch Rule Template",
+	"Dispatch Rule Linked Attachment",
 	"Dispatch",
 	"Dispatch Recipient",
 	"Dispatch Attachment",

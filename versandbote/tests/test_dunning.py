@@ -9,7 +9,7 @@ from unittest import mock
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from versandbote import api, desk, presets
+from versandbote import api, desk, dispatching, presets
 from versandbote.tests import helpers
 from versandbote.tests.helpers import COMPANY, OTHER_COMPANY, dunning, invoice, store_pdf
 from versandbote.tests.pdfs import hybrid_pdf, plain_pdf
@@ -121,7 +121,7 @@ class DunningTest(IntegrationTestCase):
 		self.assertFalse(frappe.db.exists("Dispatch", {"document_type": "Dunning"}))
 
 	def test_check_rule_reports_a_stored_file_that_is_missing_and_a_rule_that_does_not_hold(self):
-		stored = helpers.rule()
+		stored = helpers.rule(event="Manual")
 		bill = invoice()
 		self.assertEqual(api.check_rule(stored.name, "Sales Invoice", bill.name), "stored_file_missing")
 		other = invoice(company=OTHER_COMPANY)
@@ -201,3 +201,200 @@ class DunningTest(IntegrationTestCase):
 		described = api.describe()
 		self.assertEqual((described["app"], described["interface"]), ("versandbote", 1))
 		self.assertIn("check_rule", described["functions"])
+
+
+def two_invoice_dunning(first, second, *, language: str | None = None):
+	"""A submitted Dunning with the overdue rows of two invoices of the customer."""
+	from erpnext.accounts.doctype.sales_invoice.sales_invoice import create_dunning
+
+	made = create_dunning(first.name, ignore_permissions=True)
+	for row in create_dunning(second.name, ignore_permissions=True).overdue_payments:
+		made.append("overdue_payments", row.as_dict(no_default_fields=True))
+	made.posting_date = helpers.DUNNING_DATE
+	if language:
+		made.language = language
+	made.insert(ignore_permissions=True)
+	made.submit()
+	return made
+
+
+class RulesOnRequestTest(IntegrationTestCase):
+	def setUp(self):
+		patcher = mock.patch("frappe.enqueue")
+		patcher.start()
+		self.addCleanup(patcher.stop)
+
+	def tearDown(self):
+		frappe.db.rollback()
+		super().tearDown()
+
+	def test_a_rule_that_sends_by_itself_is_neither_offered_nor_passes_the_check(self):
+		rule = presets.load("dunning_email", "de", COMPANY, helpers.ACCOUNT)["rule"]
+		by_itself = helpers.rule(
+			title="Dunning on submit",
+			document_type="Dunning",
+			email_template="Versandbote: Mahnung per E-Mail",
+			attachment_source="Print Format",
+		)
+		self.assertEqual(api.dunning_rules(), [rule])
+		self.assertEqual(api.check_rule(by_itself.name, "Dunning"), "rule_sends_by_itself")
+		self.assertEqual(
+			api.check_rule(helpers.rule(title="Invoice").name, "Sales Invoice"), "rule_sends_by_itself"
+		)
+
+
+class LinkedAttachmentsTest(IntegrationTestCase):
+	def setUp(self):
+		patcher = mock.patch("frappe.enqueue")
+		patcher.start()
+		self.addCleanup(patcher.stop)
+		self.rule = frappe.get_doc(
+			"Dispatch Rule", presets.load("dunning_email", "de", COMPANY, helpers.ACCOUNT)["rule"]
+		)
+
+	def tearDown(self):
+		frappe.db.rollback()
+		super().tearDown()
+
+	def switch_on(self, **values):
+		(row,) = self.rule.linked_attachments
+		row.update({"enabled": 1, **values})
+		self.rule.save()
+
+	def test_the_preset_offers_the_invoices_switched_off(self):
+		(row,) = self.rule.linked_attachments
+		self.assertEqual(
+			(row.enabled, row.table_field, row.link_field, row.source, row.file_field),
+			(0, "overdue_payments", "sales_invoice", "Stored File from Field", "invoice_pdf"),
+		)
+		document = two_invoice_dunning(invoice(), invoice())
+		self.assertEqual(len(api.send("Dunning", document.name, rule=self.rule.name).attachments), 1)
+
+	def test_the_prints_of_two_invoices_go_with_the_dunning(self):
+		self.switch_on(source="Print Format", file_field=None, print_format=helpers.PRINT_FORMAT)
+		first, second = invoice(), invoice()
+		document = two_invoice_dunning(first, second)
+		sent = api.send("Dunning", document.name, rule=self.rule.name)
+		self.assertEqual(sent.status, "Queued")
+		self.assertEqual(
+			[row.file_name for row in sent.attachments],
+			[f"{document.name}.pdf", f"{first.name}.pdf", f"{second.name}.pdf"],
+		)
+		self.assertEqual(len({row.sha256 for row in sent.attachments}), 3)
+
+	def test_the_stored_pdfs_of_two_invoices_with_their_e_invoices(self):
+		self.switch_on(require_einvoice=1)
+		first, second = invoice(), invoice()
+		store_pdf(first, hybrid_pdf("First invented invoice"))
+		document = two_invoice_dunning(first, second)
+		self.assertEqual(api.check_rule(self.rule.name, "Dunning", document.name), "stored_file_missing")
+		waiting = api.send("Dunning", document.name, rule=self.rule.name)
+		self.assertEqual(waiting.status, "Waiting")
+		store_pdf(second, plain_pdf())
+		dispatching.process(waiting.name)
+		self.assertEqual(
+			frappe.db.get_value("Dispatch", waiting.name, "error"),
+			"The stored PDF contains no embedded e-invoice.",
+		)
+		store_pdf(second, hybrid_pdf("Second invented invoice"))
+		self.assertIsNone(api.check_rule(self.rule.name, "Dunning", document.name))
+		sent = api.retry(waiting.name)
+		self.assertEqual((sent.status, len(sent.attachments)), ("Queued", 3))
+
+	def test_a_stored_pdf_of_an_invoice_must_be_the_one_its_own_dispatch_handed_over(self):
+		self.switch_on()
+		helpers.rule(title="Invoice on submit")
+		first = invoice()
+		store_pdf(first, hybrid_pdf("First invented invoice"))
+		(own,) = frappe.get_all("Dispatch", filters={"document_name": first.name}, pluck="name")
+		dispatching.process(own)
+		self.assertEqual(frappe.db.get_value("Dispatch", own, "status"), "Queued")
+		store_pdf(first, hybrid_pdf("Another invented invoice"))
+		document = two_invoice_dunning(first, invoice(contact=helpers.CONTACT))
+		sent = api.send("Dunning", document.name, rule=self.rule.name)
+		self.assertEqual(sent.status, "Failed")
+		self.assertIn("not the one an earlier dispatch handed over", sent.error)
+
+	def test_a_dunning_in_english_gets_the_english_template(self):
+		document = two_invoice_dunning(invoice(), invoice(), language="en")
+		sent = api.send("Dunning", document.name, rule=self.rule.name)
+		self.assertEqual(sent.email_template, "Versandbote: Dunning by E-Mail")
+		self.assertTrue(sent.subject.startswith("Outstanding invoices"))
+		german = two_invoice_dunning(invoice(), invoice(), language="de")
+		self.assertEqual(
+			api.send("Dunning", german.name, rule=self.rule.name).email_template,
+			"Versandbote: Mahnung per E-Mail",
+		)
+
+
+class DispatchesTest(IntegrationTestCase):
+	def setUp(self):
+		patcher = mock.patch("frappe.enqueue")
+		patcher.start()
+		self.addCleanup(patcher.stop)
+
+	def tearDown(self):
+		frappe.db.rollback()
+		super().tearDown()
+
+	def test_the_dispatches_of_a_document_newest_first_for_who_may_read_it(self):
+		rule = presets.load("dunning_email", "de", COMPANY, helpers.ACCOUNT)["rule"]
+		document = dunning(invoice())
+		self.assertEqual(api.dispatches("Dunning", document.name), [])
+		first = api.send("Dunning", document.name, rule=rule)
+		frappe.db.set_value("Dispatch", first.name, "status", "Sent")
+		again = api.send_again(first.name, "The customer asks for the letter again.")
+		found = api.dispatches("Dunning", document.name)
+		self.assertEqual(
+			[(row["name"], row["status"]) for row in found],
+			[(again.name, again.status), (first.name, "Sent")],
+		)
+		self.assertEqual((found[1]["rule"], found[1]["origin"], found[1]["channel"]), (rule, "Rule", "email"))
+		self.assertTrue(found[0]["modified"])
+		stranger = helpers.make_user("versandbote-stranger@example.com", ["Projects User"])
+		with helpers.as_user(stranger):
+			with self.assertRaises(frappe.PermissionError):
+				api.dispatches("Dunning", document.name)
+			self.assertEqual(len(api.dispatches("Dunning", document.name, ignore_permissions=True)), 2)
+
+
+class CancelTest(IntegrationTestCase):
+	def setUp(self):
+		patcher = mock.patch("frappe.enqueue")
+		patcher.start()
+		self.addCleanup(patcher.stop)
+
+	def tearDown(self):
+		frappe.db.rollback()
+		super().tearDown()
+
+	def test_cancelling_stops_the_queued_e_mail_and_ends_the_dispatch(self):
+		rule = presets.load("dunning_email", "de", COMPANY, helpers.ACCOUNT)["rule"]
+		document = dunning(invoice())
+		sent = api.send("Dunning", document.name, rule=rule)
+		queue = sent.attempts[-1].reference_name
+		self.assertEqual(frappe.db.get_value("Email Queue", queue, "status"), "Not Sent")
+		document.reload()
+		document.cancel()
+		self.assertEqual(
+			frappe.db.get_value("Dispatch", sent.name, ["status", "error"]),
+			("Not Sent", "The document is cancelled."),
+		)
+		self.assertEqual(frappe.db.get_value("Email Queue", queue, "status"), "Error")
+
+	def test_cancelling_ends_a_waiting_dispatch_and_leaves_a_sent_one(self):
+		helpers.rule()
+		waiting = invoice()
+		(name,) = frappe.get_all("Dispatch", filters={"document_name": waiting.name}, pluck="name")
+		waiting.reload()
+		waiting.cancel()
+		self.assertEqual(frappe.db.get_value("Dispatch", name, "status"), "Not Sent")
+		sent_invoice = invoice()
+		store_pdf(sent_invoice)
+		(sent,) = frappe.get_all("Dispatch", filters={"document_name": sent_invoice.name}, pluck="name")
+		dispatching.process(sent)
+		queue = frappe.get_doc("Dispatch", sent).attempts[-1].reference_name
+		frappe.db.set_value("Email Queue", queue, "status", "Sent")
+		sent_invoice.reload()
+		sent_invoice.cancel()
+		self.assertEqual(frappe.db.get_value("Dispatch", sent, "status"), "Queued")

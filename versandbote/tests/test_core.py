@@ -331,6 +331,28 @@ class PresetTest(TestCase):
 		)
 		self.assertNotIn("print_format", values)
 		self.assertEqual(values["email_template"], presets.dunning_template_name("de"))
+		self.assertEqual(
+			[(row["language"], row["email_template"]) for row in values["templates"]],
+			[("de", "Versandbote: Mahnung per E-Mail"), ("en", "Versandbote: Dunning by E-Mail")],
+		)
+		(copy,) = values["linked_attachments"]
+		self.assertEqual((copy["enabled"], copy["source"]), (0, "Print Format"))
+		stored = presets.dunning_email_rule("de", "Muster GmbH", "Billing", "", True)["linked_attachments"][0]
+		self.assertEqual(
+			(
+				stored["enabled"],
+				stored["table_field"],
+				stored["link_field"],
+				stored["source"],
+				stored["file_field"],
+			),
+			(0, "overdue_payments", "sales_invoice", "Stored File from Field", "invoice_pdf"),
+		)
+		invoice_rule = presets.invoice_email_rule("en", "Muster GmbH", "Billing", "")
+		self.assertEqual(
+			[row["email_template"] for row in invoice_rule["templates"]],
+			["Versandbote: Rechnung per E-Mail", "Versandbote: Invoice by E-Mail"],
+		)
 		for language in presets.LANGUAGES:
 			template = presets.dunning_email_template(language)
 			self.assertEqual((template["use_html"], template["reference_doctype"]), (1, "Dunning"))

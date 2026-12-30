@@ -100,12 +100,15 @@ class HooksTest(TestCase):
 		self.assertEqual(hooks.after_uninstall, ["versandbote.install.after_uninstall"])
 
 	def test_the_submit_of_any_document_records_the_dispatches_of_its_rules(self):
-		"""One hook on the submit, never one before it, so that nothing of Versandbote can stop a submit; and the
-		file that brings a stored file."""
+		"""One hook on the submit and one on the cancel, never one before either, so that nothing of Versandbote can
+		stop a submit or a cancel; and the file that brings a stored file."""
 		self.assertEqual(
 			hooks.doc_events,
 			{
-				"*": {"on_submit": "versandbote.dispatching.on_submit"},
+				"*": {
+					"on_submit": "versandbote.dispatching.on_submit",
+					"on_cancel": "versandbote.dispatching.on_cancel",
+				},
 				"File": {"after_insert": "versandbote.dispatching.on_file_inserted"},
 			},
 		)
@@ -144,6 +147,8 @@ class HooksTest(TestCase):
 				"dispatch_attempt",
 				"dispatch_recipient",
 				"dispatch_rule",
+				"dispatch_rule_linked_attachment",
+				"dispatch_rule_template",
 				"dispatch_target",
 			],
 		)
