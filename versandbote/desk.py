@@ -77,9 +77,9 @@ def rules_for(doctype: str, name: str) -> list[dict]:
 	document.check_permission("read")
 	if dispatching.end_reason(document, None):
 		return []
-	may_send_again = bool(set(MANAGERS) & set(frappe.get_roles())) and frappe.has_permission(
-		doctype, "email", name
-	)
+	may_send_again = False
+	if set(MANAGERS) & set(frappe.get_roles()) and frappe.has_permission(doctype, "email", name):
+		may_send_again = True
 	found = []
 	for rule_name in frappe.get_all(
 		"Dispatch Rule", filters={"document_type": doctype, "disabled": 0}, pluck="name", order_by="title asc"
