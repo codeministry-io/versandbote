@@ -77,13 +77,23 @@ class DialogTest(IntegrationTestCase):
 		)
 		self.assertEqual(len(dispatch.attachments), 1)
 
-	def test_a_draft_a_dialog_rule_covers_is_not_sent(self):
+	def test_a_draft_a_dialog_rule_covers_is_not_sent_with_a_print_or_its_stored_file(self):
 		rule(use_in_email_dialog=1)
 		draft = invoice(submit=False)
 		with self.assertRaises(frappe.ValidationError) as raised:
 			through_frappe(draft)
 		self.assertIn("draft", str(raised.exception))
+		stored = store_pdf(draft, hybrid_pdf())
+		with self.assertRaises(frappe.ValidationError):
+			through_frappe(draft, print_format=None, attachments=json.dumps([stored.name]))
 		self.assertFalse(frappe.db.exists("Email Queue", {"reference_name": draft.name}))
+
+	def test_a_plain_note_about_a_covered_draft_goes_out(self):
+		rule(use_in_email_dialog=1)
+		draft = invoice(submit=False)
+		through_frappe(draft, print_format=None, content="<p>Please look at this draft.</p>")
+		self.assertTrue(frappe.db.exists("Email Queue", {"reference_name": draft.name}))
+		self.assertEqual(queued_attachments(draft), [])
 
 	def test_the_print_of_a_draft_no_dialog_rule_covers_goes_out_as_frappe_makes_it(self):
 		rule()
@@ -277,6 +287,57 @@ class DialogStateTest(IntegrationTestCase):
 			{"recipient_source": "Document Field", "recipient_field": "po_no", "recipients": None},
 		)
 		self.assertEqual(desk.dialog_state("Sales Invoice", document.name)["recipients"], [helpers.CONTACT])
+
+	def test_an_unknown_channel_gives_a_state_the_dialog_shows(self):
+		rule(use_in_email_dialog=1)
+		document = invoice()
+		store_pdf(document, hybrid_pdf())
+		frappe.db.set_value("Dispatch Rule", {"use_in_email_dialog": 1}, "channel", "fax")
+		state = desk.dialog_state("Sales Invoice", document.name)
+		self.assertEqual((state["governed"], state["state"]), (True, "channel_unknown"))
+		self.assertTrue(state["message"])
+
+	def test_the_rule_of_the_company_comes_before_a_rule_for_every_company_then_the_title(self):
+		rule(
+			title="B for all",
+			use_in_email_dialog=1,
+			event="Manual",
+			company=None,
+			recipient_source="Fixed Addresses",
+			recipients="all@example.com",
+		)
+		rule(
+			title="A for all",
+			use_in_email_dialog=1,
+			event="Manual",
+			company=None,
+			recipient_source="Fixed Addresses",
+			recipients="first@example.com",
+		)
+		document = invoice()
+		store_pdf(document, hybrid_pdf())
+		self.assertEqual(
+			desk.dialog_state("Sales Invoice", document.name)["recipients"], ["first@example.com"]
+		)
+		rule(
+			title="Z of the company",
+			use_in_email_dialog=1,
+			event="Manual",
+			recipient_source="Fixed Addresses",
+			recipients="company@example.com",
+		)
+		self.assertEqual(
+			desk.dialog_state("Sales Invoice", document.name)["recipients"], ["company@example.com"]
+		)
+		self.assertEqual(dialog.dialog_rule("Sales Invoice", document.name)[0].title, "Z of the company")
+
+	def test_saving_or_deleting_a_rule_clears_the_cached_boot(self):
+		frappe.cache.hset("bootinfo", "Administrator", {"versandbote_dialog_doctypes": []})
+		made = rule(title="Dialog", use_in_email_dialog=1, event="Manual")
+		self.assertIsNone(frappe.cache.hget("bootinfo", "Administrator"))
+		frappe.cache.hset("bootinfo", "Administrator", {"versandbote_dialog_doctypes": ["Sales Invoice"]})
+		frappe.delete_doc("Dispatch Rule", made.name, ignore_permissions=True, force=True)
+		self.assertIsNone(frappe.cache.hget("bootinfo", "Administrator"))
 
 	def test_only_who_may_e_mail_the_document_is_told(self):
 		rule(use_in_email_dialog=1)
