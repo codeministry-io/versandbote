@@ -51,6 +51,8 @@ class InterfacesPageTest(TestCase):
 			source.split("def rule_problem", 1)[0].split("def upfront_problem", 1)[1]
 			+ source.split("def rule_problem", 1)[1].split("\ndef ", 1)[0]
 		)
+		api_source = (APP / "api.py").read_text(encoding="utf-8")
+		body += api_source.split("def check_rule", 1)[1].split("\ndef ", 1)[0]
 		returned = set(re.findall(r'return "(\w+)"', body))
 		ended = set(re.findall(r'return "(\w+)"', source.split("def end_reason", 1)[1].split("\ndef ", 1)[0]))
 		self.assertEqual(documented, returned | ended)

@@ -11,7 +11,8 @@ from frappe.tests import IntegrationTestCase
 
 from versandbote import api, desk, presets
 from versandbote.tests import helpers
-from versandbote.tests.helpers import COMPANY, OTHER_COMPANY, dunning, invoice
+from versandbote.tests.helpers import COMPANY, OTHER_COMPANY, dunning, invoice, store_pdf
+from versandbote.tests.pdfs import hybrid_pdf, plain_pdf
 
 setUpModule, tearDownModule = helpers.site_guard()
 
@@ -126,6 +127,27 @@ class DunningTest(IntegrationTestCase):
 		other = invoice(company=OTHER_COMPANY)
 		self.assertEqual(api.check_rule(stored.name, "Sales Invoice", other.name), "rule_does_not_apply")
 		self.assertFalse(frappe.db.exists("Dispatch", {"document_name": other.name}))
+
+	def test_check_rule_answers_with_a_code_where_it_cannot_judge(self):
+		rule = self.load()
+		document = dunning(invoice())
+		self.assertEqual(api.check_rule("no-such-rule", "Dunning", document.name), "rule_unknown")
+		self.assertEqual(api.check_rule(None, "Dunning"), "rule_unknown")
+		frappe.db.set_value("Dispatch Rule", rule, "condition", "doc.grand_total > 'x'")
+		self.assertEqual(api.check_rule(rule, "Dunning", document.name), "condition_error")
+		frappe.db.set_value("Dispatch Rule", rule, {"condition": None, "channel": "fax"})
+		self.assertEqual(api.check_rule(rule, "Dunning", document.name), "channel_unknown")
+
+	def test_check_rule_reads_the_stored_file_as_the_sending_does(self):
+		stored = helpers.rule(event="Manual", require_einvoice=1)
+		bill = invoice()
+		store_pdf(bill, plain_pdf())
+		self.assertEqual(api.check_rule(stored.name, "Sales Invoice", bill.name), "einvoice_missing")
+		store_pdf(bill, hybrid_pdf("An invented invoice"))
+		self.assertIsNone(api.check_rule(stored.name, "Sales Invoice", bill.name))
+		self.assertEqual(api.send("Sales Invoice", bill.name, rule=stored.name).status, "Queued")
+		store_pdf(bill, hybrid_pdf("Another invented invoice"))
+		self.assertEqual(api.check_rule(stored.name, "Sales Invoice", bill.name), "stored_file_changed")
 
 	def test_check_rule_and_send_refuse_the_same_documents(self):
 		rule = self.load()
