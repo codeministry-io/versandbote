@@ -109,3 +109,14 @@ class DispatchRule(Document):
 				indicator="orange",
 				alert=True,
 			)
+
+	def on_update(self) -> None:
+		clear_boot()
+
+	def on_trash(self) -> None:
+		clear_boot()
+
+
+def clear_boot() -> None:
+	"""Frappe keeps the boot of each user, which names the document types with rules, until it is cleared."""
+	frappe.cache.delete_key("bootinfo")

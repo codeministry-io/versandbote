@@ -287,6 +287,7 @@ You may not send this document by e-mail.,Sie dürfen dieses Dokument nicht per 
 "The stored file in the field {0} is missing, so this document is not sent: wait until the PDF of record is attached, or ask who keeps the site.","Die gespeicherte Datei im Feld {0} fehlt, deshalb wird dieses Dokument nicht versendet: Warten Sie, bis das maßgebliche PDF angehängt ist, oder fragen Sie, wer die Site betreut."
 The E-Mail Is Not Opened,Die E-Mail wird nicht geöffnet
 "A draft is not sent: the PDF of record, with its embedded e-invoice, is made on submit. Submit the document first.",Ein Entwurf wird nicht versendet: Das maßgebliche PDF mit seiner eingebetteten E-Rechnung entsteht beim Buchen. Buchen Sie das Dokument zuerst.
+Whether this document may be sent could not be checked; it is not sent. Try again later.,"Ob dieses Dokument versendet werden darf, ließ sich nicht prüfen; es wird nicht versendet. Versuchen Sie es später erneut."
 Document Type,Dokumenttyp,Dispatch
 Document,Dokument,Dispatch
 Dispatch Rule,Versandregel,Dispatch

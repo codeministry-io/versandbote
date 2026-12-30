@@ -70,10 +70,12 @@ versandbote.retry = (frm, dispatch) => {
 	frappe.xcall("versandbote.desk.retry", { dispatch }).then(() => frm.reload_doc());
 };
 
-// Frappe offers no hook before its e-mail dialog opens. The form's menu and the timeline's New Email both create
-// frappe.views.CommunicationComposer, so that one constructor is wrapped: the dialog of a document a dialog rule
-// covers asks the server first; every other dialog, every reply and every forward is Frappe's own, and without
-// the constructor nothing is wrapped.
+// Frappe offers no hook before its e-mail dialog opens. The form's menu, the print view and the timeline's New Email
+// all create frappe.views.CommunicationComposer and may use what it returns at once, so that one constructor is
+// wrapped: it builds Frappe's composer as before and, for a document a dialog rule covers, blocks sending until the
+// server has answered and then applies the answer. Every other dialog, every reply or forward, and a dialog that
+// Frappe reopens with recovered attachments after Undo Send is Frappe's own; without the constructor nothing is
+// wrapped.
 versandbote.governs = (opts) =>
 	Boolean(
 		opts.frm &&
@@ -81,32 +83,42 @@ versandbote.governs = (opts) =>
 			!opts.is_a_reply &&
 			!opts.forward &&
 			!opts.last_email &&
+			!(opts.attachments && opts.attachments.length) &&
 			(frappe.boot.versandbote_dialog_doctypes || []).includes(opts.frm.doctype)
 	);
 
-versandbote.open_dialog = (Original, opts) => {
-	frappe
-		.xcall("versandbote.desk.dialog_state", { doctype: opts.frm.doctype, name: opts.frm.docname })
-		.then((state) => {
-			if (!state.governed) {
-				return new Original(opts);
-			}
-			if (state.state !== "ready") {
-				frappe.msgprint({
-					title: __("The E-Mail Is Not Opened"),
-					message: frappe.utils.escape_html(state.message),
-					indicator: "orange",
-				});
-				return null;
-			}
-			return new Original({
-				...opts,
-				attach_document_print: false,
-				selected_attachments: new Set([state.file]),
-				recipients: state.recipients.length ? state.recipients.join(", ") : opts.recipients,
-			});
-		});
+// The recipients Frappe fills in by itself for a form; any other value a caller set is kept.
+versandbote.default_recipients = (opts) => {
+	const doc = (opts.frm && opts.frm.doc) || {};
+	return [doc.email, doc.email_id, doc.contact_email, ""].includes(opts.recipients || "");
 };
+
+versandbote.apply_answer = (composer, opts, state) => {
+	const dialog = composer.dialog;
+	if (!state.governed) {
+		dialog.enable_primary_action();
+		return;
+	}
+	if (state.state !== "ready") {
+		dialog.hide();
+		frappe.msgprint({
+			title: __("The E-Mail Is Not Opened"),
+			message: frappe.utils.escape_html(state.message),
+			indicator: "orange",
+		});
+		return;
+	}
+	dialog.set_value("attach_document_print", 0);
+	composer.selected_attachments = composer.selected_attachments || new Set();
+	composer.selected_attachments.add(state.file);
+	composer.render_attachment_rows();
+	if (state.recipients.length && versandbote.default_recipients(opts)) {
+		dialog.set_value("recipients", state.recipients);
+	}
+	dialog.enable_primary_action();
+};
+
+versandbote.open_composers = {};
 
 versandbote.wrap_composer = () => {
 	const Original = frappe.views && frappe.views.CommunicationComposer;
@@ -117,7 +129,25 @@ versandbote.wrap_composer = () => {
 		if (!versandbote.governs(opts || {})) {
 			return new Original(opts);
 		}
-		versandbote.open_dialog(Original, opts);
+		const key = `${opts.frm.doctype}\n${opts.frm.docname}`;
+		const open = versandbote.open_composers[key];
+		if (open && open.dialog && open.dialog.display) {
+			open.dialog.show();
+			return open;
+		}
+		const composer = new Original(opts);
+		versandbote.open_composers[key] = composer;
+		composer.dialog.disable_primary_action();
+		frappe
+			.xcall("versandbote.desk.dialog_state", { doctype: opts.frm.doctype, name: opts.frm.docname })
+			.then((state) => versandbote.apply_answer(composer, opts, state))
+			.catch(() => {
+				composer.dialog.set_alert(
+					__("Whether this document may be sent could not be checked; it is not sent. Try again later."),
+					"danger"
+				);
+			});
+		return composer;
 	};
 	Wrapped.prototype = Original.prototype;
 	Wrapped.versandbote_wrapped = true;
