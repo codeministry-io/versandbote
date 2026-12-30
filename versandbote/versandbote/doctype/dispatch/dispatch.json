@@ -15,6 +15,9 @@
   "queued_on",
   "sent_on",
   "waiting_since",
+  "stored_file",
+  "stored_sha256",
+  "handovers_started",
   "error",
   "previous",
   "reason",
@@ -105,6 +108,28 @@
    "fieldname": "waiting_since",
    "fieldtype": "Datetime",
    "label": "Waiting Since",
+   "read_only": 1
+  },
+  {
+   "fieldname": "stored_file",
+   "fieldtype": "Link",
+   "label": "Stored File",
+   "options": "File",
+   "description": "The file stored on the document that the first dispatch of the document sent; a later one must be the same.",
+   "read_only": 1
+  },
+  {
+   "fieldname": "stored_sha256",
+   "fieldtype": "Data",
+   "label": "SHA-256 of the Stored File",
+   "read_only": 1
+  },
+  {
+   "fieldname": "handovers_started",
+   "fieldtype": "Int",
+   "label": "Hand-Overs Started",
+   "hidden": 1,
+   "default": "0",
    "read_only": 1
   },
   {

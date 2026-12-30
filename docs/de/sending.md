@@ -1,4 +1,4 @@
-<!-- translated from docs/en/sending.md sha256 94e915d69225cc31094b4f6ddac21127effa2f85c73e41d32d6547d9cf908009 -->
+<!-- translated from docs/en/sending.md sha256 e9826abff16d65ffff16a9fc6fd6a32fb0db0a334dddc936e24b5d9b196a5964 -->
 # Versand
 
 [English](../en/sending.md)
@@ -31,6 +31,9 @@ Eine **Versandregel** (Dispatch Rule) sagt, welche Dokumente eines Typs wann, ü
 | Absenderkonto | das ausgehende E-Mail-Konto, das versendet |
 | Absendername | der Name, den der Empfänger als Absender sieht; leer: der Name des E-Mail-Kontos |
 | E-Mail-Vorlage | Betreff und Text der E-Mail aus einer E-Mail-Vorlage im HTML-Modus ([Die Texte](#die-texte)) |
+| Das gespeicherte PDF muss eine E-Rechnung enthalten | der Versand schlägt fehl, wenn das gespeicherte PDF keine eingebettete E-Rechnung trägt ([Die gespeicherte Datei](#die-gespeicherte-datei)) |
+| Auf die gespeicherte Datei warten (Stunden) | wie lange ein Versand auf seine gespeicherte Datei wartet, bevor er fehlschlägt; ab Werk 4 |
+| Gespeicherte Datei aus dem E-Mail-Dialog senden | der E-Mail-Dialog eines gebuchten Dokuments, für das diese Regel gilt, sendet die gespeicherte Datei statt eines neuen Ausdrucks ([Der E-Mail-Dialog](#der-e-mail-dialog)) |
 | Anhang | **Gespeicherte Datei aus Feld**: die Datei, die in einem Anhangfeld des Dokuments gespeichert ist, aus einer Liste gewählt, nie ein neuer Ausdruck; **Alle gespeicherten Anhänge**: jede Datei, die am Dokument hängt; **Druckformat**: ein PDF des Dokuments in einem Druckformat; **Keiner** |
 
 Mehrere Regeln dürfen denselben Dokumenttyp beim selben Ereignis versenden; das Speichern einer Regel warnt, wenn eine andere aktive Regel desselben Typs und Ereignisses dasselbe Dokument versenden kann. Das Speichern lehnt eine Regel ab, die nicht versenden könnte: das Ereignis Buchen bei einem DocType, der sich nicht buchen lässt, eine Bedingung, die kein Python-Ausdruck ist, einen Kanal, den keine App anbietet, ein Empfängerfeld, das keinen Text enthält, eine Adresse, die keine E-Mail-Adresse ist, eine E-Mail-Regel ohne Konto oder E-Mail-Vorlage, eine Vorlage, die nicht im HTML-Modus oder für einen anderen Dokumenttyp ist, einen Betreff oder Text, der keine gültige Vorlage ist, ein Anhangfeld, das kein Anhangfeld ist, oder ein fehlendes Druckformat.
@@ -44,6 +47,7 @@ Betreff und Text kommen aus der eigenen **E-Mail-Vorlage** (Email Template) von 
 - Der Betreff ist eine Zeile reiner Text.
 - Ein Wert, den das Dokument nicht hat, etwa ein falsch geschriebenes Feld, hält den Versand an: Der Versand schlägt mit dem Namen des Werts fehl, und der Empfänger erhält nie eine E-Mail mit einer leeren Stelle oder mit `{{ x }}`.
 - Ein leerer Wert, etwa ein Kontaktname, den das Dokument nicht hat, hält den Versand ebenso an, sodass ein Empfänger nie „Sehr geehrte None“ liest. Eine Vorlage, die einen leeren Wert erlaubt, sagt es: `{{ doc.contact_display | default('Damen und Herren', true) }}` gibt stattdessen den Ersatz aus, und `{% if doc.contact_display %}` fragt ihn ab.
+- `{{ payment_wording }}` ist `settled` für ein Dokument, auf das nichts mehr offen ist, `direct_debit`, wenn jede Zeile seines Zahlungsplans mit einem Betrag eine Zahlungsweise nennt, die per SEPA-Lastschrift eingezogen wird, und das Dokument ein Mandat nennt, `neutral`, wenn es kein Mandat nennt oder die Site keine Lastschrift-Angabe hat, und sonst `transfer`. Ist Forderungsbote installiert, entscheidet seine eigene Funktion, ob eine Zahlungsweise per Lastschrift eingezogen wird, sodass die E-Mail und die E-Rechnung, die Forderungsbote schreibt, übereinstimmen ([Schnittstellen](interfaces.md#die-lastschrift-angabe-einer-zahlungsweise)).
 - Die Werte sind eine Kopie, die sich nicht ändern lässt; eine Vorlage kann keine Methoden des Dokuments aufrufen und es nicht ändern.
 - Der Versand hält den erzeugten Betreff und Text und den Namen der Vorlage fest, aus der sie stammen. Das Entfernen der App lässt die E-Mail-Vorlagen stehen; sie sind Daten der Site.
 
@@ -71,13 +75,37 @@ Jeder Empfänger hat seinen eigenen Status. Einen Empfänger, den die Warteschla
 
 ## Die gespeicherte Datei
 
-Hängt eine Regel eine **Gespeicherte Datei aus Feld** an und ist das Feld nach dem Buchen noch leer, etwa weil das PDF im Hintergrund entsteht, bleibt der Versand im Status Wartet. Er wird versendet, sobald eine Datei an dieses Dokument angehängt wird, und der Durchlauf alle fünf Minuten versucht jeden wartenden Versand erneut.
+Hängt eine Regel eine **Gespeicherte Datei aus Feld** an und ist das Feld nach dem Buchen noch leer, etwa weil das PDF im Hintergrund entsteht, bleibt der Versand im Status Wartet. Er wird versendet, sobald eine Datei an dieses Dokument angehängt wird, und der Durchlauf alle fünf Minuten versucht jeden wartenden Versand erneut; solange die Datei fehlt, sucht er nur nach der Datei und erzeugt nichts. Ist die Datei nicht innerhalb der Stunden der Regel gekommen (ab Werk 4), schlägt der Versand mit dem Grund „Die gespeicherte Datei fehlt“ fehl und lässt sich erneut senden, sobald die Datei da ist.
+
+Der erste Versand eines Dokuments hält die gespeicherte Datei, die er gesendet hat, und ihren SHA-256 fest. Jeder spätere Versand dieses Dokuments, nach einer Regel, erneut gesendet oder aus dem E-Mail-Dialog, muss dieselbe Datei senden; ein Feld, das seitdem auf eine andere Datei verweist, wird mit diesem Grund abgelehnt. Das Feld der Vorlage lässt sich nach dem Buchen ohnehin nicht ändern.
+
+Mit **Das gespeicherte PDF muss eine E-Rechnung enthalten** muss das gespeicherte PDF eine eingebettete XML-Datei unter einem Namen tragen, den ein Standard hybrider E-Rechnungen festlegt: `factur-x.xml` (Factur-X 1.0, ZUGFeRD 2.1 und später), `zugferd-invoice.xml` (ZUGFeRD 2.0), `ZUGFeRD-invoice.xml` (ZUGFeRD 1.0) oder `xrechnung.xml` (das XRechnung-Profil von ZUGFeRD), verglichen ohne Rücksicht auf Groß- und Kleinschreibung. Ein PDF ohne sie oder eines über 20 MB lässt den Versand mit dem Grund fehlschlagen, und es wird nichts versendet. Versandbote liest das PDF mit der Bibliothek, die Frappe installiert, und legt keine eigene Version fest. Ein Auftrag zählt jede Übergabe, die er beginnt, bevor er anfängt: Eine Übergabe, die nie abschließt, weil ein PDF das Lesen oder den Auftrag anhält, rückt den Versand ans Ende des Durchlaufs, und der dritte solche Beginn lässt ihn mit diesem Grund fehlschlagen.
 
 ## Erneut senden
 
 Ein fehlgeschlagener Versand lässt das Buchen nie fehlschlagen; der Versand wird als Fehlgeschlagen mit dem Grund festgehalten, etwa ein Dokument ohne Empfänger oder ein Konto, das nicht versendet. Ist die Ursache behoben, übergibt **Erneut senden** am Versand denselben Versand erneut seinem Kanal, neu zusammengestellt aus der Regel und dem Dokument, wie sie jetzt sind, und sendet nur an die Empfänger, die der Kanal nicht als versendet gemeldet hat. Jede Übergabe bleibt als Versuch mit Zeitpunkt, Referenz, Status, Fehler, Hash sowie Betreff, Text, Empfängern und Anhängen erhalten, die sie übergeben hat; ein späterer Versuch ersetzt sie am Versand, nie aber an einem früheren Versuch. Ein fehlgeschlagener Versand eines Dokuments, das inzwischen storniert ist, endet als Nicht versendet.
 
 **Auf Anfrage erneut senden** versendet ein Dokument absichtlich noch einmal, nachdem sein Versand abgeschlossen ist (Versendet, Fehlgeschlagen, Unbekannt oder Nicht versendet), etwa weil der Kunde die Rechnung noch einmal haben möchte. Es legt einen neuen Versand mit einem Grund an, der angegeben werden muss, verknüpft mit dem ersten. Ein Versand, den eine Regel angelegt hat, wird neu aus der Regel zusammengestellt; jeder andere, etwa einer aus dem E-Mail-Dialog, geht erneut an dieselben Empfänger mit demselben Betreff, Text und denselben Anhängen, und seine Regel bleibt nur als Verweis.
+
+## Die Vorlage Rechnung per E-Mail beim Buchen
+
+**Vorlage laden** in der Liste der Versandregeln lädt die Vorlage „Rechnung per E-Mail beim Buchen“ für ein Unternehmen, auf Deutsch oder Englisch, mit dem Absenderkonto und einer wahlweisen BCC-Adresse. Sie legt an:
+
+- das Anhangfeld **Rechnungs-PDF** (`invoice_pdf`) an der Ausgangsrechnung, schreibgeschützt und nach dem Buchen nicht änderbar, das das beim Buchen gespeicherte PDF hält. Das Feld gehört zu den Rechnungen, nicht zur App: Das Entfernen von Versandbote lässt es und die Verweise auf die gespeicherten PDFs stehen;
+- die E-Mail-Vorlage „Versandbote: Rechnung per E-Mail“ oder „Versandbote: Invoice by E-Mail“ im HTML-Modus, nur angelegt, wenn es sie nicht gibt, und nie überschrieben; eine Vorlage trägt alle vier Formulierungen der Zahlung;
+- die Regel: Ausgangsrechnung, Ereignis Buchen, das Unternehmen, Rückgaben nicht versenden, Empfänger aus dem Kontakt der Rechnung, die Vorlage, die gespeicherte Datei aus dem Feld Rechnungs-PDF, die eine E-Rechnung enthalten muss, und Gespeicherte Datei aus dem E-Mail-Dialog senden.
+
+Erneutes Laden ändert nichts, was es gibt, auch nicht, was eine Person seitdem geändert hat. Welche App das hybride PDF mit der eingebetteten E-Rechnung im Feld speichert, wählt die Site: Mit PDF on Submit tut es eine Zeile für Ausgangsrechnung mit dem Feld `invoice_pdf` in seinen Einstellungen; die Vorlage sagt, wenn eine solche Zeile fehlt oder keine solche App installiert ist.
+
+## Der E-Mail-Dialog
+
+Hat eine aktive Regel des Dokumenttyps **Gespeicherte Datei aus dem E-Mail-Dialog senden**, gilt sie für das Dokument und ist das Dokument gebucht oder von einem Typ, der sich nicht buchen lässt, sendet der E-Mail-Dialog des Desks die gespeicherte Datei dieser Regel statt des Ausdrucks, den er anhängen würde, und hält einen Versand mit der Herkunft E-Mail-Dialog fest; das Formular des Dokuments sagt das über seinen Feldern. Solange die gespeicherte Datei nicht da ist oder wenn sie nicht die Datei ist, die der erste Versand des Dokuments gesendet hat, lehnt der Dialog das Senden ab, damit nie ein frischer Ausdruck ohne die eingebettete E-Rechnung an ihrer Stelle hinausgeht. Der Ausdruck eines Entwurfs geht hinaus, wie Frappe ihn erzeugt, und ein Dialog, der keinen Ausdruck sendet, bleibt, wie er ist; Frappes eigene Prüfung des Rechts, das Dokument per E-Mail zu senden, kommt zuerst. Ein solcher Versand, auf Anfrage erneut gesendet, geht an dieselben Empfänger mit dem, was die Person geschrieben hat. Wer im Dialog die E-Mail-Vorlage der Regel wählt, erhält dieselbe Textquelle wie die Regel.
+
+Der Dialog selbst ist unverändert: Frappe bietet keinen stabilen Weg, darin einen Anhang vorzuwählen, deshalb ändert die App auf dem Server, was der Dialog sendet, über den Hook `override_whitelisted_methods` an der Methode des Dialogs ([Schnittstellen](interfaces.md#der-e-mail-dialog)). Das umfasst den E-Mail-Dialog des Desks und jeden anderen Aufrufer dieser Methode über HTTP. Es umfasst nicht die Benachrichtigung von Frappe, die automatische Wiederholung und Python-Code, der die E-Mail-Funktionen von Frappe direkt aufruft: Sie senden, was in ihnen eingerichtet ist.
+
+## Nach Regel senden
+
+Im Formular eines gebuchten Dokuments mit Regeln listet das Menü **Nach Regel senden** jede Regel, die für das Dokument gilt und es noch nicht versendet hat; die Wahl einer Regel versendet das Dokument nach einer Bestätigung nach dieser Regel. Über den Feldern nennt das Formular, was jede Regel versendet hat und mit welchem Status, und bietet einem Versandbote Manager oder System Manager, der das Dokument per E-Mail senden darf, für einen fehlgeschlagenen Versand **Erneut senden** an. Ein storniertes Dokument oder ein Entwurf bietet keine Regel an. Eine Regel versendet ein Dokument einmal, auch aus diesem Menü; zwei gleichzeitige Klicks erhalten denselben Versand.
 
 ## Was ein Versand belegt
 

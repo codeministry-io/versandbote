@@ -10,13 +10,15 @@ recorded as Failed. Each hand-over is one attempt of the Dispatch; sending a fai
 recipients the channel has not reported as sent. The sweep every five minutes hands over what waits and follows the
 status of what the channels queued, one dispatch per transaction."""
 
+from decimal import Decimal
+
 import frappe
 from frappe import _
 from frappe.utils import now_datetime, strip_html
 
 from versandbote import messages
 from versandbote.channels import contract, registry
-from versandbote.core import fingerprint, rules, texts
+from versandbote.core import einvoice, fingerprint, rules, texts, waiting, wording
 from versandbote.core import status as dispatch_status
 from versandbote.core.addresses import invalid_emails, split
 
@@ -25,6 +27,15 @@ RULE = "Dispatch Rule"
 JOB = "versandbote.dispatching.process"
 SWEEP_BATCH = 200
 ERROR_TITLE = "Versandbote"
+# The check Forderungsbote adds to ERPNext's Mode of Payment that declares a mode collected by SEPA direct debit, and
+# the mandate it adds to Sales Invoice; both read by name, only when the field exists (docs/en/interfaces.md). With
+# Forderungsbote installed, its own function answers whether a mode is collected by direct debit.
+DIRECT_DEBIT_FIELD = "sepa_direct_debit"
+MANDATE_FIELD = "sepa_mandate"
+DIRECT_DEBIT_FUNCTION = "forderungsbote.api.is_sepa_direct_debit"
+# How often a job may start to hand over a dispatch without finishing, for example because a stored PDF stops the
+# reader of PDFs or the worker, before the dispatch fails instead of blocking the sweep.
+INTERRUPTED_HANDOVERS = 3
 RULE_ORIGIN = "Rule"
 REQUEST_ORIGIN = "Request"
 SEND_AGAIN_ORIGIN = "Send Again"
@@ -173,10 +184,24 @@ def record_event(document, event: str) -> list[str]:
 
 def process(dispatch: str) -> None:
 	"""The job: hands a Waiting Dispatch to its channel. A Dispatch in any other status, such as one a second job
-	handled before, is left alone; the row lock keeps two jobs from handing over the same Dispatch."""
+	handled before, is left alone; the row lock keeps two jobs from handing over the same Dispatch. Before the
+	hand-over the job counts it as started and commits that, so that a hand-over that never finishes, because a PDF
+	stops its reader or the worker, moves the dispatch to the back of the sweep and fails it after a few starts."""
 	if frappe.db.get_value(DISPATCH, dispatch, "status", for_update=True) != dispatch_status.WAITING:
 		return
-	hand_over(frappe.get_doc(DISPATCH, dispatch))
+	started = (frappe.db.get_value(DISPATCH, dispatch, "handovers_started") or 0) + 1
+	if started > INTERRUPTED_HANDOVERS:
+		fail(frappe.get_doc(DISPATCH, dispatch), refusal("handover_interrupted", INTERRUPTED_HANDOVERS))
+		return
+	frappe.db.set_value(DISPATCH, dispatch, "handovers_started", started)
+	if getattr(frappe.local, "job", None):
+		# Only in a job of its own: a call inside another transaction leaves the commit to its caller.
+		frappe.db.commit()  # nosemgrep: frappe-manual-commit -- the start must outlive a hand-over that never finishes
+		if frappe.db.get_value(DISPATCH, dispatch, "status", for_update=True) != dispatch_status.WAITING:
+			return
+	record = frappe.get_doc(DISPATCH, dispatch)
+	hand_over(record)
+	frappe.db.set_value(DISPATCH, dispatch, "handovers_started", 0)
 
 
 def on_file_inserted(file, method=None) -> None:
@@ -352,9 +377,40 @@ def formatted_of(document) -> dict:
 	return found
 
 
+def forderungsbote_installed() -> bool:
+	return "forderungsbote" in frappe.get_installed_apps()
+
+
+def direct_debit_check():
+	"""Whether a mode of payment is collected by SEPA direct debit, as a function; None when the site has no such
+	declaration."""
+	if forderungsbote_installed():
+		return frappe.get_attr(DIRECT_DEBIT_FUNCTION)
+	if not frappe.get_meta("Mode of Payment").has_field(DIRECT_DEBIT_FIELD):
+		return None
+	collected = set(frappe.get_all("Mode of Payment", filters={DIRECT_DEBIT_FIELD: 1}, pluck="name"))
+	return lambda mode: mode in collected
+
+
+def payment_wording_of(document) -> str:
+	rows = [
+		(row.get("mode_of_payment"), Decimal(str(row.get("payment_amount") or 0)))
+		for row in document.get("payment_schedule") or []
+	]
+	mandate = document.get(MANDATE_FIELD) if document.meta.has_field(MANDATE_FIELD) else None
+	outstanding = Decimal(str(document.get("outstanding_amount") or 0))
+	return wording.payment_wording(rows, direct_debit_check(), mandate=mandate, outstanding=outstanding)
+
+
 def template_context(document) -> dict:
-	"""What a template may use: `doc`, the values of the document, and `formatted`, the same values formatted."""
-	return {"doc": texts.frozen(values_of(document)), "formatted": texts.frozen(formatted_of(document))}
+	"""What a template may use: `doc`, the values of the document, `formatted`, the same values formatted, and
+	`payment_wording`, which says whether the document is settled, collected by direct debit, asks for a transfer, or
+	is neither known to be collected nor to be paid by transfer."""
+	return {
+		"doc": texts.frozen(values_of(document)),
+		"formatted": texts.frozen(formatted_of(document)),
+		"payment_wording": payment_wording_of(document),
+	}
 
 
 def template_texts(rule, document) -> tuple[str, str]:
@@ -383,13 +439,49 @@ def rendered(rule, document) -> tuple[str, str]:
 		raise frappe.ValidationError(_(messages.TEXT_PROBLEMS[error.code]).format(error.detail)) from error
 
 
+def first_stored(document) -> tuple[str, str] | None:
+	"""The stored file and its SHA-256 the first dispatch of a document sent, or None."""
+	found = frappe.get_all(
+		DISPATCH,
+		filters={
+			"document_type": document.doctype,
+			"document_name": document.name,
+			"stored_sha256": ("is", "set"),
+		},
+		fields=["stored_file", "stored_sha256"],
+		order_by="creation asc, name asc",
+		limit=1,
+	)
+	return (found[0].stored_file, found[0].stored_sha256) if found else None
+
+
+def check_stored(dispatch, rule, document, files: list) -> None:
+	"""The stored file of a document is the one its first dispatch sent: a field pointed at another file since is
+	refused. A stored PDF that must carry an e-invoice is refused when it is too large to open or has none."""
+	if rule.attachment_source != rules.STORED_FILE or not files:
+		return
+	(file,) = files
+	content = file_content(file)
+	digest = fingerprint.digest(content)
+	first = first_stored(document)
+	if first and first[1] != digest:
+		raise refusal("stored_file_changed")
+	dispatch.stored_file, dispatch.stored_sha256 = file.name, digest
+	if rule.require_einvoice:
+		if len(content) > einvoice.LARGEST_PDF:
+			raise refusal("stored_pdf_too_large")
+		if not einvoice.embedded_einvoice(content):
+			raise refusal("einvoice_missing")
+
+
 def compose_from_rule(dispatch, rule, document, channel) -> tuple[dict, list]:
+	files = stored_files(rule, document)
+	check_stored(dispatch, rule, document, files)
 	addresses = {
 		"recipients": recipients_of(rule, document, channel),
 		"cc": split(rule.cc),
 		"bcc": split(rule.bcc),
 	}
-	files = stored_files(rule, document)
 	if rule.attachment_source == rules.PRINT_FORMAT:
 		files.append(print_file(document, rule.print_format, dispatch))
 	subject, body = rendered(rule, document)
@@ -527,6 +619,19 @@ def settle_recipients(dispatch, status: str) -> str:
 	return status
 
 
+def wait(dispatch, rule) -> None:
+	"""A dispatch whose stored file is not there yet waits, until the hours of its rule have passed; then it fails,
+	and can be sent again once the file is there."""
+	moment = now_datetime()
+	since = dispatch.waiting_since or moment
+	if waiting.waited_too_long(frappe.utils.get_datetime(since), rule.wait_hours if rule else None, moment):
+		fail(dispatch, refusal("stored_file_never_arrived"))
+		return
+	dispatch.status = dispatch_status.WAITING
+	dispatch.waiting_since = since
+	write(dispatch)
+
+
 def document_and_rule(dispatch):
 	document = frappe.get_doc(dispatch.document_type, dispatch.document_name)
 	rule = frappe.get_doc(RULE, dispatch.rule) if dispatch.rule else None
@@ -559,8 +664,7 @@ def hand_over(dispatch) -> None:
 		sent = contract.check_sent(channel.send(remaining)) if left else None
 	except NotReady:
 		frappe.db.rollback(save_point=savepoint)
-		dispatch.status = dispatch_status.WAITING
-		write(dispatch)
+		wait(dispatch, rule)
 		return
 	except Ended as ended:
 		frappe.db.rollback(save_point=savepoint)

@@ -1,4 +1,5 @@
-"""The presets a manager loads into a site, without Frappe: their rules with subject and text in English and German.
+"""The presets a manager loads into a site, without Frappe: their rules, and their e-mail templates with subject and
+text in English and German.
 The texts are a starting point for the company to change; they name nothing of a real company.
 
 The preset "invoice by e-mail on submit" sends a submitted Sales Invoice to its contact with exactly the PDF that was
@@ -15,12 +16,12 @@ LANGUAGES = ("de", "en")
 STORED_FIELD = "invoice_pdf"
 STORED_FIELD_LABEL = "Invoice PDF"
 # The attach field the stored PDF of an invoice lies in. It belongs to the invoices, not to Versandbote: it has no
-# module, so that removing the app leaves the links to the stored PDFs in place.
+# module, so that removing the app leaves the links to the stored PDFs in place. It cannot be changed after submit:
+# the app that stores the PDF writes it directly, and nobody can point a submitted invoice at another file.
 STORED_FIELD_DEFINITION = {
 	"fieldname": STORED_FIELD,
 	"label": STORED_FIELD_LABEL,
 	"fieldtype": "Attach",
-	"allow_on_submit": 1,
 	"read_only": 1,
 	"no_copy": 1,
 	"print_hide": 1,
@@ -72,6 +73,24 @@ TEXTS = {
 }
 
 
+def template_name(language: str) -> str:
+	"""The name of the e-mail template of the preset in a language, which says where it comes from."""
+	return f"Versandbote: {TEXTS[language]['title']}"
+
+
+def invoice_email_template(language: str) -> dict:
+	"""The values of the e-mail template of the preset in a language, in HTML mode."""
+	texts = TEXTS[language]
+	return {
+		"doctype": "Email Template",
+		"name": template_name(language),
+		"reference_doctype": "Sales Invoice",
+		"subject": texts["subject"],
+		"use_html": 1,
+		"response_html": texts["message"],
+	}
+
+
 def invoice_email_rule(language: str, company: str, sender_account: str, bcc: str) -> dict:
 	"""The values of the rule of the preset invoice by e-mail on submit in a language."""
 	texts = TEXTS[language]
@@ -87,8 +106,7 @@ def invoice_email_rule(language: str, company: str, sender_account: str, bcc: st
 		"recipient_source": rules.FROM_CONTACT,
 		"bcc": bcc or "",
 		"sender_account": sender_account,
-		"subject": texts["subject"],
-		"message": texts["message"],
+		"email_template": template_name(language),
 		"attachment_source": rules.STORED_FILE,
 		"attachment_field": STORED_FIELD,
 		"require_einvoice": 1,

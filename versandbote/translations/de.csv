@@ -189,6 +189,13 @@ A recipient was left out because the address unsubscribed from e-mails of the do
 The e-mail template is meant for another document type.,Die E-Mail-Vorlage ist für einen anderen Dokumenttyp gedacht.
 The subject of the e-mail template is no valid template.,Der Betreff der E-Mail-Vorlage ist keine gültige Vorlage.
 The text of the e-mail template is no valid template.,Der Text der E-Mail-Vorlage ist keine gültige Vorlage.
+Stored File,Gespeicherte Datei
+The file stored on the document that the first dispatch of the document sent; a later one must be the same.,"Die am Dokument gespeicherte Datei, die der erste Versand des Dokuments gesendet hat; ein späterer muss dieselbe senden."
+SHA-256 of the Stored File,SHA-256 der gespeicherten Datei
+Hand-Overs Started,Begonnene Übergaben
+The stored file of the document is not the one its first dispatch sent: the field points at another file since.,"Die gespeicherte Datei des Dokuments ist nicht die, die sein erster Versand gesendet hat: Das Feld verweist seitdem auf eine andere Datei."
+The stored PDF is too large to look for its e-invoice.,"Das gespeicherte PDF ist zu groß, um darin nach der E-Rechnung zu suchen."
+"The hand-over was started {0} times without finishing, for example because the stored PDF stopped the reader.","Die Übergabe wurde {0}-mal begonnen, ohne abzuschließen, etwa weil das gespeicherte PDF das Lesen angehalten hat."
 Document Type,Dokumenttyp,Dispatch
 Document,Dokument,Dispatch
 Dispatch Rule,Versandregel,Dispatch
@@ -198,6 +205,9 @@ Status,Status,Dispatch
 Queued On,Übergeben am,Dispatch
 Sent On,Versendet am,Dispatch
 Waiting Since,Wartet seit,Dispatch
+Stored File,Gespeicherte Datei,Dispatch
+SHA-256 of the Stored File,SHA-256 der gespeicherten Datei,Dispatch
+Hand-Overs Started,Begonnene Übergaben,Dispatch
 Error,Fehler,Dispatch
 Sent Again From,Erneut gesendet von,Dispatch
 Reason for Sending Again,Grund für das erneute Senden,Dispatch

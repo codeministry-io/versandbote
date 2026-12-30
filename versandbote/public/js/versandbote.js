@@ -20,7 +20,7 @@ versandbote.refresh = (frm) => {
 				return;
 			}
 			lines.push(__("{0}: {1}", [escape(rule.title), escape(__(rule.status))]));
-			if (rule.status === "Failed") {
+			if (rule.status === "Failed" && rule.may_send_again) {
 				frm.add_custom_button(
 					escape(rule.title),
 					() => versandbote.retry(frm, rule.dispatch),
