@@ -1,4 +1,4 @@
-<!-- translated from docs/en/sending.md sha256 16962a6c0b222ed56e30cfa76c4ab87e6d1ac844b2ef60c673fb03c83c709070 -->
+<!-- translated from docs/en/sending.md sha256 a8c899da3f17172e790c9066492c0a30bcb2376938f5d7cca9cad89bfec10c8a -->
 # Versand
 
 [English](../en/sending.md)
@@ -7,7 +7,7 @@ Diese Seite beschreibt, wie Versandbote ein Dokument versendet: die Regeln, die 
 
 ## Rollen
 
-- **Versandbote Manager** und **System Manager** pflegen die Regeln. Nur ein System Manager schreibt die Bedingung einer Regel. Die Texte sind die eigenen E-Mail-Vorlagen von ERPNext, die Frappe einen System Manager schreiben lässt; ein Administrator, der den Versandbote Manager sie bearbeiten lassen will, gibt der Rolle im Rollenberechtigungs-Manager Lesen, Schreiben und Anlegen auf Email Template. Versandbote ändert die Berechtigungen von Email Template selbst nicht.
+- **Versandbote Manager** und **System Manager** pflegen die Regeln und die Versandziele. Nur ein System Manager schreibt die Bedingung einer Regel. Die Texte sind die eigenen E-Mail-Vorlagen von ERPNext, die Frappe einen System Manager schreiben lässt; ein Administrator, der den Versandbote Manager sie bearbeiten lassen will, gibt der Rolle im Rollenberechtigungs-Manager Lesen, Schreiben und Anlegen auf Email Template. Versandbote ändert die Berechtigungen von Email Template selbst nicht.
 - Ein **Versand** steht jedem offen, der das Dokument lesen darf, das er festhält, und sonst niemandem. Das Öffnen eines Versands prüft das Dokument selbst mit allen Regeln von Frappe. Die Liste, die Suche nach Verweisen, die Listen-API und die Tabellen der Empfänger und Anhänge zeigen nur die Versände der Dokumenttypen, die eine Person ohne Einschränkung liest; einen Typ, den die Person nur in Verweisfeldern auswählen darf oder nur unter einer Benutzerberechtigung (etwa für ein Unternehmen), nur als Besitzer eines Dokuments oder unter einer Bedingung einer anderen App oder eines Server-Skripts vom Typ Permission Query liest, lässt die Liste aus, und seine Versände bleiben über ihre Dokumente erreichbar: Das Formular eines Dokuments verweist auf jeden Versand seiner Regeln.
 - **Erneut senden**, eines fehlgeschlagenen Versands oder auf Anfrage, ist einem Versandbote Manager oder System Manager vorbehalten, der das Dokument per E-Mail senden darf. Eine andere App ruft die Funktionen der [Schnittstellen](interfaces.md) auf, die das Recht prüfen, das Dokument per E-Mail zu senden.
 - Niemand schreibt oder löscht einen Versand; nur Versandbote schreibt ihn.
@@ -26,6 +26,7 @@ Eine **Versandregel** (Dispatch Rule) sagt, welche Dokumente eines Typs wann, ü
 | Auch Rückgaben senden | ohne das Häkchen wird eine Rückgabe, etwa eine Gutschrift aus einer Rechnung, nicht versendet |
 | Bedingung | für Fachleute, nur von einem System Manager geschrieben: ein Python-Ausdruck über eine Kopie der Werte des Dokuments, etwa `doc.grand_total > 0`; leer: jedes Dokument |
 | Kanal | wie das Dokument versendet wird; heute der eingebaute Kanal E-Mail |
+| Versandziel | der Endpunkt eines Kanals, der an einen sendet ([Versandziele](#versandziele)) |
 | Empfänger aus | **Kontakt des Dokuments** (bei E-Mail: seine Kontakt-E-Mail, sonst die E-Mail seiner Kontaktperson), **Feld des Dokuments** (ein Textfeld des Dokuments, aus einer Liste gewählt) oder **Feste Adressen** |
 | CC, BCC | Adressen, die eine Kopie oder Blindkopie erhalten |
 | Absenderkonto | das ausgehende E-Mail-Konto, das versendet |
@@ -108,6 +109,10 @@ Der Dialog selbst ist unverändert: Frappe bietet keinen stabilen Weg, darin ein
 ## Nach Regel senden
 
 Im Formular eines gebuchten Dokuments mit Regeln listet das Menü **Nach Regel senden** jede Regel, die für das Dokument gilt und es noch nicht versendet hat; die Wahl einer Regel versendet das Dokument nach einer Bestätigung nach dieser Regel. Über den Feldern nennt das Formular, was jede Regel versendet hat und mit welchem Status, und bietet einem Versandbote Manager oder System Manager, der das Dokument per E-Mail senden darf, für einen fehlgeschlagenen Versand **Erneut senden** an. Ein storniertes Dokument oder ein Entwurf bietet keine Regel an. Eine Regel versendet ein Dokument einmal, auch aus diesem Menü; zwei gleichzeitige Klicks erhalten denselben Versand.
+
+## Versandziele
+
+Ein Kanal, der Dokumente an einen Dienst übergibt, etwa ein späterer Kanal für Briefe per Post, sendet an ein **Versandziel** (Dispatch Target): seine Basis-URL, die Art der Authentifizierung (keine, ein Geheimnis im Header, Basic-Authentifizierung oder OAuth2 Client Credentials) mit ihren Feldern und das Geheimnis, das verschlüsselt gespeichert und in keiner Liste gezeigt wird. Eine Regel eines solchen Kanals nennt ihr Ziel im Feld Versandziel. Der Versandbote Manager pflegt die Ziele und deaktiviert eines, das nicht mehr genutzt wird; niemand löscht eines. Versandbote selbst bringt keinen Kanal mit, der ein Ziel nutzt; wie ein Kanal einer anderen App eines nutzt, beschreiben die [Schnittstellen](interfaces.md#versandziele).
 
 ## Was ein Versand belegt
 

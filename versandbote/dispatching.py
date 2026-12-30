@@ -18,7 +18,7 @@ from frappe.utils import now_datetime, strip_html
 
 from versandbote import messages
 from versandbote.channels import contract, registry
-from versandbote.core import einvoice, fingerprint, rules, texts, waiting, wording
+from versandbote.core import einvoice, fingerprint, rules, targets, texts, waiting, wording
 from versandbote.core import status as dispatch_status
 from versandbote.core.addresses import invalid_emails, split
 
@@ -134,6 +134,7 @@ def record_for_rule(rule, document):
 		rule=rule.name,
 		rule_key=fingerprint.rule_key(rule.name, document.doctype, document.name),
 		origin=RULE_ORIGIN,
+		target=rule.target or None,
 	)
 	savepoint = f"versandbote_{frappe.generate_hash(length=8)}"
 	frappe.db.savepoint(savepoint)
@@ -229,7 +230,13 @@ def _each_on_its_own(names: list[str], step) -> None:
 			frappe.db.commit()  # nosemgrep: frappe-manual-commit -- one dispatch per transaction in the sweep
 		except Exception:
 			frappe.db.rollback()
-			frappe.log_error(title=ERROR_TITLE, reference_doctype=DISPATCH, reference_name=name)
+			target = frappe.db.get_value(DISPATCH, name, "target")
+			frappe.log_error(
+				title=ERROR_TITLE,
+				message=without_secrets(frappe.get_traceback(), target),
+				reference_doctype=DISPATCH,
+				reference_name=name,
+			)
 
 
 def sweep() -> None:
@@ -274,7 +281,7 @@ def follow(name: str) -> None:
 		state = found["recipients"].get((row.address or "").lower())
 		if state and row.status != dispatch_status.SENT:
 			row.status = state
-	dispatch.error = found["error"]
+	dispatch.error = without_secrets(found["error"], dispatch.target) or None
 	status = settle_recipients(dispatch, found["status"])
 	attempt.status = status
 	attempt.error = dispatch.error
@@ -592,6 +599,41 @@ def already_sent(dispatch) -> set[str]:
 	return {(row.address or "").lower() for row in dispatch.recipients if row.status == dispatch_status.SENT}
 
 
+def checked_target(channel, target: str | None) -> str | None:
+	"""The target a channel sends to: one of its own and enabled for a channel that uses one, none for any other."""
+	if not channel.uses_target:
+		if target:
+			raise refusal("target_not_used")
+		return None
+	if not target:
+		raise refusal("target_missing")
+	row = frappe.db.get_value("Dispatch Target", target, ["channel", "disabled"], as_dict=True)
+	if row is None:
+		raise frappe.DoesNotExistError(target)
+	if row.channel != channel.name:
+		raise refusal("target_other_channel")
+	if row.disabled:
+		raise frappe.ValidationError(_(messages.TARGET_DISABLED))
+	return target
+
+
+def masked_values(target: str | None) -> list[str]:
+	"""What no error text may repeat: every form of the secret of the target a dispatch uses, and every value a
+	channel registered while it handed the dispatch over (api.mask), such as a token its provider handed back."""
+	found = list(getattr(frappe.local, "versandbote_masked", ()))
+	if target and frappe.db.exists("Dispatch Target", target):
+		from frappe.utils.password import get_decrypted_password
+
+		secret = get_decrypted_password("Dispatch Target", target, "secret", raise_exception=False) or ""
+		username = frappe.db.get_value("Dispatch Target", target, "username")
+		found += targets.forms_of(secret, username)
+	return found
+
+
+def without_secrets(text: str | None, target: str | None) -> str:
+	return targets.redact(text, masked_values(target))
+
+
 def message_for(dispatch, channel, values: dict, files: list) -> dict:
 	if not values["recipients"]:
 		raise refusal("no_recipient")
@@ -612,7 +654,7 @@ def message_for(dispatch, channel, values: dict, files: list) -> dict:
 		"dispatch": dispatch.name,
 		"document_type": dispatch.document_type,
 		"document_name": dispatch.document_name,
-		"target": None,
+		"target": checked_target(channel, dispatch.target),
 		"attachments": attachments,
 		**values,
 	}
@@ -673,7 +715,10 @@ def end(dispatch, code: str) -> None:
 
 
 def fail(dispatch, error: Exception) -> None:
-	text = dispatch_status.short_error(strip_html(str(error))) or type(error).__name__
+	text = (
+		dispatch_status.short_error(without_secrets(strip_html(str(error)), dispatch.target))
+		or type(error).__name__
+	)
 	dispatch.status = dispatch_status.FAILED
 	dispatch.error = text
 	record_attempt(dispatch, dispatch_status.FAILED, error=text)
@@ -718,7 +763,16 @@ def document_and_rule(dispatch):
 def hand_over(dispatch) -> None:
 	"""Hands a Dispatch to its channel and records the outcome as one attempt: Queued or Sent with the channel's
 	reference, Waiting for a stored file, Not Sent when the rule or the document no longer allows it, or Failed with
-	the error. It never raises for a failure of the channel or of the document."""
+	the error. It never raises for a failure of the channel or of the document. What a channel registers with
+	api.mask during the hand-over is masked in its error and forgotten after it."""
+	frappe.local.versandbote_masked = []
+	try:
+		handed_over(dispatch)
+	finally:
+		frappe.local.versandbote_masked = []
+
+
+def handed_over(dispatch) -> None:
 	savepoint = f"versandbote_{frappe.generate_hash(length=8)}"
 	frappe.db.savepoint(savepoint)
 	try:

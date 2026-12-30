@@ -182,6 +182,16 @@ def send_again(dispatch: str, reason: str, *, ignore_permissions: bool = False):
 	return again
 
 
+def mask(value: str | None) -> None:
+	"""Registers a value no error text of the current hand-over may repeat, such as a token a channel's provider
+	handed back; it holds until the hand-over ends."""
+	if value:
+		masked = getattr(frappe.local, "versandbote_masked", None)
+		if masked is None:
+			masked = frappe.local.versandbote_masked = []
+		masked.append(str(value))
+
+
 def target_endpoint(name: str) -> dict:
 	"""The endpoint of an enabled Dispatch Target for the channel that sends to it: base URL, kind of authentication,
 	its fields and the decrypted secret. For the server only; it is no method of the desk, and nothing of it belongs in

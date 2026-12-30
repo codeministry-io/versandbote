@@ -4,8 +4,10 @@ own field, which Frappe keeps encrypted, and no query or fragment, because what 
 Each check returns a code that messages.py words, or None; no message repeats the address or the header, since
 either may hold a mistyped secret."""
 
+import json
 import re
-from urllib.parse import urlsplit
+from base64 import b64encode
+from urllib.parse import quote, quote_plus, urlsplit
 
 SCHEMES = frozenset({"http", "https"})
 # Python's parser drops spaces, tabs and line breaks silently, and a backslash reads as a slash to some clients and not
@@ -71,6 +73,17 @@ def target_problem(values: dict, has_secret: bool) -> str | None:
 		if not values.get("client_id"):
 			return "client_id_missing"
 	return None if has_secret else "secret_missing"
+
+
+def forms_of(secret: str, username: str | None = None) -> list[str]:
+	"""Every form in which a secret can reach an error text: as it is, URL-encoded, escaped inside JSON, and, with a
+	user name, the value of a Basic header (base64 of user:secret)."""
+	if not secret:
+		return []
+	found = [secret, quote(secret, safe=""), quote_plus(secret), json.dumps(secret)[1:-1]]
+	if username:
+		found.append(b64encode(f"{username}:{secret}".encode()).decode())
+	return found
 
 
 def redact(text: str | None, secrets) -> str:

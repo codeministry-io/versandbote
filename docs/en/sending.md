@@ -6,7 +6,7 @@ This page describes how Versandbote sends a document: the rules, the dispatches 
 
 ## Roles
 
-- **Versandbote Manager** and **System Manager** keep the rules. Only a System Manager writes the condition of a rule. The texts are ERPNext's own e-mail templates, which Frappe lets a System Manager write; an administrator who wants the Versandbote Manager to edit them grants the role read, write and create on Email Template in the Role Permission Manager. Versandbote does not change the permissions of Email Template itself.
+- **Versandbote Manager** and **System Manager** keep the rules and the dispatch targets. Only a System Manager writes the condition of a rule. The texts are ERPNext's own e-mail templates, which Frappe lets a System Manager write; an administrator who wants the Versandbote Manager to edit them grants the role read, write and create on Email Template in the Role Permission Manager. Versandbote does not change the permissions of Email Template itself.
 - A **dispatch** is open to whoever may read the document it records, and to nobody else. Opening one checks the document itself with all of Frappe's rules. The list, the link search, the API of lists and the tables of recipients and attachments show only the dispatches of document types a person reads without restriction; a type the person may only select in link fields, reads only under a user permission (such as one company), only as the owner of a document, or under a condition of another app or of a server script of the type Permission Query is left out of the list, and its dispatches stay reachable through their documents: the form of a document links each dispatch its rules made.
 - **Sending again**, of a failed dispatch or on request, is for a Versandbote Manager or a System Manager who may e-mail the document. Another app calls the functions of the [Interfaces](interfaces.md), which check the right to e-mail the document.
 - Nobody writes or deletes a dispatch; only Versandbote writes it.
@@ -25,6 +25,7 @@ A **Dispatch Rule** (German: Versandregel) says which documents of a type are se
 | Also Send Returns | without it, a return, such as a credit note made from an invoice, is not sent |
 | Condition | for experts, written only by a System Manager: a Python expression on a read-only copy of the values of the document, such as `doc.grand_total > 0`; empty: every document |
 | Channel | how the document is sent; today the built-in channel E-Mail |
+| Dispatch Target | the endpoint of a channel that sends to one ([Dispatch targets](#dispatch-targets)) |
 | Recipients From | **Contact of the Document** (for e-mail: its contact e-mail, else the e-mail of its contact person), **Document Field** (a text field of the document, chosen from a list) or **Fixed Addresses** |
 | CC, BCC | addresses that get a copy or a blind copy |
 | Sender Account | the outgoing e-mail account that sends |
@@ -107,6 +108,10 @@ The dialog itself is unchanged: Frappe offers no stable way to preselect an atta
 ## Send by rule
 
 On the form of a submitted document with rules, the menu **Send by Rule** lists each rule that holds for the document and has not sent it yet; choosing one sends the document by that rule after a confirmation. Above the fields the form names what each rule sent and its status, and offers **Send Again** for a failed one to a Versandbote Manager or System Manager who may e-mail the document. A cancelled document or a draft offers no rule. A rule sends a document once, also from this menu; two clicks at once get the same dispatch.
+
+## Dispatch targets
+
+A channel that hands documents to a service, such as a later channel for letters by post, sends to a **Dispatch Target** (German: Versandziel): its base URL, the kind of authentication (none, a secret in a header, basic authentication, or OAuth2 client credentials) with its fields, and the secret, which is stored encrypted and shown in no list. A rule of such a channel names its target in the field Dispatch Target. The Versandbote Manager keeps the targets and disables one that is no longer used; nobody deletes one. Versandbote itself brings no channel that uses a target; how a channel of another app uses one is described in the [Interfaces](interfaces.md#dispatch-targets).
 
 ## What a dispatch proves
 
