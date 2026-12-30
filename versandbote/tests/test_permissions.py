@@ -93,6 +93,7 @@ class DispatchPermissionTest(IntegrationTestCase):
 				"parentfield": "permissions",
 				"role": SELECT_ROLE,
 				"permlevel": 0,
+				"read": 0,
 				"select": 1,
 			}
 		).insert(ignore_permissions=True)
@@ -103,6 +104,7 @@ class DispatchPermissionTest(IntegrationTestCase):
 		self.assertEqual(addresses, [])
 
 	def test_a_permission_query_server_script_on_the_type_leaves_it_out_of_the_list(self):
+		make_user(ACCOUNTS, ["Accounts User"])
 		dispatch = send(invoice())
 		self.assertIn(dispatch.name, self.listed(ACCOUNTS)[0])
 		with mock.patch(
