@@ -14,7 +14,7 @@ from versandbote.core import rules
 RULE_FIELDS = ("name", "title", "document_type", "event", "company", "disabled")
 
 
-def facts_of(document_type: str, template: str | None = None) -> rules.Facts:
+def facts_of(document_type: str, template: str | None = None, language_templates=()) -> rules.Facts:
 	meta = frappe.get_meta(document_type)
 	channels = registry.channels()
 	return rules.Facts(
@@ -24,6 +24,7 @@ def facts_of(document_type: str, template: str | None = None) -> rules.Facts:
 		template=template_of(template),
 		target_channels=frozenset(name for name, channel in channels.items() if channel.uses_target),
 		targets=dict(frappe.get_all("Dispatch Target", fields=["name", "channel"], as_list=True)),
+		language_templates={name: template_of(name) for name in language_templates if name},
 	)
 
 
@@ -40,9 +41,42 @@ def template_of(name: str | None) -> dict | None:
 	}
 
 
+def fields_of(doctype: str) -> dict[str, tuple[str, str | None]]:
+	return {field.fieldname: (field.fieldtype, field.options) for field in frappe.get_meta(doctype).fields}
+
+
+def linked_problems(document_type: str, rows) -> list[str]:
+	"""The problems of the linked attachments of a rule, with the fields of the DocTypes they name."""
+	document_fields = fields_of(document_type)
+	child_fields, linked_fields, found = {}, {}, []
+	for row in rows:
+		table = document_fields.get(row.table_field or "", ("", None))
+		if table[0] == "Table" and table[1] and table[1] not in child_fields:
+			child_fields[table[1]] = fields_of(table[1])
+		fields = child_fields.get(table[1] or "", {}) if row.table_field else document_fields
+		fieldtype, linked = fields.get(row.link_field or "", ("", None))
+		if (
+			fieldtype == "Link"
+			and linked
+			and linked not in linked_fields
+			and frappe.db.exists("DocType", linked)
+		):
+			linked_fields[linked] = {name: kind for name, (kind, _options) in fields_of(linked).items()}
+		code = rules.linked_problem(row.as_dict(), document_fields, child_fields, linked_fields)
+		if code:
+			found.append(code)
+	return found
+
+
 class DispatchRule(Document):
 	def validate(self) -> None:
-		found = rules.problems(self.as_dict(), facts_of(self.document_type, self.email_template))
+		languages = [row.email_template for row in self.get("templates") or []]
+		found = rules.problems(self.as_dict(), facts_of(self.document_type, self.email_template, languages))
+		found += [
+			code
+			for code in linked_problems(self.document_type, self.get("linked_attachments") or [])
+			if code not in found
+		]
 		if found:
 			frappe.throw("<br>".join(_(messages.RULE_PROBLEMS[code]) for code in found))
 		others = frappe.get_all(

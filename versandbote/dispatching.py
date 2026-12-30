@@ -100,17 +100,33 @@ def upfront_problem(rule, document) -> str | None:
 	return end_reason(document, rule)
 
 
-def template_problem(rule, doctype: str) -> str | None:
-	"""Why the e-mail template of a rule cannot give the texts of a document of a type, or None."""
-	if not rule.email_template:
-		return None
-	use_html, reference_doctype = frappe.db.get_value(
-		"Email Template", rule.email_template, ["use_html", "reference_doctype"]
-	) or (None, None)
-	if not use_html:
-		return "template_not_html"
-	if reference_doctype and reference_doctype != doctype:
-		return "template_other_doctype"
+def template_for(rule, document) -> str | None:
+	"""The e-mail template of a rule for a document: the one of the document's language, else the default."""
+	language = document.get("language") if document is not None else None
+	for row in rule.get("templates") or []:
+		if language and row.language == language:
+			return row.email_template
+	return rule.email_template
+
+
+def template_problem(rule, doctype: str, document=None) -> str | None:
+	"""Why an e-mail template of a rule cannot give the texts of a document of a type, or None: for a document the
+	template of its language, without one every template of the rule."""
+	names = (
+		[template_for(rule, document)]
+		if document is not None
+		else [rule.email_template, *(row.email_template for row in rule.get("templates") or [])]
+	)
+	for name in names:
+		if not name:
+			continue
+		use_html, reference_doctype = frappe.db.get_value(
+			"Email Template", name, ["use_html", "reference_doctype"]
+		) or (None, None)
+		if not use_html:
+			return "template_not_html"
+		if reference_doctype and reference_doctype != doctype:
+			return "template_other_doctype"
 	return None
 
 
@@ -143,6 +159,8 @@ def rule_problem(rule, doctype: str, document=None) -> str | None:
 	anything: the checks before a Dispatch is made, then those of the hand-over that read the site, through the
 	functions the sending runs. What only the sending can meet, such as a template that renders an empty value, a
 	refusal of the channel or a change between the check and the sending, it cannot foresee."""
+	if rule.event in rules.SENDING_BY_ITSELF:
+		return "rule_sends_by_itself"
 	if document is None:
 		if rule.disabled:
 			return "rule_disabled"
@@ -153,7 +171,7 @@ def rule_problem(rule, doctype: str, document=None) -> str | None:
 		problem = upfront_problem(rule, document)
 	except Exception:
 		return "condition_error"
-	problem = problem or template_problem(rule, doctype)
+	problem = problem or template_problem(rule, doctype, document)
 	if problem:
 		return problem
 	if rule.channel not in registry.channels():
@@ -166,10 +184,31 @@ def rule_problem(rule, doctype: str, document=None) -> str | None:
 		return problem
 	try:
 		files = stored_files(rule, document)
+		linked = linked_documents(rule, document, checked=False)
+		linked_stored = [
+			(row, item, stored_file_in(item, row.file_field)) for row, item in linked if row.source == rules.STORED_FILE
+		]
 	except NotReady:
 		return "stored_file_missing"
+	for _row, item in linked:
+		problem = linked_refusal(item)
+		if problem:
+			return problem
+	contents = []
 	if rule.attachment_source == rules.STORED_FILE and files:
-		return stored_problem(document, rule.attachment_field, file_content(files[0]), rule.require_einvoice)
+		content = file_content(files[0])
+		problem = stored_problem(document, rule.attachment_field, content, rule.require_einvoice)
+		if problem:
+			return problem
+		contents.append(content)
+	for row, item, file in linked_stored:
+		content = file_content(file)
+		problem = stored_problem(item, row.file_field, content, row.require_einvoice)
+		if problem:
+			return problem
+		contents.append(content)
+	if sum(len(content) for content in contents) > LARGEST_MAIL:
+		return "attachments_too_large"
 	return None
 
 
@@ -238,6 +277,57 @@ def on_submit(document, method=None) -> None:
 	"""The hook on the submit of any document: a Waiting Dispatch for each rule of its type with the event Submit that
 	holds for it. A rule that cannot be evaluated is logged and never fails the submit."""
 	record_event(document, rules.SUBMIT)
+
+
+def on_cancel(document, method=None) -> None:
+	"""The hook on the cancel of any document: its dispatches that are waiting or failed end as Not Sent, and those
+	whose e-mail is still in Frappe's queue have that entry stopped before it goes out and end as Not Sent too. It
+	never fails the cancel."""
+	savepoint = f"versandbote_{frappe.generate_hash(length=8)}"
+	frappe.db.savepoint(savepoint)
+	try:
+		stop_dispatches_of(document)
+	except Exception:
+		frappe.db.rollback(save_point=savepoint)
+		frappe.log_error(title=ERROR_TITLE, reference_doctype=document.doctype, reference_name=document.name)
+
+
+# The statuses of an entry of Frappe's e-mail queue that the queue would still send.
+UNSENT_QUEUE = ("Not Sent", "Partially Sent")
+
+
+def stop_dispatches_of(document) -> None:
+	for name in frappe.get_all(
+		DISPATCH,
+		filters={
+			"document_type": document.doctype,
+			"document_name": document.name,
+			"status": ("in", (dispatch_status.WAITING, dispatch_status.FAILED, dispatch_status.QUEUED)),
+		},
+		pluck="name",
+		order_by="creation asc, name asc",
+	):
+		dispatch = frappe.get_doc(DISPATCH, name)
+		if dispatch.status == dispatch_status.QUEUED and not stop_queued(dispatch):
+			continue
+		end(dispatch, "document_cancelled")
+
+
+def stop_queued(dispatch) -> bool:
+	"""Stops the queue entry of the last attempt of a Queued dispatch while the queue has not sent it; whether it
+	was stopped."""
+	attempt = dispatch.attempts[-1] if dispatch.attempts else None
+	if not attempt or attempt.reference_type != "Email Queue" or not attempt.reference_name:
+		return False
+	queue = frappe.db.get_value("Email Queue", attempt.reference_name, "status", for_update=True)
+	if queue not in UNSENT_QUEUE:
+		return False
+	frappe.db.set_value(
+		"Email Queue",
+		attempt.reference_name,
+		{"status": "Error", "error": _(messages.SEND_PROBLEMS["document_cancelled"])},
+	)
+	return True
 
 
 def record_event(document, event: str) -> list[str]:
@@ -403,7 +493,12 @@ def file_content(file) -> bytes:
 
 def stored_file(rule, document):
 	"""The file stored in the attach field of the rule, attached to the document; NotReady while there is none."""
-	url = document.get(rule.attachment_field)
+	return stored_file_in(document, rule.attachment_field)
+
+
+def stored_file_in(document, field: str):
+	"""The file stored in an attach field of a document, attached to it; NotReady while there is none."""
+	url = document.get(field)
 	found = url and frappe.get_all(
 		"File",
 		filters={"file_url": url, "attached_to_doctype": document.doctype, "attached_to_name": document.name},
@@ -442,12 +537,21 @@ def default_print_format(doctype: str) -> str:
 	return frappe.get_meta(doctype).default_print_format or "Standard"
 
 
+def print_file_name(document) -> str:
+	"""The name Frappe gives the PDF of a document; a Dispatch keeps one print per document under it."""
+	return str(document.name).replace(" ", "").replace("/", "-") + ".pdf"
+
+
 def print_file(document, print_format: str, dispatch):
 	"""The PDF of the document in a print format, kept as a private file of the Dispatch; a Dispatch sent again sends
 	the PDF it rendered first."""
 	kept = frappe.get_all(
 		"File",
-		filters={"attached_to_doctype": DISPATCH, "attached_to_name": dispatch.name},
+		filters={
+			"attached_to_doctype": DISPATCH,
+			"attached_to_name": dispatch.name,
+			"file_name": print_file_name(document),
+		},
 		pluck="name",
 		limit=1,
 	)
@@ -569,10 +673,10 @@ def template_texts(rule, document) -> tuple[str, str]:
 	subject and no text."""
 	if not rule.email_template:
 		return document.get_title() or document.name, ""
-	problem = template_problem(rule, document.doctype)
+	problem = template_problem(rule, document.doctype, document)
 	if problem:
 		raise refusal(problem)
-	template = frappe.get_doc("Email Template", rule.email_template)
+	template = frappe.get_doc("Email Template", template_for(rule, document))
 	return template.subject or "", template.response_html or ""
 
 
@@ -665,6 +769,47 @@ def check_stored(dispatch, rule, document, files: list) -> None:
 		raise refusal(problem)
 
 
+def linked_documents(rule, document) -> list:
+	"""Each enabled row of the linked attachments of a rule with each document it links, in the order of the rows
+	and of the table, each document once per row; a cancelled linked document is refused."""
+	found = []
+	for row in rule.get("linked_attachments") or []:
+		if not row.enabled:
+			continue
+		rows = (document.get(row.table_field) or []) if row.table_field else [document]
+		meta = frappe.get_meta(rows[0].doctype) if rows else None
+		link = meta.get_field(row.link_field) if meta else None
+		for name in dict.fromkeys(item.get(row.link_field) for item in rows if item.get(row.link_field)):
+			linked = frappe.get_doc(link.options, name)
+			if linked.docstatus == 2:
+				raise refusal("linked_document_cancelled")
+			found.append((row, linked))
+	return found
+
+
+def linked_files(dispatch, rule, document) -> list:
+	"""The attachments of the linked documents: the stored file of a field, with the same checks as the stored file
+	of the document itself for that linked document and field, or a print in a print format."""
+	files = []
+	for row, linked in linked_documents(rule, document):
+		if row.source == rules.STORED_FILE:
+			file = stored_file_in(linked, row.file_field)
+			content = file_content(file)
+			if not stored_file_allowed(linked, row.file_field, fingerprint.digest(content)):
+				raise refusal("stored_file_changed")
+			if row.require_einvoice:
+				if len(content) > einvoice.LARGEST_PDF:
+					raise refusal("stored_pdf_too_large")
+				if not einvoice.embedded_einvoice(content):
+					raise refusal("einvoice_missing")
+			files.append(file)
+		else:
+			files.append(
+				print_file(linked, row.print_format or default_print_format(linked.doctype), dispatch)
+			)
+	return files
+
+
 def compose_from_rule(dispatch, rule, document, channel) -> tuple[dict, list]:
 	files = stored_files(rule, document)
 	check_stored(dispatch, rule, document, files)
@@ -678,10 +823,13 @@ def compose_from_rule(dispatch, rule, document, channel) -> tuple[dict, list]:
 			dispatch.get("print_format") or rule.print_format or default_print_format(document.doctype)
 		)
 		files.append(print_file(document, print_format, dispatch))
+	for file in linked_files(dispatch, rule, document):
+		if file.name not in {found.name for found in files}:
+			files.append(file)
 	subject, body = rendered(rule, document)
 	values = {
 		**addresses,
-		"email_template": rule.email_template or None,
+		"email_template": template_for(rule, document) or None,
 		"subject": subject,
 		"message": body,
 		"sender_account": rule.sender_account or None,

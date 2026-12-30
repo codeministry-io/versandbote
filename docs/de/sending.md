@@ -1,4 +1,4 @@
-<!-- translated from docs/en/sending.md sha256 6dd251775f01372081bc8ccc06304ab3c432b662261e7b1001abdc545a2266c0 -->
+<!-- translated from docs/en/sending.md sha256 6b58c221f8073855962fe1d802f329acfac340c422f568edc7e0401fbfbb0b8f -->
 # Versand
 
 [English](../en/sending.md)
@@ -32,12 +32,22 @@ Eine **Versandregel** (Dispatch Rule) sagt, welche Dokumente eines Typs wann, ü
 | Absenderkonto | das ausgehende E-Mail-Konto, das versendet |
 | Absendername | der Name, den der Empfänger als Absender sieht; leer: der Name des E-Mail-Kontos |
 | E-Mail-Vorlage | Betreff und Text der E-Mail aus einer E-Mail-Vorlage im HTML-Modus ([Die Texte](#die-texte)) |
+| E-Mail-Vorlagen nach Sprache | eine Vorlage je Sprache: Das Feld Sprache des Dokuments wählt die Zeile, die Vorlage darüber gilt für jedes andere Dokument; jede Vorlage wird wie die darüber geprüft, und der Versand hält den Namen der genutzten fest |
 | Das gespeicherte PDF muss eine E-Rechnung enthalten | der Versand schlägt fehl, wenn das gespeicherte PDF keine eingebettete E-Rechnung trägt ([Die gespeicherte Datei](#die-gespeicherte-datei)) |
 | Auf die gespeicherte Datei warten (Stunden) | wie lange ein Versand auf seine gespeicherte Datei wartet, bevor er fehlschlägt; ab Werk 4 |
 | Gespeicherte Datei aus dem E-Mail-Dialog senden | der E-Mail-Dialog eines gebuchten Dokuments, für das diese Regel gilt, sendet die gespeicherte Datei statt eines neuen Ausdrucks ([Der E-Mail-Dialog](#der-e-mail-dialog)) |
 | Anhang | **Gespeicherte Datei aus Feld**: die Datei, die in einem Anhangfeld des Dokuments gespeichert ist, aus einer Liste gewählt, nie ein neuer Ausdruck; **Alle gespeicherten Anhänge**: jede Datei, die am Dokument hängt; **Druckformat**: ein PDF des Dokuments in einem Druckformat, ohne eines im Standard-Druckformat des Dokumenttyps; **Keiner** |
+| Anhänge verknüpfter Dokumente | Dateien von Dokumenten, auf die das Dokument verweist, an dieselbe E-Mail angehängt ([Verknüpfte Dokumente](#verknüpfte-dokumente)) |
 
 Mehrere Regeln dürfen denselben Dokumenttyp beim selben Ereignis versenden; das Speichern einer Regel warnt, wenn eine andere aktive Regel desselben Typs und Ereignisses dasselbe Dokument versenden kann. Das Speichern lehnt eine Regel ab, die nicht versenden könnte: das Ereignis Buchen bei einem DocType, der sich nicht buchen lässt, eine Bedingung, die kein Python-Ausdruck ist, einen Kanal, den keine App anbietet, ein Empfängerfeld, das keinen Text enthält, eine Adresse, die keine E-Mail-Adresse ist, eine E-Mail-Regel ohne Konto oder E-Mail-Vorlage, eine Vorlage, die nicht im HTML-Modus oder für einen anderen Dokumenttyp ist, einen Betreff oder Text, der keine gültige Vorlage ist, oder ein Anhangfeld, das kein Anhangfeld ist.
+
+Ein Dokumenttyp, dessen Versand eine andere App entscheidet, etwa Mahnung, wenn die Forderungs-App Forderungsbote je Stufe entscheidet, ob ein Schreiben von selbst oder erst nach einer Bestätigung hinausgeht, braucht Regeln mit dem Ereignis Von Hand. Eine Regel mit dem Ereignis Buchen versendet jedes Dokument des Typs beim Buchen, was auch immer die andere App entscheidet; solchen Apps werden deshalb nur Regeln auf Anfrage angeboten, und `check_rule` lehnt eine Regel ab, die von selbst versendet ([Schnittstellen](interfaces.md#eine-regel-vor-dem-versand-prüfen)).
+
+## Verknüpfte Dokumente
+
+Eine Regel kann Dateien der Dokumente, auf die ihr Dokument verweist, etwa die Rechnungen einer Mahnung, an dieselbe E-Mail anhängen. Jede Zeile nennt, wo die Verweise stehen: eine Tabelle des Dokuments und das Verweisfeld in ihren Zeilen (bei einer Mahnung `overdue_payments` und `sales_invoice`) oder, bei leerer Tabelle, ein Verweisfeld des Dokuments selbst; und was von jedem verknüpften Dokument angehängt wird: seine gespeicherte Datei aus einem Anhangfeld oder sein Ausdruck in einem Druckformat (leer: das Standard-Druckformat seines Typs). Eine Zeile lässt sich abschalten. Jedes verknüpfte Dokument wird je Zeile einmal angehängt, in der Reihenfolge der Tabelle, und jede Datei erscheint einmal in der E-Mail.
+
+Eine gespeicherte Datei eines verknüpften Dokuments hat die Sicherheit der eigenen des Dokuments: Sie muss die Datei sein, die ein Versand dieses verknüpften Dokuments zuvor übergeben hat, wenn einer das tat; mit **Das gespeicherte PDF muss eine E-Rechnung enthalten** muss sie ihre E-Rechnung tragen und darf nicht größer als 20 MB sein; solange sie nicht angehängt ist, wartet der Versand, und der Durchlauf versucht es alle fünf Minuten erneut. Ein storniertes verknüpftes Dokument lässt den Versand mit diesem Grund fehlschlagen.
 
 ## Die Texte
 
@@ -62,6 +72,10 @@ Der E-Mail-Dialog erzeugt dieselbe E-Mail-Vorlage mit Frappes eigener Darstellun
 4. Der Versand hält jeden Empfänger mit seiner Art (An, CC, BCC) fest, Betreff und Text genau so, wie sie der Warteschlange übergeben wurden, jeden Anhang mit Datei, SHA-256 und Größe, einen Hash über die ganze Nachricht und den Versuch mit dem Eintrag der Warteschlange und dem Zeitpunkt. Er erhält den Status In Warteschlange.
 
 Eine Regel versendet ein Dokument **einmal**: Der Versand trägt einen Schlüssel, der für Regel und Dokument eindeutig ist, sodass ein zweiter Auftrag, ein zweites Ereignis, zwei Personen, die gleichzeitig klicken, oder die Anfrage einer anderen App den vorhandenen Versand finden und nichts erneut versenden. Eine Person oder eine andere App, die nach einer Regel versendet, sperrt zuerst die Regel; das Buchen verlässt sich allein auf den eindeutigen Schlüssel, sodass das Buchen von Dokumenten, die eine Regel versendet, nicht aufeinander wartet. Ein berichtigtes Dokument ist ein neues Dokument und wird von seiner Regel erneut versendet. Der Empfänger ist der Kontakt zur Zeit des Versands, nicht zur Zeit des Buchens. Ebenso wird ein wartender Versand an der Bedingung der Regel und den Werten des Dokuments zur Zeit des Versands gemessen: Eine später verschärfte Bedingung oder eine Bedingung über ein Feld, das sich nach dem Buchen ändert, etwa den Status nach einer Zahlung, beendet ihn als Nicht versendet.
+
+## Wenn ein Dokument storniert wird
+
+Das Stornieren eines Dokuments beendet seine wartenden oder fehlgeschlagenen Versände als Nicht versendet mit dem Grund. Bei einem Versand, dessen E-Mail noch ungesendet in der E-Mail-Warteschlange von Frappe liegt, wird dieser Eintrag angehalten (Status Error mit dem Grund), sodass sie nie hinausgeht, und auch er endet als Nicht versendet; eine E-Mail, die die Warteschlange versendet hat oder gerade versendet, wird nicht zurückgerufen. Nichts davon kann das Stornieren aufhalten.
 
 ## Status
 
@@ -95,14 +109,14 @@ Ein fehlgeschlagener Versand lässt das Buchen nie fehlschlagen; der Versand wir
 **Vorlage laden** in der Liste der Versandregeln lädt die Vorlage „Rechnung per E-Mail beim Buchen“ für ein Unternehmen, auf Deutsch oder Englisch, mit dem Absenderkonto und einer wahlweisen BCC-Adresse. Sie legt an:
 
 - das Anhangfeld **Rechnungs-PDF** (`invoice_pdf`) an der Ausgangsrechnung, schreibgeschützt und nach dem Buchen nicht änderbar, das das beim Buchen gespeicherte PDF hält. Das Feld gehört zu den Rechnungen, nicht zur App: Das Entfernen von Versandbote lässt es und die Verweise auf die gespeicherten PDFs stehen;
-- die E-Mail-Vorlage „Versandbote: Rechnung per E-Mail“ oder „Versandbote: Invoice by E-Mail“ im HTML-Modus, nur angelegt, wenn es sie nicht gibt, und nie überschrieben; eine Vorlage trägt alle vier Formulierungen der Zahlung;
+- die E-Mail-Vorlagen „Versandbote: Rechnung per E-Mail“ und „Versandbote: Invoice by E-Mail“ im HTML-Modus, jede nur angelegt, wenn es sie nicht gibt, und nie überschrieben; die Regel nimmt die der gewählten Sprache als Standard und beide nach Sprache, sodass eine Rechnung auf Englisch den englischen Text erhält; eine Vorlage trägt alle vier Formulierungen der Zahlung;
 - die Regel: Ausgangsrechnung, Ereignis Buchen, das Unternehmen, Rückgaben nicht versenden, Empfänger aus dem Kontakt der Rechnung, die Vorlage, die gespeicherte Datei aus dem Feld Rechnungs-PDF, die eine E-Rechnung enthalten muss, und Gespeicherte Datei aus dem E-Mail-Dialog senden.
 
 Erneutes Laden ändert nichts, was es gibt, auch nicht, was eine Person seitdem geändert hat. Welche App das hybride PDF mit der eingebetteten E-Rechnung im Feld speichert, wählt die Site: Mit PDF on Submit tut es eine Zeile für Ausgangsrechnung mit dem Feld `invoice_pdf` in seinen Einstellungen; die Vorlage sagt, wenn eine solche Zeile fehlt oder keine solche App installiert ist.
 
 ## Die Vorlage Mahnung per E-Mail auf Anfrage
 
-**Vorlage laden** bietet auch „Mahnung per E-Mail auf Anfrage“ an, auf Deutsch oder Englisch, für ein Unternehmen. Sie legt die E-Mail-Vorlage „Versandbote: Mahnung per E-Mail“ oder „Versandbote: Dunning by E-Mail“ im HTML-Modus für Mahnung an, nur wenn es sie nicht gibt, und nie überschrieben, und die Regel: Mahnung, Ereignis Manuell, das Unternehmen, Empfänger aus dem Kontakt der Mahnung, die Vorlage und den Ausdruck der Mahnung als Anhang im Standard-Druckformat von Mahnung. Erneutes Laden ändert nichts, was es gibt.
+**Vorlage laden** bietet auch „Mahnung per E-Mail auf Anfrage“ an, auf Deutsch oder Englisch, für ein Unternehmen. Sie legt die E-Mail-Vorlagen „Versandbote: Mahnung per E-Mail“ und „Versandbote: Dunning by E-Mail“ im HTML-Modus für Mahnung an, jede nur, wenn es sie nicht gibt, und nie überschrieben, und die Regel: Mahnung, Ereignis Von Hand, das Unternehmen, Empfänger aus dem Kontakt der Mahnung, die Vorlage der gewählten Sprache als Standard und beide nach Sprache, den Ausdruck der Mahnung als Anhang im Standard-Druckformat von Mahnung und, abgeschaltet, die Rechnungen der Mahnung als verknüpfte Anhänge: ihr gespeichertes PDF, wo die Rechnungen das Feld der Vorlage Rechnung per E-Mail haben, sonst ihren Ausdruck ([Verknüpfte Dokumente](#verknüpfte-dokumente)). Erneutes Laden ändert nichts, was es gibt.
 
 Die Regel versendet nie von selbst beim Buchen. Eine Mahnung geht hinaus, wenn eine Person die Regel unter **Nach Regel senden** in ihrem Formular wählt oder wenn die Forderungs-App Forderungsbote sie für eine Stufe versendet, deren Aktion die Regel nennt; das Druckformat der Stufe, wo ihre Aktion eines nennt, ersetzt für diese Mahnung das Standard-Druckformat ([Schnittstellen](interfaces.md#mahnschreiben-für-forderungsbote)). Eine Mahnung wird je Regel einmal versendet; das Formular der Mahnung zeigt den Versand.
 

@@ -121,6 +121,7 @@ def invoice_email_rule(language: str, company: str, sender_account: str, bcc: st
 		"bcc": bcc or "",
 		"sender_account": sender_account,
 		"email_template": template_name(language),
+		"templates": [{"language": other, "email_template": template_name(other)} for other in LANGUAGES],
 		"attachment_source": rules.STORED_FILE,
 		"attachment_field": STORED_FIELD,
 		"require_einvoice": 1,
@@ -184,9 +185,21 @@ def dunning_email_template(language: str) -> dict:
 	}
 
 
-def dunning_email_rule(language: str, company: str, sender_account: str, bcc: str) -> dict:
+def invoice_copy(stored_field: bool) -> dict:
+	"""The attachment of the invoices of a Dunning, switched off: their stored PDF where the invoices have the field
+	of the invoice preset, else their print in the default print format of Sales Invoice."""
+	row = {"enabled": 0, "table_field": "overdue_payments", "link_field": "sales_invoice"}
+	if stored_field:
+		return row | {"source": rules.STORED_FILE, "file_field": STORED_FIELD}
+	return row | {"source": rules.PRINT_FORMAT}
+
+
+def dunning_email_rule(
+	language: str, company: str, sender_account: str, bcc: str, stored_field: bool = False
+) -> dict:
 	"""The values of the rule of the preset dunning by e-mail on request: sent only when asked, with the print of the
-	Dunning in the default print format of Dunning unless the caller passes another."""
+	Dunning in the default print format of Dunning unless the caller passes another, the templates of both languages,
+	and the attachment of the invoices switched off."""
 	texts = DUNNING_TEXTS[language]
 	return {
 		"doctype": "Dispatch Rule",
@@ -201,5 +214,9 @@ def dunning_email_rule(language: str, company: str, sender_account: str, bcc: st
 		"bcc": bcc or "",
 		"sender_account": sender_account,
 		"email_template": dunning_template_name(language),
+		"templates": [
+			{"language": other, "email_template": dunning_template_name(other)} for other in LANGUAGES
+		],
 		"attachment_source": rules.PRINT_FORMAT,
+		"linked_attachments": [invoice_copy(stored_field)],
 	}

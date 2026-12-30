@@ -1,0 +1,91 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "creation": "2026-12-29 12:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "enabled",
+  "table_field",
+  "link_field",
+  "column_break_source",
+  "source",
+  "file_field",
+  "require_einvoice",
+  "print_format"
+ ],
+ "fields": [
+  {
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "label": "Enabled",
+   "default": "1",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "table_field",
+   "fieldtype": "Data",
+   "label": "Table Field",
+   "in_list_view": 1,
+   "description": "The table of the document whose rows link the documents, such as overdue_payments; empty: a link field of the document itself."
+  },
+  {
+   "fieldname": "link_field",
+   "fieldtype": "Data",
+   "label": "Link Field",
+   "reqd": 1,
+   "in_list_view": 1,
+   "description": "The link field in those rows, or of the document, such as sales_invoice."
+  },
+  {
+   "fieldname": "column_break_source",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "source",
+   "fieldtype": "Select",
+   "label": "Source",
+   "options": "Stored File from Field\nPrint Format",
+   "default": "Print Format",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "file_field",
+   "fieldtype": "Data",
+   "label": "Attach Field of the Linked Document",
+   "depends_on": "eval:doc.source==\"Stored File from Field\"",
+   "description": "The attach field of the linked document that holds its stored file, such as invoice_pdf."
+  },
+  {
+   "fieldname": "require_einvoice",
+   "fieldtype": "Check",
+   "label": "The Stored PDF Must Contain an E-Invoice",
+   "default": "0",
+   "depends_on": "eval:doc.source==\"Stored File from Field\""
+  },
+  {
+   "fieldname": "print_format",
+   "fieldtype": "Link",
+   "label": "Print Format",
+   "options": "Print Format",
+   "depends_on": "eval:doc.source==\"Print Format\"",
+   "description": "Empty: the default print format of the linked document type."
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-29 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Versandbote",
+ "name": "Dispatch Rule Linked Attachment",
+ "owner": "Administrator",
+ "permissions": [],
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "istable": 1,
+ "editable_grid": 0,
+ "description": "Files of documents a document links, attached to its e-mail."
+}

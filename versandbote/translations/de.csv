@@ -250,11 +250,30 @@ The stored file of the document is not the one an earlier dispatch handed over: 
 The print format the caller chose for this dispatch in place of the rule's.,"Das Druckformat, das der Aufrufer für diesen Versand anstelle desjenigen der Regel gewählt hat."
 Dunning by E-Mail on Request,Mahnung per E-Mail auf Anfrage
 Empty: the default print format of the document type.,Leer: das Standard-Druckformat des Dokumenttyps.
-There is no such dispatch rule.,Diese Versandregel gibt es nicht.
-The condition of the rule cannot be evaluated for this document.,Die Bedingung der Regel lässt sich für dieses Dokument nicht auswerten.
-No installed app offers the channel of the rule.,Keine installierte App bietet den Kanal der Regel an.
-There is no such document type or document.,Diesen Dokumenttyp oder dieses Dokument gibt es nicht.
-You may not send this document by e-mail.,Sie dürfen dieses Dokument nicht per E-Mail senden.
+E-Mail Templates by Language,E-Mail-Vorlagen nach Sprache
+"The e-mail template of a language, chosen by the field Language of the document; the template above applies to every other document.","Die E-Mail-Vorlage einer Sprache, gewählt nach dem Feld Sprache des Dokuments; die Vorlage darüber gilt für jedes andere Dokument."
+Attachments of Linked Documents,Anhänge verknüpfter Dokumente
+"Files of documents the document links, such as the invoices of a Dunning, attached to the same e-mail.","Dateien von Dokumenten, auf die das Dokument verweist, etwa die Rechnungen einer Mahnung, an dieselbe E-Mail angehängt."
+The e-mail template of a rule for the documents of one language.,Die E-Mail-Vorlage einer Regel für die Dokumente einer Sprache.
+"Files of documents a document links, attached to its e-mail.","Dateien von Dokumenten, auf die ein Dokument verweist, an seine E-Mail angehängt."
+Table Field,Tabellenfeld
+"The table of the document whose rows link the documents, such as overdue_payments; empty: a link field of the document itself.","Die Tabelle des Dokuments, deren Zeilen auf die Dokumente verweisen, etwa overdue_payments; leer: ein Verweisfeld des Dokuments selbst."
+Link Field,Verweisfeld
+"The link field in those rows, or of the document, such as sales_invoice.","Das Verweisfeld in diesen Zeilen oder des Dokuments, etwa sales_invoice."
+Source,Quelle
+Attach Field of the Linked Document,Anhangfeld des verknüpften Dokuments
+"The attach field of the linked document that holds its stored file, such as invoice_pdf.","Das Anhangfeld des verknüpften Dokuments, das seine gespeicherte Datei hält, etwa invoice_pdf."
+Empty: the default print format of the linked document type.,Leer: das Standard-Druckformat des verknüpften Dokumenttyps.
+Name each language once in the e-mail templates by language.,Nennen Sie jede Sprache in den E-Mail-Vorlagen nach Sprache nur einmal.
+A linked attachment names no table field of the document type.,Ein verknüpfter Anhang nennt kein Tabellenfeld des Dokumenttyps.
+A linked attachment names no link field of the document type or of its table.,Ein verknüpfter Anhang nennt kein Verweisfeld des Dokumenttyps oder seiner Tabelle.
+Choose the stored file or the print of a linked attachment.,Wählen Sie die gespeicherte Datei oder den Ausdruck eines verknüpften Anhangs.
+A linked attachment names no attach field of the linked document type.,Ein verknüpfter Anhang nennt kein Anhangfeld des verknüpften Dokumenttyps.
+The rule sends by itself on submit; a sending another app decides needs a rule on request.,"Die Regel versendet von selbst beim Buchen; einen Versand, den eine andere App entscheidet, braucht eine Regel auf Anfrage."
+A linked document whose file the rule attaches is cancelled.,"Ein verknüpftes Dokument, dessen Datei die Regel anhängt, ist storniert."
+Enabled,Aktiviert
+Dispatch Rule Template,Versandregel-Vorlage
+Dispatch Rule Linked Attachment,Versandregel-Anhang verknüpfter Dokumente
 Document Type,Dokumenttyp,Dispatch
 Document,Dokument,Dispatch
 Dispatch Rule,Versandregel,Dispatch
@@ -330,13 +349,24 @@ Sender Account,Absenderkonto,Dispatch Rule
 Sender Name,Absendername,Dispatch Rule
 Texts,Texte,Dispatch Rule
 E-Mail Template,E-Mail-Vorlage,Dispatch Rule
+E-Mail Templates by Language,E-Mail-Vorlagen nach Sprache,Dispatch Rule
 Attachment,Anhang,Dispatch Rule
 Attachment Field,Anhangfeld,Dispatch Rule
 Print Format,Druckformat,Dispatch Rule
+Attachments of Linked Documents,Anhänge verknüpfter Dokumente,Dispatch Rule
 The Stored PDF Must Contain an E-Invoice,Das gespeicherte PDF muss eine E-Rechnung enthalten,Dispatch Rule
 Wait for the Stored File (Hours),Auf die gespeicherte Datei warten (Stunden),Dispatch Rule
 Send the Stored File from the E-Mail Dialog,Gespeicherte Datei aus dem E-Mail-Dialog senden,Dispatch Rule
 Preset,Vorlage,Dispatch Rule
+Enabled,Aktiviert,Dispatch Rule Linked Attachment
+Table Field,Tabellenfeld,Dispatch Rule Linked Attachment
+Link Field,Verweisfeld,Dispatch Rule Linked Attachment
+Source,Quelle,Dispatch Rule Linked Attachment
+Attach Field of the Linked Document,Anhangfeld des verknüpften Dokuments,Dispatch Rule Linked Attachment
+The Stored PDF Must Contain an E-Invoice,Das gespeicherte PDF muss eine E-Rechnung enthalten,Dispatch Rule Linked Attachment
+Print Format,Druckformat,Dispatch Rule Linked Attachment
+Language,Sprache,Dispatch Rule Template
+E-Mail Template,E-Mail-Vorlage,Dispatch Rule Template
 Title,Titel,Dispatch Target
 Channel,Kanal,Dispatch Target
 Disabled,Deaktiviert,Dispatch Target

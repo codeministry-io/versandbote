@@ -30,11 +30,13 @@
   "sender_name",
   "texts_section",
   "email_template",
+  "templates",
   "attachment_section",
   "attachment_source",
   "column_break_attachment",
   "attachment_field",
   "print_format",
+  "linked_attachments",
   "require_einvoice",
   "wait_hours",
   "use_in_email_dialog",
@@ -206,6 +208,13 @@
    "description": "Subject and text, from an e-mail template in HTML mode. They may use the values of the document, such as {{ doc.customer_name }}, and their formatted form, such as {{ formatted.grand_total }}; every value is escaped, and an empty or missing value stops the sending."
   },
   {
+   "fieldname": "templates",
+   "fieldtype": "Table",
+   "label": "E-Mail Templates by Language",
+   "options": "Dispatch Rule Template",
+   "description": "The e-mail template of a language, chosen by the field Language of the document; the template above applies to every other document."
+  },
+  {
    "fieldname": "attachment_section",
    "fieldtype": "Section Break",
    "label": "Attachment"
@@ -237,6 +246,13 @@
    "options": "Print Format",
    "depends_on": "eval:doc.attachment_source==\"Print Format\"",
    "description": "Empty: the default print format of the document type."
+  },
+  {
+   "fieldname": "linked_attachments",
+   "fieldtype": "Table",
+   "label": "Attachments of Linked Documents",
+   "options": "Dispatch Rule Linked Attachment",
+   "description": "Files of documents the document links, such as the invoices of a Dunning, attached to the same e-mail."
   },
   {
    "fieldname": "require_einvoice",

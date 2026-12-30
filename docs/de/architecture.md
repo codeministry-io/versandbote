@@ -1,4 +1,4 @@
-<!-- translated from docs/en/architecture.md sha256 6fbe5f90a9a38693aa23f5746236e66346ab779c760b96da098c8488348b526d -->
+<!-- translated from docs/en/architecture.md sha256 42e9239a083fb956f4e032cc76289b08e79638e1f5483097a14834db793b9edb -->
 # Architektur
 
 [English](../en/architecture.md)
@@ -21,7 +21,7 @@ Versandbote setzt nur ERPNext voraus. Die App importiert keine andere App der Fa
 - `versandbote/channels/`: der Vertrag eines Kanals (`contract.py`, ohne Frappe), das Verzeichnis, das den Hook `versandbote_channels` liest (`registry.py`), und der eingebaute E-Mail-Kanal (`email.py`).
 - `versandbote/dispatching.py`: der Hook beim Buchen, der Auftrag, der einen Versand seinem Kanal übergibt, der Hook bei einer neuen Datei und der Durchlauf.
 - `versandbote/api.py`: die Funktionen, die andere Apps aufrufen ([Schnittstellen](interfaces.md)); `versandbote/desk.py`: die Methoden, die der Desk aufruft.
-- `versandbote/versandbote/doctype/`: Versandregel, Versand und seine Untertabellen Versandempfänger, Versandanhang und Versandversuch, und Versandziel.
+- `versandbote/versandbote/doctype/`: Versandregel und ihre Untertabellen Versandregel-Vorlage und Versandregel-Anhang verknüpfter Dokumente, Versand und seine Untertabellen Versandempfänger, Versandanhang und Versandversuch, und Versandziel.
 - `versandbote/core/texts.py`: das Erzeugen von Betreff und Text in einer Sandbox, die jeden Wert maskiert (ohne Frappe).
 - `versandbote/permissions.py`: wer einen Versand lesen darf.
 - `versandbote/core/targets.py`: was ein Versandziel halten darf, die Grenze seiner Basis-URL und das Maskieren von Geheimnissen (ohne Frappe).

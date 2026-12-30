@@ -10,6 +10,8 @@ from versandbote.core.addresses import invalid_emails, split
 SUBMIT = "Submit"
 MANUAL = "Manual"
 EVENTS = (SUBMIT, MANUAL)
+# The events that send a document by themselves, without a person or an app asking for it.
+SENDING_BY_ITSELF = frozenset({SUBMIT})
 
 FROM_CONTACT = "Contact of the Document"
 FROM_FIELD = "Document Field"
@@ -26,6 +28,8 @@ EMAIL = "email"
 # The fields of a document that hold addresses, and those that hold a stored file.
 ADDRESS_FIELDTYPES = frozenset({"Data", "Small Text", "Read Only"})
 FILE_FIELDTYPES = frozenset({"Attach", "Attach Image"})
+# The sources of an attachment of a linked document.
+LINKED_SOURCES = (STORED_FILE, PRINT_FORMAT)
 
 
 @dataclass(frozen=True)
@@ -40,6 +44,8 @@ class Facts:
 	# The channels that send to a Dispatch Target, and each target by name with its channel.
 	target_channels: frozenset[str] = frozenset()
 	targets: Mapping[str, str] = field(default_factory=dict)
+	# The e-mail templates the rows of the table of templates by language name, each as `template` above, or None.
+	language_templates: Mapping[str, Mapping | None] = field(default_factory=dict)
 
 
 def condition_problem(condition: str | None) -> bool:
@@ -71,8 +77,48 @@ def problems(rule: Mapping, facts: Facts) -> list[str]:
 		if not rule.get("email_template"):
 			found.append("email_template_missing")
 	found += template_problems(rule, facts.template)
+	found += _language_problems(rule, facts)
 	found += _attachment_problems(rule, facts)
-	return found
+	return list(dict.fromkeys(found))
+
+
+def _language_problems(rule: Mapping, facts: Facts) -> Iterable[str]:
+	"""Each language names one e-mail template, which must pass the checks of the default template."""
+	languages = [row.get("language") for row in rule.get("templates") or []]
+	if len(set(languages)) != len(languages):
+		yield "template_language_twice"
+	for row in rule.get("templates") or []:
+		yield from template_problems(
+			{**rule, "email_template": row.get("email_template")},
+			facts.language_templates.get(row.get("email_template") or ""),
+		)
+
+
+def linked_problem(
+	row: Mapping,
+	document_fields: Mapping[str, tuple[str, str | None]],
+	child_fields: Mapping[str, Mapping[str, tuple[str, str | None]]],
+	linked_fields: Mapping[str, Mapping[str, str]],
+) -> str | None:
+	"""What is wrong with a row of the linked attachments of a rule, or None. `document_fields` are the fields of the
+	rule's document type as (fieldtype, options), `child_fields` those of its child tables by DocType, and
+	`linked_fields` the field types of the linked DocTypes."""
+	fields = document_fields
+	if row.get("table_field"):
+		fieldtype, options = document_fields.get(row["table_field"], ("", None))
+		if fieldtype != "Table":
+			return "linked_table_invalid"
+		fields = child_fields.get(options or "", {})
+	fieldtype, linked = fields.get(row.get("link_field") or "", ("", None))
+	if fieldtype != "Link" or not linked:
+		return "linked_field_invalid"
+	if row.get("source") not in LINKED_SOURCES:
+		return "linked_source_invalid"
+	if row["source"] == STORED_FILE and linked_fields.get(linked, {}).get(
+		row.get("file_field") or ""
+	) not in (FILE_FIELDTYPES):
+		return "linked_file_field_invalid"
+	return None
 
 
 def target_problems(channel: str, target: str | None, facts: Facts) -> list[str]:

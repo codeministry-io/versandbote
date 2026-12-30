@@ -247,13 +247,27 @@ def describe() -> dict:
 
 
 def dunning_rules(dunning_type: str | None = None) -> list[str]:
-	"""The names of the enabled rules for Dunning, for the hook forderungsbote_dispatch_rules. With a Dunning Type,
+	"""The names of the enabled rules for Dunning that send on request, for the hook forderungsbote_dispatch_rules: a
+	rule that sends by itself on submit would bypass a level that sends by confirmation. With a Dunning Type,
 	only the rules that can hold for a Dunning of it: those without a company or of its company. A condition is judged
 	per Dunning (check_rule with its name), so a rule with a condition stays in the list."""
-	filters = {"document_type": DUNNING, "disabled": 0}
+	filters = {"document_type": DUNNING, "disabled": 0, "event": rules.MANUAL}
 	found = frappe.get_all(RULE, filters=filters, fields=["name", "company"], order_by="name asc")
 	company = frappe.db.get_value("Dunning Type", dunning_type, "company") if dunning_type else None
 	return [row.name for row in found if not company or not row.company or row.company == company]
+
+
+def dispatches(doctype: str, name: str, *, ignore_permissions: bool = False) -> list[dict]:
+	"""The dispatches of a document, newest first: name, rule, channel, origin, status and the time of the last
+	change of each, for a caller who may read the document."""
+	if not ignore_permissions:
+		frappe.get_doc(doctype, name).check_permission("read")
+	return frappe.get_all(
+		DISPATCH,
+		filters={"document_type": doctype, "document_name": name},
+		fields=["name", "rule", "channel", "origin", "status", "modified"],
+		order_by="creation desc, name desc",
+	)
 
 
 FUNCTIONS = (
@@ -262,6 +276,7 @@ FUNCTIONS = (
 	"send_again",
 	"check_rule",
 	"describe",
+	"dispatches",
 	"dunning_rules",
 	"target_endpoint",
 	"mask",

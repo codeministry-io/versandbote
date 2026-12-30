@@ -1,4 +1,4 @@
-<!-- translated from docs/en/interfaces.md sha256 8060d6128d99b31f7025cbb18158618bcdcd29a963e251fe95a9d38091e67a55 -->
+<!-- translated from docs/en/interfaces.md sha256 feebeb94612d1f1d208541a419911a5bdb6a06904c633b8f70634f2370dee665 -->
 # Schnittstellen
 
 [English](../en/interfaces.md)
@@ -15,6 +15,7 @@ Versandbote importiert keine andere App der Familie, und keine App der Familie i
 | [Einen fehlgeschlagenen Versand wiederholen](#einen-fehlgeschlagenen-versand-wiederholen) | `versandbote.api.retry` | andere Apps rufen Versandbote | verfügbar seit 0.1.0 |
 | [Ein Dokument auf Anfrage erneut senden](#ein-dokument-auf-anfrage-erneut-senden) | `versandbote.api.send_again` | andere Apps rufen Versandbote | verfügbar seit 0.1.0 |
 | [Eine Regel vor dem Versand prüfen](#eine-regel-vor-dem-versand-prüfen) | `versandbote.api.check_rule` | andere Apps rufen Versandbote | verfügbar seit 0.1.0 |
+| [Die Versände eines Dokuments](#die-versände-eines-dokuments) | `versandbote.api.dispatches` | andere Apps rufen Versandbote | verfügbar seit 0.1.0 |
 | [Die Schnittstelle beschreiben](#die-schnittstelle-beschreiben) | `versandbote.api.describe` | andere Apps rufen Versandbote | verfügbar seit 0.1.0 |
 | [Mahnschreiben für Forderungsbote](#mahnschreiben-für-forderungsbote) | Hooks `forderungsbote_dispatch_channels`, `forderungsbote_dispatch_rules`, `versandbote.api.dunning_rules` | Versandbote bietet an, Forderungsbote liest | verfügbar seit 0.1.0 |
 | [Einen Kanal anmelden](#einen-kanal-anmelden) | Hook `versandbote_channels` | andere Apps bieten an, Versandbote liest | verfügbar seit 0.1.0 |
@@ -47,13 +48,16 @@ Versandbote importiert keine andere App der Familie, und keine App der Familie i
 
 ## Eine Regel vor dem Versand prüfen
 
-`versandbote.api.check_rule(rule, doctype, name=None, *, ignore_permissions=False)` gibt den Ablehnungscode zurück, auf den ein Versand nach der Regel träfe, oder `None`, wenn nichts entgegensteht; es legt nichts an, hält nichts fest und versendet nichts. Ohne `name` prüft es die Regel für den DocType, mit `name` auch für dieses Dokument. Es führt die Funktionen aus, die `send` ausführt, bevor es einen Versand anlegt, und, soweit sie nur lesen, die der Übergabe: Die gespeicherte Datei wird geprüft, wie der Versand sie prüft. Es löst für eine Regel oder ein Dokument, das es nicht beurteilen kann, nie aus; es antwortet mit einem Code. Mit `name` fragt es wie `send` nach dem Recht `email` am Dokument, außer mit `ignore_permissions=True`, und antwortet ohne es `not_permitted`; keine Ausnahme gehört zu seinem Vertrag. Stand: verfügbar seit 0.1.0.
+`versandbote.api.check_rule(rule, doctype, name=None, *, ignore_permissions=False)` gibt den Ablehnungscode zurück, auf den ein Versand nach der Regel träfe, oder `None`, wenn nichts entgegensteht; es legt nichts an, hält nichts fest und versendet nichts. Ohne `name` prüft es die Regel für den DocType, mit `name` auch für dieses Dokument. Es führt die Funktionen aus, die `send` ausführt, bevor es einen Versand anlegt, und, soweit sie nur lesen, die der Übergabe: Die gespeicherte Datei wird geprüft, wie der Versand sie prüft. Es löst für eine Regel oder ein Dokument, das es nicht beurteilen kann, nie aus; es antwortet mit einem Code. Mit `name` braucht es wie `send` das Recht `email` am Dokument, außer mit `ignore_permissions=True`. Stand: verfügbar seit 0.1.0.
 
 | Code | Bedeutung | Geprüft |
 |---|---|---|
 | `rule_unknown` | es gibt keine Versandregel dieses Namens, etwa eine gelöschte, die eine andere App noch nennt | immer |
-| `document_unknown` | den DocType gibt es nicht oder, mit `name`, kein Dokument dieses Namens darin, etwa ein inzwischen gelöschtes | immer |
-| `not_permitted` | die Person darf das Dokument nicht per E-Mail senden, ohne `ignore_permissions=True` | mit `name` |
+`versandbote.api.check_rule(rule, doctype, name=None, *, ignore_permissions=False)` gibt den Ablehnungscode zurück, auf den ein Versand nach der Regel träfe, oder `None`, wenn nichts entgegensteht; es legt nichts an, hält nichts fest und versendet nichts. Ohne `name` prüft es die Regel für den DocType, mit `name` auch für dieses Dokument. Es führt dieselben Funktionen aus, die `send` ausführt, bevor es einen Versand anlegt, und bei der Übergabe, sodass beide nicht auseinanderlaufen können: Es ermittelt die Empfänger genau wie der Versand, aus dem Kontakt des Dokuments (seine Kontakt-E-Mail, sonst die E-Mail seiner Kontaktperson; bei einer Mahnung zuerst die Kontaktperson), aus dem Feld des Dokuments oder aus den festen Adressen, sodass `no_recipient` einem Aufrufer vor dem Versand sagt, dass ein Dokument keinen Empfänger hat; und es prüft die E-Mail-Vorlage der Sprache des Dokuments. Mit `name` braucht es wie `send` das Recht `email` am Dokument, außer mit `ignore_permissions=True`. Stand: verfügbar seit 0.1.0.
+
+| Code | Bedeutung | Geprüft |
+|---|---|---|
+| `rule_sends_by_itself` | das Ereignis der Regel versendet von selbst (Buchen), sodass ein Aufrufer, der den Zeitpunkt des Versands entscheidet, sie nicht nutzen darf | immer |
 | `rule_disabled` | die Regel ist deaktiviert | immer |
 | `rule_other_doctype` | die Regel gehört zu einem anderen DocType | immer |
 | `template_not_html` | die E-Mail-Vorlage der Regel ist nicht im HTML-Modus | immer |
@@ -69,8 +73,14 @@ Versandbote importiert keine andere App der Familie, und keine App der Familie i
 | `stored_file_changed` | die gespeicherte Datei ist nicht die, die ein Versand des Dokuments zuvor übergeben hat | mit `name` |
 | `stored_pdf_too_large` | das gespeicherte PDF muss eine E-Rechnung tragen und ist zu groß zum Öffnen | mit `name` |
 | `einvoice_missing` | das gespeicherte PDF muss eine E-Rechnung tragen und trägt keine | mit `name` |
+| `stored_file_missing` | die Regel hängt eine gespeicherte Datei des Dokuments oder eines verknüpften Dokuments an, die noch nicht angehängt ist | mit `name` |
+| `linked_document_cancelled` | ein Dokument, dessen Datei die Regel als verknüpften Anhang anhängt, ist storniert | mit `name` |
 
-`send` lehnt die erste Gruppe von Codes und den Zustand des Dokuments ab, indem es auslöst, bevor es einen Versand anlegt (`rule_other_doctype`, `document_cancelled`, `document_draft`, `rule_disabled`, `rule_does_not_apply`); auf die anderen trifft es bei der Übergabe, wo sie den Versand mit dem Grund fehlschlagen lassen oder ihn, bei `stored_file_missing`, warten lassen. Eine bestandene Prüfung ist kein Versprechen: Eine Vorlage, die einen leeren Wert ausgibt, der Kanal selbst oder eine Änderung zwischen Prüfung und Versand können den Versand noch fehlschlagen lassen.
+`rule_sends_by_itself` gilt für Aufrufer, die selbst entscheiden, wann ein Dokument hinausgeht, etwa Forderungsbote für eine Stufe, die auf Bestätigung versendet; `send` selbst versendet nach einer solchen Regel weiterhin, wenn darum gebeten, wie Nach Regel senden im Desk. `send` lehnt die erste Gruppe von Codes und den Zustand des Dokuments ab, indem es auslöst, bevor es einen Versand anlegt (`rule_other_doctype`, `document_cancelled`, `document_draft`, `rule_disabled`, `rule_does_not_apply`); auf die anderen trifft es bei der Übergabe, wo sie den Versand mit dem Grund fehlschlagen lassen oder ihn, bei `stored_file_missing`, warten lassen. Eine bestandene Prüfung ist kein Versprechen: Eine Vorlage, die einen leeren Wert ausgibt, der Kanal selbst oder eine Änderung zwischen Prüfung und Versand können den Versand noch fehlschlagen lassen.
+
+## Die Versände eines Dokuments
+
+`versandbote.api.dispatches(doctype, name, *, ignore_permissions=False)` gibt je Versand des Dokuments ein Dict zurück, den neuesten zuerst: `name`, `rule` (oder `None`), `channel`, `origin`, `status` (einer von `Waiting`, `Queued`, `Sent`, `Failed`, `Unknown`, `Not Sent`, wie [der Versanddatensatz](#der-versanddatensatz) sie beschreibt) und `modified`, die Zeit seiner letzten Änderung. Ein Aufrufer fragt damit, ob ein Dokument hinausgegangen ist, etwa vor einer späteren Mahnstufe, ohne die Tabellen der App zu lesen. Es braucht das Recht, das Dokument zu lesen, wie das Lesen seiner Versände, außer mit `ignore_permissions=True` für Server-Code, der die Entscheidung trägt; es schreibt nichts. Stand: verfügbar seit 0.1.0.
 
 ## Die Schnittstelle beschreiben
 
@@ -81,7 +91,7 @@ Versandbote importiert keine andere App der Familie, und keine App der Familie i
 Die Forderungs-App Forderungsbote lässt jede Mahnstufe nennen, was mit einer Mahnung geschieht; eine Aktion einer Stufe kann einen Kanal und eine Versandregel nennen. Versandbote erklärt beides in seiner `hooks.py`, die Forderungsbote liest; keine der Apps importiert die andere. Stand: verfügbar seit 0.1.0.
 
 - **`forderungsbote_dispatch_channels = ["email"]`**: die Kanäle, die Versandbote für eine Aktion einer Stufe anbietet.
-- **`forderungsbote_dispatch_rules = "versandbote.api.dunning_rules"`**: `versandbote.api.dunning_rules(dunning_type=None)` gibt die Namen der aktiven Versandregeln für `Dunning` zurück. Mit einer Mahnart lässt es die Regeln eines anderen Unternehmens als das der Mahnart aus; eine Regel mit Bedingung bleibt in der Liste, weil eine Bedingung je Mahnung beurteilt wird, was `check_rule(rule, "Dunning", name)` beantwortet.
+- **`forderungsbote_dispatch_rules = "versandbote.api.dunning_rules"`**: `versandbote.api.dunning_rules(dunning_type=None)` gibt die Namen der aktiven Versandregeln für `Dunning` zurück, die auf Anfrage versenden (Ereignis Von Hand); eine Regel, die von selbst beim Buchen versendet, wird nie angeboten, da sie jede Mahnung versenden würde, was auch immer ihre Stufe entscheidet. Mit einer Mahnart lässt es die Regeln eines anderen Unternehmens als das der Mahnart aus; eine Regel mit Bedingung bleibt in der Liste, weil eine Bedingung je Mahnung beurteilt wird, was `check_rule(rule, "Dunning", name)` beantwortet.
 - **Versand.** Forderungsbote oder eine Person versendet eine Mahnung mit `send("Dunning", name, rule=rule)` und gibt `print_format` mit, wenn die Aktion der Stufe eines nennt. Dieselbe Regel und Mahnung ergeben denselben Versand, wie oft auch immer aufgerufen; das Formular der Mahnung zeigt ihn wie das Formular einer Rechnung.
 - **Die Vorlage „Mahnung per E-Mail auf Anfrage“** legt eine solche Regel an ([Versand](sending.md#die-vorlage-mahnung-per-e-mail-auf-anfrage)).
 
