@@ -1,9 +1,15 @@
-<!-- translated from CHANGELOG.md sha256 32dd8a54e1dd7fb2dbc0689b5c4032987d21a6d3786a0398fd2605e6400fcb9d -->
+<!-- translated from CHANGELOG.md sha256 d23f2d979e6b23d1ea324901f3526ad58d414bf589478a2891e895b2b027a015 -->
 # Änderungen
 
 [English](CHANGELOG.md)
 
 Alle nennenswerten Änderungen an Versandbote stehen in dieser Datei. Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), die Versionen folgen [Semantic Versioning](https://semver.org/lang/de/). Diese Datei ist der deutsche Spiegel von [CHANGELOG.md](CHANGELOG.md); eine Änderung wird im selben Pull Request in beide eingetragen.
+
+## [0.1.1] - 2026-12-30
+
+### Behoben
+
+- Der E-Mail-Dialog eines Entwurfs oder eines Dokuments, dessen gespeichertes PDF fehlt oder sich geändert hat, schließt sich nach seiner Meldung nun auch, wenn der Server antwortet, während Frappe den Dialog noch zeigt, und kehrt nicht mit seinem ungesendeten Text zurück; der Composer wird nicht für den nächsten Dialog des Dokuments behalten. Zwei schnelle Klicks öffnen auch während des Zeigens einen Dialog.
 
 ## [0.1.0] - 2026-12-30
 
