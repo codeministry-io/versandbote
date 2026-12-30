@@ -134,8 +134,13 @@ def make_email_account(name: str, email: str) -> str:
 
 
 # The fields of Forderungsbote that the site tests read, by DocType. Where neither Forderungsbote nor another app
-# (the print app ships the mandate too) brought them, the tests make them and remove at the end of each module
-# exactly what they made; a field or column that was there before is never touched.
+# (the print app ships the mandate too) brought them, the tests make them, marked in their description, and remove
+# at the end of each module exactly what they made; a field or column that was there before is never touched. A
+# marked field a killed run left behind is removed before a run makes its own; a field without the mark never is.
+STAND_IN_MARK = "Made by the site tests of Versandbote in place of Forderungsbote and removed after them."
+# The description adds whether the column was there before the field, so that a leftover is removed as it was made.
+COLUMN_MADE = " The column is theirs."
+COLUMN_KEPT = " The column was there before."
 STAND_INS = {
 	"Sales Invoice": {
 		"fieldname": "sepa_mandate",
@@ -149,9 +154,28 @@ STAND_INS = {
 MADE_STAND_INS: dict[tuple[str, str], bool] = {}
 
 
+def remove_marked_leftovers() -> None:
+	"""Removes the marked fields a run left behind that this run did not make, with their columns where the mark
+	says the tests made those."""
+	for doctype, field in STAND_INS.items():
+		fieldname = field["fieldname"]
+		if (doctype, fieldname) in MADE_STAND_INS:
+			continue
+		name = f"{doctype}-{fieldname}"
+		description = frappe.db.get_value("Custom Field", name, "description") or ""
+		if not description.startswith(STAND_IN_MARK):
+			continue
+		# Without a Deleted Document, which the guard of the module would count as a change.
+		frappe.db.delete("Custom Field", {"name": name})
+		if description.endswith(COLUMN_MADE) and frappe.db.has_column(doctype, fieldname):
+			frappe.db.sql_ddl(f"alter table `tab{doctype}` drop column `{fieldname}`")
+		frappe.clear_cache(doctype=doctype)
+
+
 def make_stand_ins() -> None:
 	from frappe.custom.doctype.custom_field.custom_field import create_custom_field
 
+	remove_marked_leftovers()
 	for doctype, field in STAND_INS.items():
 		fieldname = field["fieldname"]
 		if frappe.get_meta(doctype).has_field(fieldname) or frappe.db.exists(
@@ -159,7 +183,8 @@ def make_stand_ins() -> None:
 		):
 			continue
 		column_existed = frappe.db.has_column(doctype, fieldname)
-		create_custom_field(doctype, dict(field))
+		description = STAND_IN_MARK + (COLUMN_KEPT if column_existed else COLUMN_MADE)
+		create_custom_field(doctype, {**field, "description": description})
 		MADE_STAND_INS[(doctype, fieldname)] = column_existed
 
 

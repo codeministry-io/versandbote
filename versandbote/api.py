@@ -246,10 +246,13 @@ def dunning_rule_options(dunning_type: str | None = None) -> list[dict]:
 	return found
 
 
-def rules_sending_by_itself(rule: str, doctype: str | None = None, name: str | None = None) -> list[dict]:
+def rules_sending_by_itself(
+	rule: str, doctype: str | None = None, name: str | None = None, *, ignore_permissions: bool = False
+) -> list[dict]:
 	"""The other enabled rules that send the documents of a rule by themselves on submit and whose title the person
 	may see, as {"name", "title"}, for one document when doctype and name are given: the detail of the code
-	another_rule_sends_by_itself. An unknown rule, document type or document gives an empty list."""
+	another_rule_sends_by_itself. An unknown rule, document type or document gives an empty list, and so does a
+	document the person may not read, since whether a condition holds tells something about it."""
 	if not rule or not frappe.db.exists(RULE, rule):
 		return []
 	document = None
@@ -257,6 +260,8 @@ def rules_sending_by_itself(rule: str, doctype: str | None = None, name: str | N
 		if not (
 			doctype and name and frappe.db.exists("DocType", doctype) and frappe.db.exists(doctype, name)
 		):
+			return []
+		if not ignore_permissions and not frappe.has_permission(doctype, "read", name):
 			return []
 		document = frappe.get_doc(doctype, name)
 	found = []
