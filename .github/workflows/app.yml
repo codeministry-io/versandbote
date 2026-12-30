@@ -175,12 +175,13 @@ jobs:
         # Forderungsbote pinned to a commit of its main, installed after the removal check, with this app again.
         working-directory: /home/runner/frappe-bench
         env:
-          FORDERUNGSBOTE_COMMIT: 0452a867a820c0ec89e8e20349abc78735b32561
+          FORDERUNGSBOTE_COMMIT: a73a891e393364a5fac61577e7861be5cbf2c56d
           VERSANDBOTE_WITH_FORDERUNGSBOTE: '1'
         run: |
           bench get-app --branch main https://github.com/encircle360-oss/forderungsbote
           git -C apps/forderungsbote fetch --quiet https://github.com/encircle360-oss/forderungsbote "$FORDERUNGSBOTE_COMMIT"
           git -C apps/forderungsbote checkout --quiet "$FORDERUNGSBOTE_COMMIT"
+          bench version
           bench --site test_site install-app versandbote
           bench --site test_site install-app forderungsbote
           bench --site test_site run-tests --app versandbote --module versandbote.tests.test_dunning_receivables

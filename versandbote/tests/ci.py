@@ -90,6 +90,7 @@ def leave_records_on_the_site():
 			}
 		).insert(ignore_permissions=True)
 	frappe.db.commit()  # nosemgrep: frappe-manual-commit -- a step of its own between two bench commands
+	helpers.remove_stand_ins()
 	assert secrets_of("Dispatch Target") == 1
 	assert frappe.db.exists("Dispatch", dispatch.name)
 	assert frappe.db.exists("Has Role", {"role": ROLE})

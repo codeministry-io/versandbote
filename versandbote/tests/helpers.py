@@ -408,7 +408,13 @@ def site_guard():
 	before: dict[str, set] = {}
 
 	def set_up() -> None:
-		make_data()
+		try:
+			make_data()
+		except Exception:
+			# tearDownModule does not run when setUpModule fails, so what was made goes here.
+			frappe.db.rollback()
+			remove_stand_ins()
+			raise
 		before.update({doctype: set(names) for doctype, names in _site_rows().items()})
 
 	def tear_down() -> None:
