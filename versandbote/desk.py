@@ -71,10 +71,14 @@ def accept_stored_file(dispatch: str, reason: str) -> str:
 
 
 def boot(bootinfo) -> None:
-	"""The document types that have an enabled rule, so that the desk asks for the rules of a form only there."""
+	"""The document types that have an enabled rule, so that the desk asks for the rules of a form only there, and the
+	translated label of each channel, which the desk shows in place of its name."""
 	bootinfo.versandbote_doctypes = sorted(
 		set(frappe.get_all("Dispatch Rule", filters={"disabled": 0}, pluck="document_type"))
 	)
+	bootinfo.versandbote_channel_labels = {
+		name: _(channel.label) for name, channel in registry.channels().items()
+	}
 
 
 @frappe.whitelist()

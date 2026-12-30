@@ -1,4 +1,7 @@
 frappe.listview_settings["Dispatch"] = {
+	formatters: {
+		channel: (value) => versandbote.channel_label(value),
+	},
 	get_indicator(doc) {
 		const colours = {
 			Waiting: "orange",

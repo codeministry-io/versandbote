@@ -80,7 +80,7 @@ Versandbote importiert keine andere App der Familie, und keine App der Familie i
 
 ## Die Versände eines Dokuments
 
-`versandbote.api.dispatches(doctype, name, *, ignore_permissions=False)` gibt je Versand des Dokuments ein Dict zurück, den neuesten zuerst: `name`, `rule` (oder `None`), `channel`, `origin`, `status` (einer von `Waiting`, `Queued`, `Sent`, `Failed`, `Unknown`, `Not Sent`, wie [der Versanddatensatz](#der-versanddatensatz) sie beschreibt) und `modified`, die Zeit seiner letzten Änderung. Ein Aufrufer fragt damit, ob ein Dokument hinausgegangen ist, etwa vor einer späteren Mahnstufe, ohne die Tabellen der App zu lesen. Es braucht das Recht, das Dokument zu lesen, wie das Lesen seiner Versände, außer mit `ignore_permissions=True` für Server-Code, der die Entscheidung trägt; es schreibt nichts. Stand: verfügbar seit 0.1.0.
+`versandbote.api.dispatches(doctype, name, *, ignore_permissions=False)` gibt je Versand des Dokuments ein Dict zurück, den neuesten zuerst: `name`, `rule` (oder `None`), `rule_title` (der lesbare Name der Regel oder `None`), `channel`, `origin`, `status` (einer von `Waiting`, `Queued`, `Sent`, `Failed`, `Unknown`, `Not Sent`, wie [der Versanddatensatz](#der-versanddatensatz) sie beschreibt) und `modified`, die Zeit seiner letzten Änderung. Ein Aufrufer fragt damit, ob ein Dokument hinausgegangen ist, etwa vor einer späteren Mahnstufe, ohne die Tabellen der App zu lesen. Es braucht das Recht, das Dokument zu lesen, wie das Lesen seiner Versände, außer mit `ignore_permissions=True` für Server-Code, der die Entscheidung trägt; es schreibt nichts. Stand: verfügbar seit 0.1.0.
 
 ## Die Schnittstelle beschreiben
 
@@ -92,6 +92,7 @@ Die Forderungs-App Forderungsbote lässt jede Mahnstufe nennen, was mit einer Ma
 
 - **`forderungsbote_dispatch_channels = ["email"]`**: die Kanäle, die Versandbote für eine Aktion einer Stufe anbietet.
 - **`forderungsbote_dispatch_rules = "versandbote.api.dunning_rules"`**: `versandbote.api.dunning_rules(dunning_type=None)` gibt die Namen der aktiven Versandregeln für `Dunning` zurück, die auf Anfrage versenden (Ereignis Von Hand); eine Regel, die von selbst beim Buchen versendet, wird nie angeboten, da sie jede Mahnung versenden würde, was auch immer ihre Stufe entscheidet. Mit einer Mahnart lässt es die Regeln eines anderen Unternehmens als das der Mahnart aus; eine Regel mit Bedingung bleibt in der Liste, weil eine Bedingung je Mahnung beurteilt wird, was `check_rule(rule, "Dunning", name)` beantwortet.
+- **Der anzuzeigende Name.** Eine Regel ist mit einem Hash benannt; ihr lesbarer Name ist das Feld `title` von `Dispatch Rule`, das der Desk in Verweisen zeigt. Eine Schwester-App zeigt `frappe.db.get_value("Dispatch Rule", name, "title")`, und `dispatches` gibt ihn als `rule_title` zurück.
 - **Versand.** Forderungsbote oder eine Person versendet eine Mahnung mit `send("Dunning", name, rule=rule)` und gibt `print_format` mit, wenn die Aktion der Stufe eines nennt. Dieselbe Regel und Mahnung ergeben denselben Versand, wie oft auch immer aufgerufen; das Formular der Mahnung zeigt ihn wie das Formular einer Rechnung.
 - **Die Vorlage „Mahnung per E-Mail auf Anfrage“** legt eine solche Regel an ([Versand](sending.md#die-vorlage-mahnung-per-e-mail-auf-anfrage)).
 

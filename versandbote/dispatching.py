@@ -963,8 +963,17 @@ def record_attempt(dispatch, status: str, **values) -> None:
 	)
 
 
+def follow_attempt(dispatch, status: str) -> None:
+	"""Each recipient the channel has not reported as sent takes the outcome of the attempt, so that no row says
+	Queued for a mail that never went into a queue."""
+	for row in dispatch.recipients:
+		if row.status != dispatch_status.SENT:
+			row.status = status
+
+
 def end(dispatch, code: str) -> None:
 	reason = _(messages.SEND_PROBLEMS[code])
+	follow_attempt(dispatch, dispatch_status.NOT_SENT)
 	dispatch.status = dispatch_status.NOT_SENT
 	dispatch.error = reason
 	record_attempt(dispatch, dispatch_status.NOT_SENT, error=reason)
@@ -976,6 +985,7 @@ def fail(dispatch, error: Exception) -> None:
 		dispatch_status.short_error(without_secrets(strip_html(str(error)), dispatch.target))
 		or type(error).__name__
 	)
+	follow_attempt(dispatch, dispatch_status.FAILED)
 	dispatch.status = dispatch_status.FAILED
 	dispatch.error = text
 	record_attempt(dispatch, dispatch_status.FAILED, error=text)

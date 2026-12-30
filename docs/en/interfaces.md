@@ -79,7 +79,7 @@ Versandbote imports no other app of the family, and no app of the family imports
 
 ## The dispatches of a document
 
-`versandbote.api.dispatches(doctype, name, *, ignore_permissions=False)` returns one dict per Dispatch of the document, newest first: `name`, `rule` (or `None`), `channel`, `origin`, `status` (one of `Waiting`, `Queued`, `Sent`, `Failed`, `Unknown`, `Not Sent`, as [the Dispatch record](#the-dispatch-record) describes them) and `modified`, the time of its last change. A caller asks with it whether a document went out, for example before a later dunning level, without reading the app's tables. It needs the right to read the document, as reading its Dispatches does, unless `ignore_permissions=True` for server code that owns the decision; it writes nothing. State: available since 0.1.0.
+`versandbote.api.dispatches(doctype, name, *, ignore_permissions=False)` returns one dict per Dispatch of the document, newest first: `name`, `rule` (or `None`), `rule_title` (the rule's readable name, or `None`), `channel`, `origin`, `status` (one of `Waiting`, `Queued`, `Sent`, `Failed`, `Unknown`, `Not Sent`, as [the Dispatch record](#the-dispatch-record) describes them) and `modified`, the time of its last change. A caller asks with it whether a document went out, for example before a later dunning level, without reading the app's tables. It needs the right to read the document, as reading its Dispatches does, unless `ignore_permissions=True` for server code that owns the decision; it writes nothing. State: available since 0.1.0.
 
 ## Describe the interface
 
@@ -91,6 +91,7 @@ The receivables app Forderungsbote lets each dunning level name what happens wit
 
 - **`forderungsbote_dispatch_channels = ["email"]`**: the channels Versandbote offers for a level's action.
 - **`forderungsbote_dispatch_rules = "versandbote.api.dunning_rules"`**: `versandbote.api.dunning_rules(dunning_type=None)` returns the names of the enabled Dispatch Rules for `Dunning` that send on request (event Manual); a rule that sends by itself on submit is never offered, since it would send every Dunning whatever its level decides. With a Dunning Type it leaves out the rules of another company than the Dunning Type's; a rule with a condition stays in the list, because a condition is judged per Dunning, which `check_rule(rule, "Dunning", name)` answers.
+- **The name to show.** A rule is named by a hash; its readable name is the field `title` of `Dispatch Rule`, which the desk shows in links. A sister app shows `frappe.db.get_value("Dispatch Rule", name, "title")`, and `dispatches` returns it as `rule_title`.
 - **Sending.** Forderungsbote, or a person, sends a Dunning with `send("Dunning", name, rule=rule)`, passing `print_format` when the level's action names one. The same rule and Dunning give the same Dispatch, however often it is called; the form of the Dunning shows it as the form of an invoice does.
 - **The preset "Dunning by E-Mail on Request"** makes such a rule ([Sending](sending.md#the-preset-dunning-by-e-mail-on-request)).
 

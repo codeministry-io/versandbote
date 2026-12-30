@@ -30,7 +30,7 @@
    "fieldname": "status",
    "fieldtype": "Select",
    "label": "Status",
-   "options": "Queued\nSent\nFailed\nUnknown",
+   "options": "Queued\nSent\nFailed\nUnknown\nNot Sent",
    "in_list_view": 1,
    "read_only": 1
   },

@@ -258,16 +258,25 @@ def dunning_rules(dunning_type: str | None = None) -> list[str]:
 
 
 def dispatches(doctype: str, name: str, *, ignore_permissions: bool = False) -> list[dict]:
-	"""The dispatches of a document, newest first: name, rule, channel, origin, status and the time of the last
-	change of each, for a caller who may read the document."""
+	"""The dispatches of a document, newest first: name, rule and its title, channel, origin, status and the time of
+	the last change of each, for a caller who may read the document."""
 	if not ignore_permissions:
 		frappe.get_doc(doctype, name).check_permission("read")
-	return frappe.get_all(
+	found = frappe.get_all(
 		DISPATCH,
 		filters={"document_type": doctype, "document_name": name},
 		fields=["name", "rule", "channel", "origin", "status", "modified"],
 		order_by="creation desc, name desc",
 	)
+	titles = dict(
+		frappe.get_all(
+			RULE,
+			filters={"name": ("in", [row.rule for row in found if row.rule] or [""])},
+			fields=["name", "title"],
+			as_list=True,
+		)
+	)
+	return [{**row, "rule_title": titles.get(row.rule)} for row in found]
 
 
 FUNCTIONS = (

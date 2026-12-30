@@ -2,6 +2,10 @@
 // and a note when the e-mail dialog sends the stored file. Only the public form API of the desk is used.
 frappe.provide("versandbote");
 
+// The translated label of a channel, which forms and lists show in place of its name.
+versandbote.channel_label = (name) =>
+	frappe.utils.escape_html((frappe.boot.versandbote_channel_labels || {})[name] || name || "");
+
 versandbote.refresh = (frm) => {
 	const doctypes = frappe.boot.versandbote_doctypes || [];
 	if (!frm || frm.is_new() || frm.doc.docstatus === 2 || !doctypes.includes(frm.doctype)) {
