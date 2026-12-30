@@ -249,6 +249,21 @@ def invoice(
 	return document
 
 
+DUNNING_DATE = "2026-04-01"
+
+
+def dunning(document, *, submit: bool = True):
+	"""A Dunning of a submitted invoice, made by ERPNext's own create_dunning, dated after the due date."""
+	from erpnext.accounts.doctype.sales_invoice.sales_invoice import create_dunning
+
+	made = create_dunning(document.name, ignore_permissions=True)
+	made.posting_date = DUNNING_DATE
+	made.insert(ignore_permissions=True)
+	if submit:
+		made.submit()
+	return made
+
+
 def store_pdf(document, content: bytes = PDF):
 	"""The PDF stored on a submitted invoice in its attach field, as a file of the invoice."""
 	file = frappe.get_doc(
@@ -312,6 +327,8 @@ WATCHED = (
 	"Email Queue",
 	"File",
 	"Sales Invoice",
+	"Dunning",
+	"Contact",
 	"Comment",
 	"Version",
 	"Error Log",

@@ -294,6 +294,47 @@ class PresetTest(TestCase):
 				self.assertNotIn("SEPA", text)
 				self.assertEqual(lenient.from_string(values["subject"]).render(**form)[-7:], "RE-0001")
 
+	def test_the_dunning_texts_name_the_invoices_the_amount_and_a_deadline_only_where_there_is_one(self):
+		rows = ({"sales_invoice": "RE-0001"}, {"sales_invoice": "RE-0001"}, {"sales_invoice": "RE-0002"})
+		values = {"name": "MAHN-0001", "overdue_payments": rows, "grand_total": 1190.0, "currency": "EUR"}
+		formatted = {"grand_total": "1.190,00 €", "payment_deadline": "14.04.2026"}
+		lenient = Environment(autoescape=True)
+		for language, texts_of in presets.DUNNING_TEXTS.items():
+			with self.subTest(language=language):
+				strict = texts.frozen(values | {"payment_deadline": "2026-04-14"})
+				context = dict(strict) | {"formatted": texts.frozen(formatted, "formatted")}
+				text = texts.render(texts_of["message"], context, html=True)
+				self.assertIn("RE-0001, RE-0002", text)
+				self.assertIn("1.190,00 €", text)
+				self.assertIn("14.04.2026", text)
+				self.assertEqual(texts.render(texts_of["subject"], context, html=False)[-9:], "MAHN-0001")
+				empty = dict(texts.frozen(values | {"payment_deadline": None})) | {
+					"formatted": texts.frozen(formatted, "formatted")
+				}
+				self.assertNotIn("14.04.2026", texts.render(texts_of["message"], empty, html=True))
+				without_app = dict(texts.frozen(values)) | {"formatted": texts.frozen(formatted, "formatted")}
+				self.assertNotIn("14.04.2026", texts.render(texts_of["message"], without_app, html=True))
+				dialog = lenient.from_string(texts_of["message"]).render(**values)
+				self.assertIn("RE-0001, RE-0002", dialog)
+				self.assertIn("1190.0 EUR", dialog)
+
+	def test_the_dunning_rule_is_sent_on_request_with_the_print_of_the_dunning(self):
+		values = presets.dunning_email_rule("de", "Muster GmbH", "Billing", "")
+		self.assertEqual(
+			(
+				values["document_type"],
+				values["event"],
+				values["recipient_source"],
+				values["attachment_source"],
+			),
+			("Dunning", "Manual", "Contact of the Document", "Print Format"),
+		)
+		self.assertNotIn("print_format", values)
+		self.assertEqual(values["email_template"], presets.dunning_template_name("de"))
+		for language in presets.LANGUAGES:
+			template = presets.dunning_email_template(language)
+			self.assertEqual((template["use_html"], template["reference_doctype"]), (1, "Dunning"))
+
 	def test_the_rule_sends_the_stored_pdf_with_its_e_invoice_to_the_contact(self):
 		values = presets.invoice_email_rule("de", "Muster GmbH", "Billing", "")
 		self.assertEqual(

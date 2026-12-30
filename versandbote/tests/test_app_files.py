@@ -27,6 +27,8 @@ HOOKS = {
 	"app_include_js",
 	"extend_bootinfo",
 	"override_whitelisted_methods",
+	"forderungsbote_dispatch_channels",
+	"forderungsbote_dispatch_rules",
 	"fixtures",
 	"after_install",
 	"after_migrate",
@@ -110,6 +112,10 @@ class HooksTest(TestCase):
 
 	def test_the_sweep_runs_every_five_minutes(self):
 		self.assertEqual(hooks.scheduler_events, {"cron": {"*/5 * * * *": ["versandbote.dispatching.sweep"]}})
+
+	def test_the_receivables_app_reads_the_channels_and_the_rules_for_dunning(self):
+		self.assertEqual(hooks.forderungsbote_dispatch_channels, ["email"])
+		self.assertEqual(hooks.forderungsbote_dispatch_rules, "versandbote.api.dunning_rules")
 
 	def test_the_app_offers_its_e_mail_channel_through_the_hook_other_apps_use(self):
 		self.assertEqual(hooks.versandbote_channels, ["versandbote.channels.email.CHANNEL"])
