@@ -986,6 +986,11 @@ def fail(dispatch, error: Exception) -> None:
 		or type(error).__name__
 	)
 	follow_attempt(dispatch, dispatch_status.FAILED)
+	# A print rendered in the attempt was rolled back with it; the attempt keeps only the files that remain.
+	dispatch.set(
+		"attachments",
+		[row for row in dispatch.attachments if not row.file or frappe.db.exists("File", row.file)],
+	)
 	dispatch.status = dispatch_status.FAILED
 	dispatch.error = text
 	record_attempt(dispatch, dispatch_status.FAILED, error=text)
