@@ -85,46 +85,76 @@ class NoteTest(TestCase):
 		)
 
 
-# Runs the form script with a stand-in for Frappe's composer and the few parts of the desk it touches, opens the
-# dialog once or more with the options given, and prints a log: what the server was asked, what each constructor
-# call returned at once, and what the composer and its dialog looked like before and after the server answered.
+# Runs the form script with a stand-in for Frappe's composer that models its structure: the dialog's primary button
+# is hidden and calls send_action when clicked, whether disabled or not, and the composer's own Send button clicks
+# it; set_values restores the last unsent draft asynchronously. The script opens the dialog once or more, clicks the
+# composer's Send at the moments asked for, and prints a log.
 COMPOSER = """
 const vm = require("node:vm");
 const fs = require("node:fs");
-const [path, opts, state, times] = process.argv.slice(1);
+const [path, opts, state, times, plan] = process.argv.slice(1);
 const log = [];
+const answer = JSON.parse(state);
+const steps = JSON.parse(plan || "{}");
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 class Dialog {
-	constructor() { this.values = {}; this.display = true; this.send = true; this.alert = null; }
-	set_value(field, value) { this.values[field] = value; }
+	constructor(composer) {
+		this.values = {};
+		this.display = true;
+		this.primary_disabled = false;
+		this.alert = null;
+		this.primary_action = () => composer.send_action();
+	}
+	set_value(field, value) { this.values[field] = value; return Promise.resolve(); }
 	get_value(field) { return this.values[field]; }
-	disable_primary_action() { this.send = false; }
-	enable_primary_action() { this.send = true; }
+	disable_primary_action() { this.primary_disabled = true; }
+	enable_primary_action() { this.primary_disabled = false; }
 	hide() { this.display = false; }
 	show() { this.display = true; }
 	set_alert(text) { this.alert = text; }
 }
+class SendButton {
+	constructor() { this.disabled = false; }
+	prop(name, value) { if (name === "disabled") this.disabled = value; return this; }
+}
 class Composer {
 	constructor(options) {
 		Object.assign(this, options);
-		this.dialog = new Dialog();
+		this.dialog = new Dialog(this);
 		this.dialog.values.recipients = options.recipients;
 		this.dialog.values.attach_document_print = options.attach_document_print === false ? 0 : 1;
 		this.selected_attachments = new Set();
+		this.send_buttons = new SendButton();
+		this.$composer = { find: () => this.send_buttons };
 		log.push({ built: true });
+		this.set_values();
 	}
-	render_attachment_rows() { this.rendered = true; }
+	async set_values() {
+		await wait(steps.restore || 0);
+		if (steps.restored) {
+			this.dialog.values.attach_document_print = 1;
+			this.dialog.values.recipients = steps.restored;
+		}
+		log.push({ restored: true });
+	}
+	render_attachment_rows() {}
 	as_recipient_list(value) { return String(value || "").split(",").map((v) => v.trim()).filter(Boolean); }
+	send_action() {
+		log.push({ sent: { print: this.dialog.values.attach_document_print, recipients: this.dialog.values.recipients, selected: [...this.selected_attachments] } });
+	}
+	click_send() { this.dialog.primary_action(); }
 }
-const answer = JSON.parse(state);
 const context = {
 	frappe: {
 		provide: () => {},
 		utils: { escape_html: (text) => String(text) },
 		boot: { versandbote_dialog_doctypes: ["Sales Invoice"] },
 		views: { CommunicationComposer: Composer },
-		xcall: (method, args) => {
+		xcall: async (method, args) => {
 			log.push({ asked: [method, args] });
-			return answer.fail ? Promise.reject(new Error("offline")) : Promise.resolve(answer);
+			await wait(answer.delay || 0);
+			if (answer.fail) throw new Error("offline");
+			return answer;
 		},
 		msgprint: (message) => log.push({ message: message.message || message }),
 	},
@@ -134,30 +164,35 @@ const context = {
 	versandbote: {},
 	Set,
 	Promise,
+	setTimeout,
 };
 vm.runInNewContext(fs.readFileSync(path, "utf8"), context);
 const parsed = JSON.parse(opts);
 const snapshot = (composer) => ({
-	dialog: composer && Boolean(composer.dialog),
-	send: composer && composer.dialog && composer.dialog.send,
-	display: composer && composer.dialog && composer.dialog.display,
-	print: composer && composer.dialog && composer.dialog.values.attach_document_print,
-	recipients: composer && composer.dialog && composer.dialog.values.recipients,
-	selected: composer && composer.selected_attachments && [...composer.selected_attachments],
-	alert: composer && composer.dialog && composer.dialog.alert,
+	dialog: Boolean(composer && composer.dialog),
+	sendable: composer.versandbote_state === undefined ? true : composer.versandbote_state === "ready",
+	buttons_disabled: composer.send_buttons.disabled,
+	display: composer.dialog.display,
+	print: composer.dialog.values.attach_document_print,
+	recipients: composer.dialog.values.recipients,
+	selected: [...composer.selected_attachments],
+	alert: composer.dialog.alert,
 });
-const made = [];
-for (let i = 0; i < Number(times || 1); i++) {
-	const options = { ...parsed };
-	options.frm = parsed.frm && { doctype: parsed.frm.doctype, docname: parsed.frm.docname, doc: parsed.frm.doc };
-	const composer = new context.frappe.views.CommunicationComposer(options);
-	made.push(composer);
-	log.push({ returned: snapshot(composer) });
-}
-setTimeout(() => {
+(async () => {
+	const made = [];
+	for (let i = 0; i < Number(times || 1); i++) {
+		const options = { ...parsed };
+		options.frm = parsed.frm && { doctype: parsed.frm.doctype, docname: parsed.frm.docname, doc: parsed.frm.doc };
+		const composer = new context.frappe.views.CommunicationComposer(options);
+		made.push(composer);
+		log.push({ returned: snapshot(composer) });
+	}
+	if (steps.click_before) made[0].click_send();
+	await wait(Math.max(answer.delay || 0, steps.restore || 0) + 20);
+	if (steps.click_after) made[0].click_send();
 	log.push({ after: snapshot(made[0]), same: made.every((composer) => composer === made[0]) });
 	process.stdout.write(JSON.stringify(log));
-}, 0);
+})();
 """
 
 INVOICE_FORM = {
@@ -168,12 +203,21 @@ INVOICE_FORM = {
 READY = {"governed": True, "state": "ready", "file": "FILE-1", "recipients": ["billing-box@example.com"]}
 
 
-def open_dialog(opts: dict, state: dict | None = None, times: int = 1) -> list:
+def open_dialog(opts: dict, state: dict | None = None, times: int = 1, plan: dict | None = None) -> list:
 	node = shutil.which("node")
 	if node is None:
 		raise AssertionError("the test runs the form script with node")
 	output = subprocess.run(  # noqa: S603 -- node runs the app's own script with a fixed program
-		[node, "-e", COMPOSER, str(FORM), json.dumps(opts), json.dumps(state or {}), str(times)],
+		[
+			node,
+			"-e",
+			COMPOSER,
+			str(FORM),
+			json.dumps(opts),
+			json.dumps(state or {}),
+			str(times),
+			json.dumps(plan or {}),
+		],
 		capture_output=True,
 		text=True,
 		check=True,
@@ -193,12 +237,61 @@ class ComposerTest(TestCase):
 			[["versandbote.desk.dialog_state", {"doctype": "Sales Invoice", "name": "RE-0001"}]],
 		)
 		(returned,) = entries(log, "returned")
-		self.assertEqual((returned["dialog"], returned["send"]), (True, False))
+		self.assertEqual(
+			(returned["dialog"], returned["sendable"], returned["buttons_disabled"]), (True, False, True)
+		)
 		(after,) = entries(log, "after")
 		self.assertEqual(
-			(after["print"], after["selected"], after["recipients"], after["send"], after["display"]),
-			(0, ["FILE-1"], ["billing-box@example.com"], True, True),
+			(
+				after["print"],
+				after["selected"],
+				after["recipients"],
+				after["sendable"],
+				after["buttons_disabled"],
+			),
+			(0, ["FILE-1"], ["billing-box@example.com"], True, False),
 		)
+
+	def test_the_composer_s_own_send_refuses_before_the_answer_and_sends_after_it(self):
+		log = open_dialog(
+			{"frm": INVOICE_FORM, "recipients": "buyer@example.com"},
+			READY | {"delay": 30},
+			plan={"click_before": True, "click_after": True},
+		)
+		sent = entries(log, "sent")
+		self.assertEqual(
+			sent, [{"print": 0, "recipients": ["billing-box@example.com"], "selected": ["FILE-1"]}]
+		)
+		self.assertEqual(len(entries(log, "message")), 1)
+
+	def test_the_composer_s_own_send_refuses_after_a_failed_check_and_after_a_closing_answer(self):
+		failed = open_dialog({"frm": INVOICE_FORM}, {"fail": True}, plan={"click_after": True})
+		self.assertEqual(entries(failed, "sent"), [])
+		(after,) = entries(failed, "after")
+		self.assertEqual(
+			(after["display"], after["sendable"], after["buttons_disabled"]), (True, False, True)
+		)
+		self.assertTrue(after["alert"])
+		closed = open_dialog(
+			{"frm": INVOICE_FORM},
+			{"governed": True, "state": "draft", "message": "Not a draft"},
+			plan={"click_after": True},
+		)
+		self.assertEqual(entries(closed, "sent"), [])
+
+	def test_the_answer_wins_over_a_restored_draft_whichever_comes_last(self):
+		for answer_delay, restore_delay in ((0, 30), (30, 0)):
+			with self.subTest(answer=answer_delay, restore=restore_delay):
+				log = open_dialog(
+					{"frm": INVOICE_FORM, "recipients": "buyer@example.com"},
+					READY | {"delay": answer_delay},
+					plan={"restore": restore_delay, "restored": "restored@example.com"},
+				)
+				(after,) = entries(log, "after")
+				self.assertEqual(
+					(after["print"], after["recipients"], after["selected"]),
+					(0, ["billing-box@example.com"], ["FILE-1"]),
+				)
 
 	def test_recipients_a_caller_set_are_kept(self):
 		log = open_dialog({"frm": INVOICE_FORM, "recipients": "chosen@example.com"}, READY)
@@ -212,14 +305,8 @@ class ComposerTest(TestCase):
 					{"frm": INVOICE_FORM}, {"governed": True, "state": state, "message": f"Not {state}"}
 				)
 				(after,) = entries(log, "after")
-				self.assertEqual((after["display"], after["send"]), (False, False))
+				self.assertEqual((after["display"], after["sendable"]), (False, False))
 				self.assertEqual(entries(log, "message"), [f"Not {state}"])
-
-	def test_a_failed_answer_says_so_in_the_dialog_and_keeps_sending_blocked(self):
-		log = open_dialog({"frm": INVOICE_FORM}, {"fail": True})
-		(after,) = entries(log, "after")
-		self.assertEqual((after["display"], after["send"]), (True, False))
-		self.assertTrue(after["alert"])
 
 	def test_two_quick_clicks_open_one_dialog(self):
 		log = open_dialog({"frm": INVOICE_FORM}, READY, times=2)
@@ -229,14 +316,25 @@ class ComposerTest(TestCase):
 
 	def test_undo_send_a_reply_another_type_and_an_uncovered_document_keep_frappe_s_dialog(self):
 		undo = open_dialog(
-			{"frm": INVOICE_FORM, "recipients": "a@example.com", "attachments": ["FILE-9"]}, READY
+			{"frm": INVOICE_FORM, "recipients": "a@example.com", "attachments": ["FILE-9"]},
+			READY,
+			plan={"click_after": True},
 		)
 		self.assertEqual(entries(undo, "asked"), [])
-		self.assertEqual(entries(undo, "after")[0]["recipients"], "a@example.com")
+		self.assertEqual(entries(undo, "sent")[0]["recipients"], "a@example.com")
 		reply = open_dialog({"frm": INVOICE_FORM, "is_a_reply": True, "recipients": "buyer@example.com"})
 		self.assertEqual(entries(reply, "asked"), [])
 		other = open_dialog({"frm": {"doctype": "Quotation", "docname": "Q-1", "doc": {}}})
 		self.assertEqual(entries(other, "asked"), [])
-		uncovered = open_dialog({"frm": INVOICE_FORM, "recipients": "buyer@example.com"}, {"governed": False})
+		uncovered = open_dialog(
+			{"frm": INVOICE_FORM, "recipients": "buyer@example.com"},
+			{"governed": False},
+			plan={"click_after": True},
+		)
 		(after,) = entries(uncovered, "after")
-		self.assertEqual((after["print"], after["send"], after["recipients"]), (1, True, "buyer@example.com"))
+		self.assertEqual(
+			(after["print"], after["sendable"], after["recipients"]), (1, True, "buyer@example.com")
+		)
+		self.assertEqual(
+			entries(uncovered, "sent"), [{"print": 1, "recipients": "buyer@example.com", "selected": []}]
+		)
