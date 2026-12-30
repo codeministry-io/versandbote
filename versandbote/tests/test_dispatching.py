@@ -627,10 +627,11 @@ class DispatchRecordTest(DispatchTestCase):
 			}
 		).insert(ignore_permissions=True)
 		path = kept.get_full_path()
+		frappe.db.savepoint("before_removal")
 		with mock.patch.dict(frappe.conf, {install.REMOVE_DISPATCHES: 1}):
 			install.before_uninstall()
 		self.assertFalse(frappe.db.exists("File", kept.name))
-		frappe.db.rollback()
+		frappe.db.rollback(save_point="before_removal")
 		self.assertTrue(frappe.db.exists("File", kept.name))
 		self.assertTrue(os.path.exists(path))
 		os.remove(path)
