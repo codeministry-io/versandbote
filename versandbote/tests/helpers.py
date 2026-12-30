@@ -377,6 +377,14 @@ def site_guard():
 	def tear_down() -> None:
 		# What is still open counts too: the first commit of the next module would keep it.
 		after = _site_rows()
+		logged = [
+			f"{row.method}: {(row.error or '').strip().splitlines()[-1:]}"
+			for row in frappe.get_all(
+				"Error Log",
+				filters={"name": ("not in", list(before["Error Log"]) or [""])},
+				fields=["method", "error"],
+			)
+		]
 		frappe.db.rollback()
 		changed = {}
 		for doctype, names in after.items():
@@ -384,6 +392,8 @@ def site_guard():
 			if added or removed:
 				changed[doctype] = {"added": added, "removed": removed}
 		if changed:
-			raise AssertionError(f"The module leaves the site changed: {json.dumps(changed, indent=1)}")
+			raise AssertionError(
+				f"The module leaves the site changed: {json.dumps(changed, indent=1)}; errors logged: {logged}"
+			)
 
 	return set_up, tear_down
