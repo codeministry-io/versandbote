@@ -1,0 +1,177 @@
+"""The functions other apps may call (docs/en/interfaces.md). Another app looks them up at call time with
+frappe.get_attr("versandbote.api.send") once "versandbote" is among the installed apps; none of them commits."""
+
+import frappe
+from frappe import _
+
+from versandbote import dispatching, messages
+from versandbote.channels import contract, registry
+from versandbote.core import status as dispatch_status
+from versandbote.core.addresses import split
+from versandbote.dispatching import DISPATCH, RULE, refusal
+
+
+def send(
+	doctype: str,
+	name: str,
+	*,
+	rule: str | None = None,
+	channel: str | None = None,
+	recipients: list[str] | None = None,
+	cc: list[str] | None = None,
+	bcc: list[str] | None = None,
+	subject: str | None = None,
+	message: str | None = None,
+	attachments: list[str] | None = None,
+	print_format: str | None = None,
+	sender_account: str | None = None,
+	ignore_permissions: bool = False,
+):
+	"""Sends one document now, by a rule or through a channel, and returns its Dispatch document."""
+	if (rule is None) == (channel is None):
+		raise refusal("rule_or_channel")
+	if rule is not None:
+		# Before anything else is read, so that a second request that waited here reads what the first committed.
+		dispatching.lock_rule(rule)
+	document = frappe.get_doc(doctype, name)
+	if not ignore_permissions:
+		document.check_permission("email")
+	if rule is not None:
+		explicit = (recipients, cc, bcc, subject, message, attachments, print_format, sender_account)
+		if any(value is not None for value in explicit):
+			raise refusal("rule_with_arguments")
+		return _send_by_rule(document, frappe.get_doc(RULE, rule))
+	return _send_through_channel(
+		document,
+		registry.channel(channel),
+		addresses={"To": recipients, "CC": cc, "BCC": bcc},
+		subject=subject,
+		message=message,
+		attachments=attachments,
+		print_format=print_format,
+		sender_account=sender_account,
+	)
+
+
+def _send_by_rule(document, rule):
+	if rule.document_type != document.doctype:
+		raise refusal("rule_other_doctype")
+	reason = dispatching.end_reason(document, rule)
+	if reason:
+		raise refusal(reason)
+	found = dispatching.existing(rule.name, document)
+	if found:
+		return frappe.get_doc(DISPATCH, found)
+	dispatch = dispatching.record_for_rule(rule, document)
+	if dispatch is None:
+		found = dispatching.existing(rule.name, document)
+		if not found:
+			raise frappe.QueryDeadlockError(_(messages.SEND_PROBLEMS["sending_concurrent"]))
+		return frappe.get_doc(DISPATCH, found)
+	dispatching.hand_over(dispatch)
+	return dispatch
+
+
+def _send_through_channel(
+	document, channel, *, addresses, subject, message, attachments, print_format, sender_account
+):
+	if channel.uses_target:
+		raise refusal("target_missing")
+	reason = dispatching.end_reason(document, None)
+	if reason:
+		raise refusal(reason)
+	to = split("\n".join(addresses["To"] or [])) or contract.check_contact(channel.contact(document))
+	if not to:
+		raise refusal("no_recipient")
+	files = list(attachments or [])
+	attached = set(
+		frappe.get_all(
+			"File",
+			filters={"attached_to_doctype": document.doctype, "attached_to_name": document.name},
+			pluck="name",
+		)
+	)
+	if any(file not in attached for file in files):
+		raise refusal("attachment_not_of_document")
+	dispatch = dispatching.new_record(
+		document,
+		channel.name,
+		origin=dispatching.REQUEST_ORIGIN,
+		subject=subject or "",
+		message=message or "",
+		sender_account=sender_account,
+	)
+	for kind, given in (
+		("To", to),
+		("CC", split("\n".join(addresses["CC"] or []))),
+		("BCC", split("\n".join(addresses["BCC"] or []))),
+	):
+		for address in given:
+			dispatch.append(
+				"recipients", {"kind": kind, "address": address, "status": dispatch_status.QUEUED}
+			)
+	dispatching.write(dispatch)
+	if print_format:
+		try:
+			files.append(dispatching.print_file(document, print_format, dispatch).name)
+		except Exception as error:
+			dispatching.fail(dispatch, error)
+			return dispatch
+	for file in files:
+		dispatch.append("attachments", {"file": file})
+	dispatching.hand_over(dispatch)
+	return dispatch
+
+
+def retry(dispatch: str, *, ignore_permissions: bool = False):
+	"""Sends a failed Dispatch again, as the same Dispatch and only to the recipients the channel did not report as
+	sent; any other Dispatch is returned unchanged."""
+	record = frappe.get_doc(DISPATCH, dispatch)
+	if not ignore_permissions:
+		frappe.get_doc(record.document_type, record.document_name).check_permission("email")
+	if frappe.db.get_value(DISPATCH, dispatch, "status", for_update=True) != dispatch_status.FAILED:
+		return record
+	record.reload()
+	record.status = dispatch_status.WAITING
+	record.error = None
+	dispatching.hand_over(record)
+	return record
+
+
+def send_again(dispatch: str, reason: str, *, ignore_permissions: bool = False):
+	"""Sends a document once more on request, after a dispatch of it reached its end: a new Dispatch with the reason,
+	linked to the first. A dispatch a rule made is composed anew from the rule; any other, such as one from the e-mail
+	dialog, is sent again as it was recorded, with its rule only as a reference."""
+	first = frappe.get_doc(DISPATCH, dispatch)
+	document = frappe.get_doc(first.document_type, first.document_name)
+	if not ignore_permissions:
+		document.check_permission("email")
+	if not (reason or "").strip():
+		raise refusal("reason_missing")
+	if first.status in (dispatch_status.WAITING, dispatch_status.QUEUED):
+		raise refusal("not_sent_again")
+	ended = dispatching.end_reason(document, None)
+	if ended:
+		raise refusal(ended)
+	again = dispatching.new_record(
+		document,
+		first.channel,
+		origin=dispatching.SEND_AGAIN_ORIGIN,
+		rule=first.rule,
+		from_record=int(first.origin != dispatching.RULE_ORIGIN or bool(first.from_record)),
+		previous=first.name,
+		reason=reason.strip(),
+		email_template=first.email_template,
+		subject=first.subject,
+		message=first.message,
+		sender_account=first.sender_account,
+	)
+	for row in first.recipients:
+		again.append(
+			"recipients", {"kind": row.kind, "address": row.address, "status": dispatch_status.QUEUED}
+		)
+	for row in first.attachments:
+		again.append("attachments", {"file": row.file})
+	dispatching.write(again)
+	dispatching.hand_over(again)
+	return again

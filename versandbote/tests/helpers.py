@@ -1,5 +1,9 @@
 """Test data and the guard of the site for the Frappe tests.
 
+An invented company with its ledger, a customer, an item, two outgoing e-mail accounts, an e-mail template and the
+attach field invoice_pdf on Sales Invoice that holds the stored PDF; every name is looked up before it is made, so a
+second run finds it. The e-mail queue is never sent.
+
 Every module of site tests leaves the site as it found it (`site_guard`): Frappe rolls back what a test class made
 when the class ends, and a module fails when rows of the watched DocTypes are left behind or gone."""
 
@@ -7,6 +11,8 @@ import json
 from contextlib import contextmanager
 
 import frappe
+
+from versandbote.tests.pdfs import minimal_pdf
 
 
 @contextmanager
@@ -43,13 +49,250 @@ def make_user(email: str, roles: list[str]) -> str:
 	return email
 
 
+COMPANY = "Versandbote Muster GmbH"
+ABBR = "VBM"
+OTHER_COMPANY = "Versandbote Zweite GmbH"
+OTHER_ABBR = "VBZ"
+CUSTOMER = "Muster Kunde AG"
+ITEM = "VERSANDBOTE-SERVICE"
+PRICE_LIST = "Versandbote Selling"
+SENDER = "billing@example.com"
+ACCOUNT = "Versandbote Billing"
+OTHER_SENDER = "office@example.com"
+OTHER_ACCOUNT = "Versandbote Office"
+TEMPLATE = "Versandbote Test Invoice"
+SUBJECT = "Invoice {{ doc.name }}"
+MESSAGE = "<p>Dear {{ doc.customer_name }}, please find invoice {{ doc.name }} of {{ formatted.grand_total }} attached.</p>"
+PRINT_FORMAT = "Versandbote Invoice Print"
+CONTACT = "accounts-payable@example.com"
+STORED_FIELD = "invoice_pdf"
+POSTING_DATE = "2026-03-02"
+DUE_DATE = "2026-03-16"
+PDF = minimal_pdf("An invented hybrid invoice with its embedded e-invoice")
+
+
+def make(doctype: str, name: str, values: dict) -> str:
+	if not frappe.db.exists(doctype, name):
+		frappe.get_doc({"doctype": doctype, **values}).insert(ignore_permissions=True)
+	return name
+
+
+def leaf(doctype: str) -> str:
+	"""A group of the tree that is no group itself, as a party or an item needs one."""
+	from frappe.utils.nestedset import get_root_of
+
+	found = frappe.db.get_value(doctype, {"is_group": 0}, "name", order_by="name")
+	if found:
+		return found
+	field = frappe.scrub(doctype)
+	return (
+		frappe.get_doc(
+			{"doctype": doctype, f"{field}_name": "Versandbote", f"parent_{field}": get_root_of(doctype)}
+		)
+		.insert(ignore_permissions=True)
+		.name
+	)
+
+
+def make_company(name: str, abbr: str) -> str:
+	if not frappe.db.exists("Company", name):
+		frappe.get_doc(
+			{
+				"doctype": "Company",
+				"company_name": name,
+				"abbr": abbr,
+				"default_currency": "EUR",
+				"country": "Germany",
+				"create_chart_of_accounts_based_on": "Standard Template",
+				"chart_of_accounts": "Standard",
+			}
+		).insert(ignore_permissions=True)
+	return name
+
+
+def make_email_account(name: str, email: str) -> str:
+	if not frappe.db.exists("Email Account", name):
+		account = frappe.get_doc(
+			{
+				"doctype": "Email Account",
+				"email_account_name": name,
+				"email_id": email,
+				"enable_outgoing": 1,
+				"smtp_server": "smtp.example.com",
+				"smtp_port": 587,
+				"awaiting_password": 1,
+			}
+		)
+		account.flags.ignore_validate = True
+		account.insert(ignore_permissions=True)
+	return name
+
+
+def make_stored_field() -> None:
+	"""The attach field the stored PDF of an invoice lies in."""
+	from frappe.custom.doctype.custom_field.custom_field import create_custom_field
+
+	if not frappe.db.exists("Custom Field", f"Sales Invoice-{STORED_FIELD}"):
+		create_custom_field(
+			"Sales Invoice",
+			{
+				"fieldname": STORED_FIELD,
+				"label": "Invoice PDF",
+				"fieldtype": "Attach",
+				"allow_on_submit": 1,
+				"read_only": 1,
+				"no_copy": 1,
+				"print_hide": 1,
+				"insert_after": "amended_from",
+			},
+		)
+
+
 def make_data() -> None:
 	"""The data every site test stands on; committed, so that the guard does not count it as left behind."""
+	if not frappe.db.exists("Company", COMPANY):
+		from erpnext.setup.setup_wizard.operations.install_fixtures import install
+		from frappe.desk.page.setup_wizard.install_fixtures import update_genders
+
+		update_genders()
+		install("Germany")
+		make(
+			"Fiscal Year",
+			"Versandbote 2026",
+			{"year": "Versandbote 2026", "year_start_date": "2026-01-01", "year_end_date": "2026-12-31"},
+		)
+	make_company(COMPANY, ABBR)
+	make_company(OTHER_COMPANY, OTHER_ABBR)
+	make(
+		"Customer",
+		CUSTOMER,
+		{"customer_name": CUSTOMER, "customer_group": leaf("Customer Group"), "territory": leaf("Territory")},
+	)
+	make(
+		"Item",
+		ITEM,
+		{"item_code": ITEM, "item_group": leaf("Item Group"), "stock_uom": "Nos", "is_stock_item": 0},
+	)
+	make(
+		"Price List",
+		PRICE_LIST,
+		{"price_list_name": PRICE_LIST, "currency": "EUR", "selling": 1, "buying": 0, "enabled": 1},
+	)
+	make_email_account(ACCOUNT, SENDER)
+	make_email_account(OTHER_ACCOUNT, OTHER_SENDER)
+	make(
+		"Print Format",
+		PRINT_FORMAT,
+		{
+			"name": PRINT_FORMAT,
+			"doc_type": "Sales Invoice",
+			"module": "Accounts",
+			"standard": "No",
+			"custom_format": 1,
+			"print_format_type": "Jinja",
+			"html": "<p>{{ doc.name }}</p>",
+		},
+	)
+	template(TEMPLATE)
+	make_stored_field()
 	frappe.db.commit()  # nosemgrep: frappe-manual-commit -- the guard compares against a committed state
 
 
+def invoice(
+	company: str = COMPANY, contact: str | None = CONTACT, *, submit: bool = True, rate: float = 1190.0
+):
+	"""A Sales Invoice of the customer, submitted unless asked otherwise."""
+	document = frappe.get_doc(
+		{
+			"doctype": "Sales Invoice",
+			"company": company,
+			"customer": CUSTOMER,
+			"posting_date": POSTING_DATE,
+			"set_posting_time": 1,
+			"due_date": DUE_DATE,
+			"currency": "EUR",
+			"conversion_rate": 1,
+			"selling_price_list": PRICE_LIST,
+			"plc_conversion_rate": 1,
+			"ignore_pricing_rule": 1,
+			"contact_email": contact,
+			"items": [{"item_code": ITEM, "qty": 1, "rate": rate}],
+		}
+	).insert(ignore_permissions=True)
+	if submit:
+		document.submit()
+	return document
+
+
+def store_pdf(document, content: bytes = PDF):
+	"""The PDF stored on a submitted invoice in its attach field, as a file of the invoice."""
+	file = frappe.get_doc(
+		{
+			"doctype": "File",
+			"file_name": f"{document.name}.pdf",
+			"content": content,
+			"is_private": 1,
+			"attached_to_doctype": document.doctype,
+			"attached_to_name": document.name,
+			"attached_to_field": STORED_FIELD,
+		}
+	).insert(ignore_permissions=True)
+	frappe.db.set_value(document.doctype, document.name, STORED_FIELD, file.file_url)
+	return file
+
+
+def template(name: str, subject: str = SUBJECT, html: str = MESSAGE, **values) -> str:
+	"""An e-mail template in HTML mode."""
+	return make(
+		"Email Template",
+		name,
+		{"name": name, "subject": subject, "use_html": 1, "response_html": html, **values},
+	)
+
+
+def rule(title: str = "Invoice by e-mail", subject: str | None = None, message: str | None = None, **values):
+	"""A rule that sends a submitted Sales Invoice with its stored PDF to the contact of the invoice; with a subject or
+	a text of its own, it gets an e-mail template of its own."""
+	if subject is not None or message is not None:
+		values.setdefault(
+			"email_template", template(f"Versandbote {title}", subject or SUBJECT, message or MESSAGE)
+		)
+	return frappe.get_doc(
+		{
+			"doctype": "Dispatch Rule",
+			"title": title,
+			"document_type": "Sales Invoice",
+			"event": "Submit",
+			"company": COMPANY,
+			"channel": "email",
+			"recipient_source": "Contact of the Document",
+			"bcc": "archive@example.com",
+			"sender_account": ACCOUNT,
+			"email_template": TEMPLATE,
+			"attachment_source": "Stored File from Field",
+			"attachment_field": STORED_FIELD,
+			**values,
+		}
+	).insert(ignore_permissions=True)
+
+
 # The DocTypes whose rows a module of site tests leaves as it found them.
-WATCHED = ("Comment", "Version", "Error Log", "Custom Field", "Property Setter", "Deleted Document")
+WATCHED = (
+	"Dispatch",
+	"Email Template",
+	"Communication",
+	"Note",
+	"Dispatch Rule",
+	"Email Queue",
+	"File",
+	"Sales Invoice",
+	"Comment",
+	"Version",
+	"Error Log",
+	"Custom Field",
+	"Property Setter",
+	"Deleted Document",
+)
 
 
 def _site_rows() -> dict[str, list]:

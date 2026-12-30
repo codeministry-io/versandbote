@@ -1,4 +1,4 @@
-<!-- translated from docs/en/interfaces.md sha256 81c489f311ad372a4f8b0e7ff20bf00f7740e2c43d13ad6d557bc86450d8bcfa -->
+<!-- translated from docs/en/interfaces.md sha256 d0491b83eb3ead3e6020c54fa3a418b6d4cdfd23e05e018625b4ec50d81f1f99 -->
 # Schnittstellen
 
 [English](../en/interfaces.md)
@@ -11,33 +11,40 @@ Versandbote importiert keine andere App der Familie, und keine App der Familie i
 
 | Schnittstelle | Art | Richtung | Stand |
 |---|---|---|---|
-| [Ein Dokument versenden](#ein-dokument-versenden) | `versandbote.api.send` | andere Apps rufen Versandbote | geplant |
-| [Einen fehlgeschlagenen Versand wiederholen](#einen-fehlgeschlagenen-versand-wiederholen) | `versandbote.api.retry` | andere Apps rufen Versandbote | geplant |
-| [Einen Kanal anmelden](#einen-kanal-anmelden) | Hook `versandbote_channels` | andere Apps bieten an, Versandbote liest | geplant |
-| [Der Versanddatensatz](#der-versanddatensatz) | DocType `Dispatch` | andere Apps lesen | geplant |
+| [Ein Dokument versenden](#ein-dokument-versenden) | `versandbote.api.send` | andere Apps rufen Versandbote | verfügbar seit 0.1.0 |
+| [Einen fehlgeschlagenen Versand wiederholen](#einen-fehlgeschlagenen-versand-wiederholen) | `versandbote.api.retry` | andere Apps rufen Versandbote | verfügbar seit 0.1.0 |
+| [Ein Dokument auf Anfrage erneut senden](#ein-dokument-auf-anfrage-erneut-senden) | `versandbote.api.send_again` | andere Apps rufen Versandbote | verfügbar seit 0.1.0 |
+| [Einen Kanal anmelden](#einen-kanal-anmelden) | Hook `versandbote_channels` | andere Apps bieten an, Versandbote liest | verfügbar seit 0.1.0 |
+| [Der Versanddatensatz](#der-versanddatensatz) | DocType `Dispatch` | andere Apps lesen | verfügbar seit 0.1.0 |
 | [Versandziele](#versandziele) | DocType `Dispatch Target`, `versandbote.api.target_endpoint` | Kanäle lesen | geplant |
 | [Die Lastschrift-Angabe einer Zahlungsweise](#die-lastschrift-angabe-einer-zahlungsweise) | Feld von `Mode of Payment`, beim Namen gelesen | Versandbote liest | geplant |
 | [Der E-Mail-Dialog](#der-e-mail-dialog) | `override_whitelisted_methods` | Versandbote ändert die Site | geplant |
 
 ## Ein Dokument versenden
 
-`versandbote.api.send(doctype, name, *, rule=None, channel=None, recipients=None, bcc=None, subject=None, message=None, attachments=None, print_format=None, sender_account=None, target=None, ignore_permissions=False)` versendet ein Dokument sofort und gibt sein `Dispatch`-Dokument zurück. Stand: geplant.
+`versandbote.api.send(doctype, name, *, rule=None, channel=None, recipients=None, cc=None, bcc=None, subject=None, message=None, attachments=None, print_format=None, sender_account=None, ignore_permissions=False)` versendet ein Dokument sofort und gibt sein `Dispatch`-Dokument zurück. Stand: verfügbar seit 0.1.0.
 
-- **Mit einer Regel** (`rule`: der Name einer `Dispatch Rule`): Die Regel bestimmt Empfänger, Absender, Text und Anhänge; keines der anderen optionalen Argumente darf angegeben sein. Die Regel muss aktiv sein, zum DocType des Dokuments gehören, und ihre Bedingung muss für das Dokument gelten. Ein Dokument wird von derselben Regel höchstens einmal versendet: Gibt es schon einen Versand dieser Regel und dieses Dokuments, wird er unverändert zurückgegeben, gleich in welchem Status.
-- **Mit einem Kanal** (`channel`: der Name eines angemeldeten Kanals, etwa `email`): Die Argumente sagen, was versendet wird. `recipients` ist eine Liste von Adressen; ohne sie gilt der Kontakt des Dokuments, wie der Kanal ihn liest. `subject` und `message` sind der Text (HTML bei E-Mail). `attachments` ist eine Liste von Namen von `File`-Dokumenten, die am Dokument hängen; `print_format` fügt ein PDF des Dokuments in diesem Druckformat hinzu. `sender_account` ist das ausgehende `Email Account` für den E-Mail-Kanal. `target` ist der Name eines `Dispatch Target` für einen Kanal, der eines braucht. Jeder Aufruf ist ein neuer Versand.
+- **Mit einer Regel** (`rule`: der Name einer `Dispatch Rule`): Die Regel bestimmt Empfänger, Absender, Text und Anhänge; keines der anderen optionalen Argumente darf angegeben sein. Die Regel muss aktiv sein, zum DocType des Dokuments gehören und für das Dokument gelten, das gebucht sein muss, wenn sein DocType sich buchen lässt, und nicht storniert sein darf. Ein Dokument wird von derselben Regel höchstens einmal versendet: Gibt es schon einen Versand dieser Regel und dieses Dokuments, wird er unverändert zurückgegeben, gleich in welchem Status.
+- **Mit einem Kanal** (`channel`: der Name eines angemeldeten Kanals, etwa `email`): Die Argumente sagen, was versendet wird. `recipients`, `cc` und `bcc` sind Listen von Adressen; ohne `recipients` gilt der Kontakt des Dokuments, wie der Kanal ihn liest. `subject` und `message` sind der Text (HTML bei E-Mail). `attachments` ist eine Liste von Namen von `File`-Dokumenten, die am Dokument hängen; `print_format` fügt ein PDF des Dokuments in diesem Druckformat hinzu. `sender_account` ist das ausgehende `Email Account` für den E-Mail-Kanal; ohne es versendet das ausgehende Standardkonto von Frappe. Ein storniertes oder nicht gebuchtes Dokument wird abgelehnt. Jeder Aufruf ist ein neuer Versand.
 - Genau eines von `rule` und `channel` ist angegeben.
 - **Rechte.** Die Person der Sitzung braucht das Recht `email` am Dokument, es sei denn, der Aufrufer übergibt `ignore_permissions=True` für einen Versand, den er selbst freigegeben hat.
 - **Transaktion.** Die Funktion schreibt in der Transaktion des Aufrufers und schließt sie nie ab und rollt sie nie zurück; der Versand und was der Kanal in die Warteschlange gestellt hat, werden zusammen mit der Arbeit des Aufrufers festgeschrieben oder zurückgerollt. Ein Fehler des Kanals wird bis zu einem Sicherungspunkt der Funktion zurückgerollt, als Versand mit dem Status Failed und seinem Fehler festgehalten und zurückgegeben; er wird nicht ausgelöst.
-- **Ablehnungen** lösen aus: `frappe.DoesNotExistError` für ein Dokument, eine Regel, einen Kanal oder ein Ziel, das es nicht gibt, `frappe.PermissionError` ohne das Recht und `frappe.ValidationError` für jede andere Anfrage, die sich nicht versenden lässt, etwa eine Regel, deren Bedingung nicht gilt, oder einen Versand ohne Empfänger.
-- **Eine gespeicherte Datei, die noch nicht da ist.** Hängt eine Regel eine Datei an, die in einem Feld des Dokuments gespeichert ist, und ist das Feld noch leer, wird der Versand mit dem Status Waiting zurückgegeben; Versandbote versendet ihn, sobald die Datei angehängt ist.
+- **Zwei Anfragen zugleich.** Die Funktion sperrt zuerst die Regel. Zwei Aufrufe für dieselbe Regel und dasselbe Dokument im selben Augenblick geben denselben Versand zurück; ein Aufruf, dessen Transaktion die Datenbank gelesen hat, bevor der andere festgeschrieben war, löst stattdessen `frappe.QueryDeadlockError` aus und gibt den vorhandenen Versand zurück, wenn er in einer neuen Transaktion wiederholt wird.
+- **Ablehnungen** lösen aus: `frappe.DoesNotExistError` für ein Dokument, eine Regel oder einen Kanal, den es nicht gibt, `frappe.PermissionError` ohne das Recht und `frappe.ValidationError` für jede andere Anfrage, die sich nicht versenden lässt, etwa eine Regel, deren Bedingung nicht gilt, oder einen Versand ohne Empfänger.
+- **Bei der Übergabe** prüft Versandbote Regel und Dokument erneut; eine Regel, die deaktiviert ist oder nicht mehr gilt, ein storniertes Dokument oder ein Entwurf beenden den Versand als `Not Sent` mit dem Grund in `error`.
+- **Eine gespeicherte Datei, die noch nicht da ist.** Hängt eine Regel eine Datei an, die in einem Feld des Dokuments gespeichert ist, und ist das Feld noch leer, wird der Versand mit dem Status Waiting zurückgegeben; Versandbote versendet ihn, sobald die Datei angehängt ist, spätestens mit seinem Durchlauf alle fünf Minuten.
 
 ## Einen fehlgeschlagenen Versand wiederholen
 
-`versandbote.api.retry(dispatch, *, ignore_permissions=False)` versendet einen Versand mit dem Status Failed erneut, als denselben Versand, und gibt ihn zurück; ein Versand in einem anderen Status wird unverändert zurückgegeben. Die Funktion braucht das Recht `email` am Dokument des Versands und schreibt wie `send` in der Transaktion des Aufrufers. Stand: geplant.
+`versandbote.api.retry(dispatch, *, ignore_permissions=False)` versendet einen Versand mit dem Status Failed erneut, als denselben Versand und nur an die Empfänger, die der Kanal nicht als versendet gemeldet hat, und gibt ihn zurück; der frühere Versuch bleibt im Versand erhalten; ein Versand in einem anderen Status wird unverändert zurückgegeben. Die Funktion braucht das Recht `email` am Dokument des Versands und schreibt wie `send` in der Transaktion des Aufrufers. Erneut gesendet, wird ein Versand einer Regel neu aus der Regel und dem Dokument zusammengestellt, wie sie dann sind. Stand: verfügbar seit 0.1.0.
+
+## Ein Dokument auf Anfrage erneut senden
+
+`versandbote.api.send_again(dispatch, reason, *, ignore_permissions=False)` versendet das Dokument eines Versands absichtlich noch einmal, nachdem dieser Versand abgeschlossen ist (`Sent`, `Failed`, `Unknown` oder `Not Sent`): ein neuer Versand mit der Herkunft `Send Again`, dem Grund `reason` (Pflicht) und einem Verweis auf den ersten in `previous`, neu zusammengestellt aus der Regel oder, ohne Regel, aus dem ersten Versand. Die Funktion braucht das Recht `email` am Dokument und schreibt wie `send` in der Transaktion des Aufrufers. Stand: verfügbar seit 0.1.0.
 
 ## Einen Kanal anmelden
 
-Eine App bietet einen Kanal an, indem sie in ihrer `hooks.py` ein Objekt nennt: `versandbote_channels = ["<app>.<modul>.CHANNEL"]`. Versandbote liest `frappe.get_hooks("versandbote_channels")` und löst jeden Eintrag erst beim Versenden mit `frappe.get_attr` auf, sodass die App, die den Kanal anbietet, nichts von Versandbote importiert. Stand: geplant.
+Eine App bietet einen Kanal an, indem sie in ihrer `hooks.py` ein Objekt nennt: `versandbote_channels = ["<app>.<modul>.CHANNEL"]`. Versandbote liest `frappe.get_hooks("versandbote_channels")` und löst jeden Eintrag erst beim Versenden mit `frappe.get_attr` auf, sodass die App, die den Kanal anbietet, nichts von Versandbote importiert. Versandbote bietet seinen E-Mail-Kanal, `email`, auf dieselbe Weise an. Stand: verfügbar seit 0.1.0.
 
 Das Objekt hat diese Attribute:
 
@@ -50,29 +57,32 @@ Das Objekt hat diese Attribute:
 | `status(reference_type, reference_name)` | aufrufbar | der Status einer früher übergebenen Nachricht: ein Dict (unten), oder `None`, solange sich nichts geändert hat |
 | `contact(document)` | aufrufbar | die Empfänger, die der Kanal dem Kontakt eines Dokuments entnimmt, als Liste von Zeichenketten; eine leere Liste, wenn es keine gibt |
 
-`message` ist ein Dict: `dispatch` (der Name des Versands), `document_type`, `document_name`, `recipients` (Liste von str), `bcc` (Liste von str), `subject` (str), `message` (str), `attachments` (Liste von Dicts mit `file`, dem Namen der `File`, `file_name` und `sha256`, dem SHA-256 ihres Inhalts in hexadezimalen Kleinbuchstaben), `sender_account` (str oder `None`) und `target` (str oder `None`).
+`message` ist ein Dict: `dispatch` (der Name des Versands), `document_type`, `document_name`, `recipients`, `cc` und `bcc` (Listen von str; ein erneut gesendeter Versand nennt nur die Empfänger, die nicht als versendet gemeldet sind), `email_template` (str oder `None`), `subject` (str), `message` (str, HTML), `attachments` (Liste von Dicts mit `file`, dem Namen der `File`, `file_name`, `sha256`, dem SHA-256 ihres Inhalts in hexadezimalen Kleinbuchstaben, und `size` in Bytes), `sender_account` und `sender_name` (str oder `None`) und `target` (der Name eines `Dispatch Target` oder `None`; immer `None`, bis Versandziele verfügbar sind, und ein Kanal, der eines nutzt, wird bis dahin abgelehnt).
 
-`send` gibt ein Dict mit `status` (`"Queued"` oder `"Sent"`), `reference_type` und `reference_name` (DocType und Name des eigenen Datensatzes des Kanals zur Nachricht, etwa ein `Email Queue`, oder `None`) und wahlweise `sender_account` zurück, dem Konto, das der Kanal benutzt hat. `status` gibt ein Dict mit `status` (`"Queued"`, `"Sent"` oder `"Failed"`) und wahlweise `error` (str) zurück. Versandbote prüft beide Formen und hält einen Kanal, der anders antwortet, als fehlgeschlagen fest.
+`send` gibt ein Dict mit `status` (`"Queued"` oder `"Sent"`), `reference_type` und `reference_name` (DocType und Name des eigenen Datensatzes des Kanals zur Nachricht, etwa ein `Email Queue`, oder `None`) und wahlweise `sender_account` zurück, dem Konto, das der Kanal benutzt hat, `communication`, dem Namen einer `Communication`, die er angelegt hat, und `recipients`, einem Dict jeder Adresse, die der Kanal ausgelassen hat, mit dem Status `"Failed"`. `status` gibt ein Dict mit `status` (`"Queued"`, `"Sent"`, `"Failed"` oder `"Unknown"`, Letzteres, wenn der eigene Datensatz des Kanals verschwunden ist), wahlweise `error` (str) und wahlweise `recipients` zurück, einem Dict jeder Adresse mit ihrem Status (`"Queued"`, `"Sent"`, `"Failed"` oder `"Unknown"`). Versandbote prüft beide Formen und hält einen Kanal, der anders antwortet, als fehlgeschlagen fest.
 
 ## Der Versanddatensatz
 
-Jeder Versand hinterlässt ein `Dispatch`-Dokument. Andere Apps lesen es beim Namen; nur Versandbote schreibt es, und niemand löscht es. Stand: geplant.
+Jeder Versand hinterlässt ein `Dispatch`-Dokument mit dem Namen `DSP-00001` und so fort. Andere Apps lesen es beim Namen; nur Versandbote schreibt es, und niemand löscht es. Ein Dokument, das ein Versand nennt, lässt sich nicht löschen, solange es den Versand gibt, weil Frappe ein Dokument behält, auf das ein anderes verweist. Wer das Dokument lesen darf, darf seine Versände lesen, und sonst niemand (die Hooks `has_permission` und `permission_query_conditions` von Versandbote); eine Liste der Versände lässt die Dokumenttypen aus, die die Person nur mit einer Einschränkung liest ([Versand](sending.md#rollen)). Stand: verfügbar seit 0.1.0.
 
 | Feld | Bedeutung |
 |---|---|
 | `document_type`, `document_name` | das versendete Dokument |
 | `rule` | die `Dispatch Rule`, nach der es versendet wurde, leer bei einem Versand über einen Kanal |
 | `channel` | der Name des Kanals |
-| `status` | `Waiting` (auf eine gespeicherte Datei), `Queued`, `Sent` oder `Failed` |
-| `recipients`, `bcc` | die Adressen, eine je Zeile |
+| `origin` | `Rule`, `Request` (ein Versand über einen Kanal), `E-Mail Dialog` oder `Send Again` |
+| `status` | `Waiting`, `Queued`, `Sent`, `Failed`, `Unknown` oder `Not Sent` ([Versand](sending.md#status)) |
+| `error` | warum der Versand fehlgeschlagen ist oder nicht versendet wurde |
+| `previous`, `reason` | bei einem erneuten Senden auf Anfrage: der erste Versand und der Grund |
 | `sender_account` | das ausgehende `Email Account` |
-| `subject`, `message` | der Text, wie er versendet wurde |
-| `attachments` | eine Zeile je Anhang: sein SHA-256 und sein Dateiname |
-| `content_hash` | der SHA-256 über Betreff, Nachricht und die Hashes der Anhänge |
-| `reference_type`, `reference_name` | der eigene Datensatz des Kanals zur Nachricht, etwa der Eintrag in der `Email Queue` |
-| `queued_on`, `sent_on` | wann die Nachricht dem Kanal übergeben wurde und wann der Kanal sie als versendet gemeldet hat |
-| `error` | warum der Versand fehlgeschlagen ist |
-| `attempts` | wie oft die Nachricht dem Kanal übergeben wurde |
+| `recipients` | Untertabelle `Dispatch Recipient`: `kind` (`To`, `CC`, `BCC`), `address`, `status` und `postal_address`, ein Verweis auf eine `Address` für einen Kanal, der Briefe versendet |
+| `email_template` | das `Email Template`, aus dem Betreff und Text erzeugt wurden |
+| `subject`, `message` | Betreff und Text genau so, wie sie dem Kanal übergeben wurden; die E-Mail-Warteschlange fügt danach Fußzeile und Signatur hinzu |
+| `communication` | die `Communication` in der Zeitleiste des Dokuments, bei einer E-Mail |
+| `attachments` | Untertabelle `Dispatch Attachment`: `file`, `file_name`, `sha256` und `size`, erhoben bei der Übergabe der Nachricht |
+| `content_hash` | der SHA-256 über Betreff, Text und die Hashes der Anhänge |
+| `attempts` | Untertabelle `Dispatch Attempt`, eine Zeile je Übergabe: `attempted_on`, `status`, `reference_type` und `reference_name` (der eigene Datensatz des Kanals, etwa der Eintrag der `Email Queue`), `content_hash`, `error` sowie `subject`, `message`, `recipients` und `attachments`, wie dieser Versuch sie übergeben hat |
+| `queued_on`, `sent_on` | wann die Nachricht dem Kanal zuletzt übergeben wurde und wann der Kanal sie als versendet gemeldet hat |
 
 ## Versandziele
 

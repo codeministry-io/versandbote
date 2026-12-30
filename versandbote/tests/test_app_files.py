@@ -11,6 +11,7 @@ from versandbote import __version__, hooks
 APP = Path(__file__).resolve().parents[1]
 ROOT = APP.parent
 MODULE = APP / "versandbote"
+BREAKS = {"Section Break", "Column Break", "Tab Break"}
 # PEP 440: a release X.Y.Z, or the development version X.Y.Z.devN before it.
 VERSION = re.compile(r"\d+\.\d+\.\d+(?:\.dev\d+)?")
 # The hooks the app sets. Every other hook would change what a user sees beyond the app's own menu and DocTypes.
@@ -24,7 +25,15 @@ HOOKS = {
 	"required_apps",
 	"app_include_icons",
 	"fixtures",
+	"after_install",
+	"after_migrate",
+	"has_permission",
+	"permission_query_conditions",
+	"before_uninstall",
 	"after_uninstall",
+	"doc_events",
+	"scheduler_events",
+	"versandbote_channels",
 }
 
 
@@ -80,7 +89,94 @@ class HooksTest(TestCase):
 		self.assertEqual(
 			hooks.fixtures, [{"dt": "Custom HTML Block", "filters": [["name", "=", "Über Versandbote"]]}]
 		)
+		self.assertEqual(hooks.after_install, ["versandbote.install.after_install"])
+		self.assertEqual(hooks.after_migrate, ["versandbote.install.after_migrate"])
+		self.assertEqual(hooks.before_uninstall, ["versandbote.install.before_uninstall"])
 		self.assertEqual(hooks.after_uninstall, ["versandbote.install.after_uninstall"])
+
+	def test_the_submit_of_any_document_records_the_dispatches_of_its_rules(self):
+		"""One hook on the submit, never one before it, so that nothing of Versandbote can stop a submit; and the
+		file that brings a stored file."""
+		self.assertEqual(
+			hooks.doc_events,
+			{
+				"*": {"on_submit": "versandbote.dispatching.on_submit"},
+				"File": {"after_insert": "versandbote.dispatching.on_file_inserted"},
+			},
+		)
+
+	def test_the_sweep_runs_every_five_minutes(self):
+		self.assertEqual(hooks.scheduler_events, {"cron": {"*/5 * * * *": ["versandbote.dispatching.sweep"]}})
+
+	def test_the_app_offers_its_e_mail_channel_through_the_hook_other_apps_use(self):
+		self.assertEqual(hooks.versandbote_channels, ["versandbote.channels.email.CHANNEL"])
+
+	def test_the_app_brings_the_doctypes_of_the_target_model(self):
+		self.assertEqual(
+			sorted(
+				path.name
+				for path in (MODULE / "doctype").iterdir()
+				if path.is_dir() and path.name != "__pycache__"
+			),
+			["dispatch", "dispatch_attachment", "dispatch_attempt", "dispatch_recipient", "dispatch_rule"],
+		)
+
+	def test_a_rule_sends_a_document_once_because_the_rule_key_is_unique(self):
+		dispatch = json.loads((MODULE / "doctype" / "dispatch" / "dispatch.json").read_text(encoding="utf-8"))
+		(key,) = [field for field in dispatch["fields"] if field["fieldname"] == "rule_key"]
+		self.assertEqual((key["unique"], key["no_copy"], key["read_only"]), (1, 1, 1))
+		self.assertTrue(dispatch["in_create"])
+		for name in ("dispatch", "dispatch_recipient", "dispatch_attachment", "dispatch_attempt"):
+			definition = json.loads((MODULE / "doctype" / name / f"{name}.json").read_text(encoding="utf-8"))
+			with self.subTest(doctype=name):
+				self.assertEqual(
+					[
+						field["fieldname"]
+						for field in definition["fields"]
+						if field.get("fieldtype") not in BREAKS and not field.get("read_only")
+					],
+					[],
+				)
+
+	def test_a_dispatch_is_written_by_nobody_and_read_through_its_document(self):
+		dispatch = json.loads((MODULE / "doctype" / "dispatch" / "dispatch.json").read_text(encoding="utf-8"))
+		self.assertEqual(
+			sorted(permission["role"] for permission in dispatch["permissions"]),
+			["Desk User", "System Manager", "Versandbote Manager"],
+		)
+		for permission in dispatch["permissions"]:
+			with self.subTest(role=permission["role"]):
+				self.assertFalse(
+					any(permission.get(right) for right in ("create", "write", "delete", "submit"))
+				)
+		self.assertEqual(
+			hooks.has_permission, {"Dispatch": "versandbote.permissions.has_dispatch_permission"}
+		)
+		self.assertEqual(
+			hooks.permission_query_conditions, {"Dispatch": "versandbote.permissions.dispatch_query"}
+		)
+
+	def test_the_text_is_stored_as_handed_over_and_the_condition_written_only_by_a_system_manager(self):
+		dispatch = json.loads((MODULE / "doctype" / "dispatch" / "dispatch.json").read_text(encoding="utf-8"))
+		fields = {field["fieldname"]: field for field in dispatch["fields"]}
+		self.assertEqual(fields["message"]["fieldtype"], "Code")
+		self.assertEqual(fields["subject"].get("ignore_xss_filter"), 1)
+		rule = json.loads(
+			(MODULE / "doctype" / "dispatch_rule" / "dispatch_rule.json").read_text(encoding="utf-8")
+		)
+		rule_fields = {field["fieldname"]: field for field in rule["fields"]}
+		self.assertEqual(rule_fields["condition"]["permlevel"], 1)
+		self.assertEqual(
+			(rule_fields["email_template"]["fieldtype"], rule_fields["email_template"]["options"]),
+			("Link", "Email Template"),
+		)
+		self.assertNotIn("message", rule_fields)
+		self.assertEqual(
+			(rule_fields["recipient_field"]["fieldtype"], rule_fields["attachment_field"]["fieldtype"]),
+			("Select", "Select"),
+		)
+		writers = sorted(p["role"] for p in rule["permissions"] if p["permlevel"] == 1 and p.get("write"))
+		self.assertEqual(writers, ["System Manager"])
 
 	def test_the_app_ships_no_custom_field_property_setter_or_role_file(self):
 		"""Custom fields and roles are made by code the tests can see, never shipped as records."""

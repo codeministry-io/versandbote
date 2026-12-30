@@ -1,4 +1,4 @@
-<!-- translated from README.md sha256 c67e0fcd6cdc8a0de9f08efbcbcde54cf0363fd249cdad72c8e5070716262066 -->
+<!-- translated from README.md sha256 057f4be0cbfb93bfd3d51a5fab624b1604e12dd6c4adb67e795cfde5b5585a61 -->
 <div align="center">
 
 <img src="docs/bilder/versandbote-logo.svg" alt="Das Zeichen von Versandbote: ein Brief auf dem Weg" width="96">
@@ -22,7 +22,7 @@ Bestandteil von [ERP-Germany](https://github.com/encircle360-oss/erp-germany), d
 
 </div>
 
-> **Status: in Entwicklung, noch nicht einsatzfähig.** Die App lässt sich installieren und zeigt ihren Arbeitsbereich; sie versendet noch nichts. Was es schon gibt, steht unter [Stand](#stand).
+> **Status: in Entwicklung, noch nicht einsatzfähig.** Regeln versenden Dokumente per E-Mail und halten jeden Versand fest; nichts davon war bisher produktiv im Einsatz. Was es schon gibt, steht unter [Stand](#stand).
 
 ## Was Versandbote macht
 
@@ -32,7 +32,7 @@ Der Name folgt der Benennung ihrer Schwesterprojekte.
 
 ## Stand
 
-**Status: in Entwicklung, noch nicht einsatzfähig.** Version 0.1.0 ist noch nicht veröffentlicht. Die App lässt sich auf einer Site mit ERPNext 16 installieren, zeigt ihren Arbeitsbereich mit dem Block „Über Versandbote“ und wird wieder entfernt, ohne etwas zurückzulassen; in der CI wird sie auf einer frischen Site installiert, zweimal migriert, dort getestet und wieder entfernt. Worauf sich andere Apps verlassen können werden, ist in den [Schnittstellen](docs/de/interfaces.md) beschlossen, jeweils mit seinem Stand.
+**Status: in Entwicklung, noch nicht einsatzfähig.** Version 0.1.0 ist noch nicht veröffentlicht. Versandregeln versenden ein Dokument beim Buchen oder auf Anfrage über den eingebauten E-Mail-Kanal mit der E-Mail-Warteschlange von Frappe und dem gewählten Konto, an den Kontakt des Dokuments, an ein Feld davon oder an feste Adressen, mit einer gespeicherten Datei, allen gespeicherten Anhängen oder einem Druckformat und mit Betreff und Text aus einer E-Mail-Vorlage von ERPNext; jeder Versand hinterlässt einen Versanddatensatz mit jedem Empfänger, dem Text, dem Hash jedes Anhangs, jedem Versuch und einem Status, der der Warteschlange folgt, lesbar nur für den, der das Dokument lesen darf. Das Buchen schlägt nie wegen eines Versands fehl, eine Regel versendet ein Dokument einmal, jede Übergabe prüft Regel und Dokument erneut, ein fehlgeschlagener Versand wird von Hand an die fehlgeschlagenen Empfänger erneut gesendet, und ein Versand wartet auf eine gespeicherte Datei, die noch nicht da ist ([Versand](docs/de/sending.md)). Andere Apps versenden über `versandbote.api.send` und melden Kanäle über einen Hook an ([Schnittstellen](docs/de/interfaces.md)). In der CI wird die App auf einer frischen Site installiert, zweimal migriert, dort getestet und wieder entfernt.
 
 ## Voraussetzungen
 
@@ -63,6 +63,7 @@ Versandbote setzt nur ERPNext voraus und importiert keine andere App; mit den Ap
 
 - [Dokumentation](docs/de/index.md): die Übersicht aller Seiten
 - [Architektur](docs/de/architecture.md): Zuständigkeit, Platz in der Familie und Teile der App
+- [Versand](docs/de/sending.md): Regeln, Versände, der E-Mail-Kanal, Status und erneutes Senden
 - [Schnittstellen](docs/de/interfaces.md): worauf sich andere Apps verlassen dürfen, was Versandbote liest und was es auf einer Site ändert
 - [Entwicklung](docs/de/development.md): Einrichtung, Tests, Linter und Übersetzungen
 - [Haftungsausschluss](docs/de/disclaimer.md): ohne Gewähr, keine Rechts- oder Steuerberatung, Verantwortung für jedes versendete Dokument

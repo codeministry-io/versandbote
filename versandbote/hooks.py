@@ -14,4 +14,25 @@ app_include_icons = ["/assets/versandbote/icons/module-icons.svg"]
 # migrate imports it anew each time, and removing the app removes it (install.after_uninstall).
 fixtures = [{"dt": "Custom HTML Block", "filters": [["name", "=", "Über Versandbote"]]}]
 
+# The role Versandbote Manager exists after every install and migrate; removing the app takes away what it made.
+after_install = ["versandbote.install.after_install"]
+after_migrate = ["versandbote.install.after_migrate"]
+before_uninstall = ["versandbote.install.before_uninstall"]
 after_uninstall = ["versandbote.install.after_uninstall"]
+
+# A dispatch is open to whoever may read its document, and to nobody else (permissions.py).
+has_permission = {"Dispatch": "versandbote.permissions.has_dispatch_permission"}
+permission_query_conditions = {"Dispatch": "versandbote.permissions.dispatch_query"}
+
+# The submit of any document records the dispatches of the rules of its type and schedules them for after the commit;
+# a file attached to a field of a document may be the stored file a dispatch waits for (dispatching.py).
+doc_events = {
+	"*": {"on_submit": "versandbote.dispatching.on_submit"},
+	"File": {"after_insert": "versandbote.dispatching.on_file_inserted"},
+}
+
+# The sweep: the dispatches that wait for a stored file, and the status of what the channels queued.
+scheduler_events = {"cron": {"*/5 * * * *": ["versandbote.dispatching.sweep"]}}
+
+# The channels of this app; another app offers one the same way (docs/en/interfaces.md).
+versandbote_channels = ["versandbote.channels.email.CHANNEL"]

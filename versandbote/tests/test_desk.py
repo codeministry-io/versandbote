@@ -49,6 +49,18 @@ class WorkspaceTest(IntegrationTestCase):
 			[(item["link_type"], item["link_to"]) for item in shipped],
 		)
 
+	def test_the_app_brings_its_doctypes_and_role_and_no_custom_field(self):
+		self.assertEqual(
+			sorted(frappe.get_all("DocType", filters={"module": MODULE}, pluck="name")),
+			["Dispatch", "Dispatch Attachment", "Dispatch Attempt", "Dispatch Recipient", "Dispatch Rule"],
+		)
+		self.assertEqual(frappe.get_all("Custom Field", filters={"module": MODULE}, pluck="name"), [])
+		self.assertTrue(frappe.db.exists("Role", "Versandbote Manager"))
+
+	def test_every_list_of_the_module_reads_in_german(self):
+		with in_german():
+			self.assertEqual([_(name) for name in ("Dispatch", "Dispatch Rule")], ["Versand", "Versandregel"])
+
 	def test_the_rail_of_erpnext_leads_to_the_sidebar(self):
 		rail = resolve_app_dock("erpnext")
 		self.assertIn(("Sidebar", MODULE), [(item.get("link_type"), item.get("link_to")) for item in rail])

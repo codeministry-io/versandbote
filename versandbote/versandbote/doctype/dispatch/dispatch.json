@@ -1,0 +1,259 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "creation": "2026-12-29 12:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "document_type",
+  "document_name",
+  "rule",
+  "channel",
+  "origin",
+  "column_break_document",
+  "status",
+  "queued_on",
+  "sent_on",
+  "error",
+  "previous",
+  "reason",
+  "recipients_section",
+  "sender_account",
+  "recipients",
+  "message_section",
+  "email_template",
+  "subject",
+  "message",
+  "communication",
+  "attachments_section",
+  "attachments",
+  "content_hash",
+  "attempts_section",
+  "attempts",
+  "rule_key",
+  "from_record"
+ ],
+ "fields": [
+  {
+   "fieldname": "document_type",
+   "fieldtype": "Link",
+   "label": "Document Type",
+   "options": "DocType",
+   "in_standard_filter": 1,
+   "in_list_view": 1,
+   "search_index": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "document_name",
+   "fieldtype": "Dynamic Link",
+   "label": "Document",
+   "options": "document_type",
+   "in_list_view": 1,
+   "search_index": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "rule",
+   "fieldtype": "Link",
+   "label": "Dispatch Rule",
+   "options": "Dispatch Rule",
+   "in_standard_filter": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "channel",
+   "fieldtype": "Data",
+   "label": "Channel",
+   "read_only": 1
+  },
+  {
+   "fieldname": "origin",
+   "fieldtype": "Select",
+   "label": "Origin",
+   "options": "Rule\nRequest\nE-Mail Dialog\nSend Again",
+   "in_standard_filter": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_document",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "options": "Waiting\nQueued\nSent\nFailed\nUnknown\nNot Sent",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "queued_on",
+   "fieldtype": "Datetime",
+   "label": "Queued On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "sent_on",
+   "fieldtype": "Datetime",
+   "label": "Sent On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "error",
+   "fieldtype": "Small Text",
+   "label": "Error",
+   "read_only": 1
+  },
+  {
+   "fieldname": "previous",
+   "fieldtype": "Link",
+   "label": "Sent Again From",
+   "options": "Dispatch",
+   "read_only": 1
+  },
+  {
+   "fieldname": "reason",
+   "fieldtype": "Small Text",
+   "label": "Reason for Sending Again",
+   "read_only": 1
+  },
+  {
+   "fieldname": "recipients_section",
+   "fieldtype": "Section Break",
+   "label": "Recipients"
+  },
+  {
+   "fieldname": "sender_account",
+   "fieldtype": "Link",
+   "label": "Sender Account",
+   "options": "Email Account",
+   "read_only": 1
+  },
+  {
+   "fieldname": "recipients",
+   "fieldtype": "Table",
+   "label": "Recipients",
+   "options": "Dispatch Recipient",
+   "read_only": 1
+  },
+  {
+   "fieldname": "message_section",
+   "fieldtype": "Section Break",
+   "label": "Message"
+  },
+  {
+   "fieldname": "email_template",
+   "fieldtype": "Link",
+   "label": "E-Mail Template",
+   "options": "Email Template",
+   "read_only": 1
+  },
+  {
+   "fieldname": "subject",
+   "fieldtype": "Small Text",
+   "label": "Subject",
+   "ignore_xss_filter": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "message",
+   "fieldtype": "Code",
+   "label": "Text",
+   "options": "HTML",
+   "description": "The text as it was handed to the channel; the e-mail queue adds the footer and the signature of the account.",
+   "read_only": 1
+  },
+  {
+   "fieldname": "communication",
+   "fieldtype": "Link",
+   "label": "Communication",
+   "options": "Communication",
+   "read_only": 1
+  },
+  {
+   "fieldname": "attachments_section",
+   "fieldtype": "Section Break",
+   "label": "What Was Sent"
+  },
+  {
+   "fieldname": "attachments",
+   "fieldtype": "Table",
+   "label": "Attachments",
+   "options": "Dispatch Attachment",
+   "read_only": 1
+  },
+  {
+   "fieldname": "content_hash",
+   "fieldtype": "Data",
+   "label": "Content Hash",
+   "description": "The SHA-256 over subject, text and the hashes of the attachments, as handed to the channel.",
+   "read_only": 1
+  },
+  {
+   "fieldname": "attempts_section",
+   "fieldtype": "Section Break",
+   "label": "Attempts"
+  },
+  {
+   "fieldname": "attempts",
+   "fieldtype": "Table",
+   "label": "Attempts",
+   "options": "Dispatch Attempt",
+   "read_only": 1
+  },
+  {
+   "fieldname": "rule_key",
+   "fieldtype": "Data",
+   "label": "Rule Key",
+   "hidden": 1,
+   "unique": 1,
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "from_record",
+   "fieldtype": "Check",
+   "label": "Sent as Recorded",
+   "hidden": 1,
+   "default": "0",
+   "read_only": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-29 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Versandbote",
+ "name": "Dispatch",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "permlevel": 0,
+   "read": 1,
+   "role": "Versandbote Manager",
+   "report": 1
+  },
+  {
+   "permlevel": 0,
+   "read": 1,
+   "role": "System Manager",
+   "report": 1
+  },
+  {
+   "permlevel": 0,
+   "read": 1,
+   "role": "Desk User"
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "autoname": "DSP-.#####",
+ "naming_rule": "Expression (old style)",
+ "in_create": 1,
+ "title_field": "document_name",
+ "description": "The record of one sending of a document."
+}

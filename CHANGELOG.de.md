@@ -1,4 +1,4 @@
-<!-- translated from CHANGELOG.md sha256 f251c1a32150edc85e1ced5e852e2959eb81291f906bf717b529a5938a174371 -->
+<!-- translated from CHANGELOG.md sha256 e0f4fa885e7ccd77194c6f7a904f522cb37dc417165d022c9d96c989c7285772 -->
 # Änderungen
 
 [English](CHANGELOG.md)
@@ -8,6 +8,9 @@ Alle nennenswerten Änderungen an Versandbote stehen in dieser Datei. Das Format
 ## [Unreleased]
 
 ### Hinzugefügt
+
+- Versandregeln (Dispatch Rule) versenden ein Dokument beim Buchen oder auf Anfrage über einen Kanal, und jeder Versand hinterlässt einen Versanddatensatz ([Versand](docs/de/sending.md)). Eine Regel nimmt ihre Empfänger (An, CC, BCC) aus dem Kontakt des Dokuments, einem Feld davon oder festen Adressen, hängt eine gespeicherte Datei aus einem Feld, alle gespeicherten Anhänge oder ein Druckformat an und nimmt Betreff und Text aus einer E-Mail-Vorlage von ERPNext im HTML-Modus, so erzeugt, dass jeder Wert maskiert wird und ein leerer oder fehlender Wert den Versand anhält; ein Versandbote Manager pflegt die Regeln, und nur ein System Manager schreibt die Bedingung für Fachleute, die eine Kopie der Werte des Dokuments liest. Der eingebaute E-Mail-Kanal hält eine Kommunikation am Dokument fest und stellt über die eigene E-Mail-Warteschlange von Frappe mit dem gewählten Konto und Absendernamen ein. Ein Versand hält jeden Empfänger mit seinem Status fest, jeden Anhang mit SHA-256 und Größe, Betreff und Text, wie sie übergeben wurden, einen Hash über die Nachricht und jeden Versuch; sein Status (Wartet, In Warteschlange, Versendet, Fehlgeschlagen, Unbekannt, Nicht versendet) folgt der Warteschlange. Der Versand beim Buchen läuft nach dem Festschreiben, sodass eine fehlgeschlagene E-Mail das Buchen nie fehlschlagen lässt; eine Regel versendet ein Dokument einmal, auch wenn zwei Aufträge oder zwei Personen gleichzeitig handeln; jede Übergabe prüft Regel und Dokument erneut; das erneute Senden eines fehlgeschlagenen Versands geht nur an die Empfänger, die fehlgeschlagen sind; auf Anfrage wird ein Dokument nur mit einem Grund erneut gesendet. Ein Versand ist nur für den lesbar, der sein Dokument lesen darf, und das Entfernen der App wird abgelehnt, solange es Versände gibt.
+- Andere Apps versenden ein Dokument nach einer Regel oder über einen Kanal mit `versandbote.api.send`, senden einen fehlgeschlagenen Versand mit `versandbote.api.retry` erneut, senden ein Dokument mit `versandbote.api.send_again` auf Anfrage erneut und bieten Kanäle über den Hook `versandbote_channels` an ([Schnittstellen](docs/de/interfaces.md)).
 
 - Die Frappe-App mit ihrem Modul, Arbeitsbereich, ihrer Seitenleiste, dem Eintrag auf der Leiste des Desks und dem Block „Über Versandbote“; das Entfernen der App nimmt sie wieder weg.
 - Die Seite [Schnittstellen](docs/de/interfaces.md), der Vertrag dessen, worauf sich andere Apps verlassen dürfen (ein Dokument nach einer Regel oder über einen Kanal versenden, einen fehlgeschlagenen Versand wiederholen, einen Kanal anmelden, der Versanddatensatz, Versandziele), was Versandbote von anderen Apps liest und was es auf einer Site ändert; jede Schnittstelle trägt ihren Stand, und bisher sind alle geplant.

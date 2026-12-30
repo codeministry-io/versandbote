@@ -16,6 +16,14 @@ Versandbote requires only ERPNext. It imports no other app of the family; where 
 - `versandbote/versandbote/`: the module with its workspace and sidebar.
 - `versandbote/dock/`: the entry on the rail of the desk.
 - `versandbote/about.py` and `versandbote/about_block.py`: the block "About Versandbote" (the first without Frappe, covered to 100 %).
-- `versandbote/install.py`: what removing the app takes away beyond its module.
+- `versandbote/core/`: what a rule and a dispatch mean, without Frappe and covered to 100 %: addresses, the hashes of what was sent and the rule key, the status, and the problems of a rule.
+- `versandbote/channels/`: the contract of a channel (`contract.py`, without Frappe), the registry that reads the hook `versandbote_channels` (`registry.py`) and the built-in e-mail channel (`email.py`).
+- `versandbote/dispatching.py`: the hook on the submit, the job that hands a dispatch to its channel, the hook on a new file and the sweep.
+- `versandbote/api.py`: the functions other apps call ([Interfaces](interfaces.md)); `versandbote/desk.py`: the methods the desk calls.
+- `versandbote/versandbote/doctype/`: Dispatch Rule, Dispatch and its child tables Dispatch Recipient, Dispatch Attachment and Dispatch Attempt.
+- `versandbote/core/texts.py`: rendering subject and text in a sandbox that escapes every value (without Frappe).
+- `versandbote/permissions.py`: who may read a dispatch.
+- `versandbote/messages.py`: every message of the server (without Frappe).
+- `versandbote/install.py`: the role Versandbote Manager, and what removing the app takes away beyond its module.
 - `versandbote/translations/de.csv`: the German texts of the user interface.
 - `versandbote/tests/`: the tests without a bench and the tests on a site.

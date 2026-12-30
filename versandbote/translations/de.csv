@@ -7,3 +7,224 @@ Documentation,Dokumentation
 Report a Problem,Fehler melden
 Community (Matrix),Community (Matrix)
 Disclaimer,Haftungsausschluss
+Dispatches,Versände
+Rules,Versandregeln
+Send Again,Erneut senden
+Dispatch,Versand
+Dispatch Rule,Versandregel
+The record of one sending of a document.,Der Datensatz eines Versands eines Dokuments.
+"Which documents are sent when, through which channel, to whom and with what.","Welche Dokumente wann, über welchen Kanal, an wen und womit versendet werden."
+Document Type,Dokumenttyp
+Document,Dokument
+Channel,Kanal
+Status,Status
+Waiting,Wartet
+Queued,In Warteschlange
+Sent,Versendet
+Failed,Fehlgeschlagen
+Queued On,Übergeben am
+Sent On,Versendet am
+Attempts,Versuche
+Recipients,Empfänger
+BCC,BCC
+Sender Account,Absenderkonto
+Message,Nachricht
+Subject,Betreff
+What Was Sent,Was versendet wurde
+Attachments,Anhänge
+Content Hash,Inhalts-Hash
+Reference Type,Referenztyp
+Reference,Referenz
+Error,Fehler
+Rule Key,Regelschlüssel
+Title,Titel
+The name the lists and the form of a document show for this rule.,"Der Name, den die Listen und das Formular eines Dokuments für diese Regel zeigen."
+Event,Ereignis
+Submit,Buchen
+Manual,Von Hand
+Submit: sent once the document is submitted. Manual: sent when a person or another app asks for it.,"Buchen: versendet, sobald das Dokument gebucht ist. Von Hand: versendet, wenn eine Person oder eine andere App es verlangt."
+Disabled,Deaktiviert
+Condition,Bedingung
+Company,Unternehmen
+Only documents of this company; empty: every company. For document types with a field Company.,Nur Dokumente dieses Unternehmens; leer: jedes Unternehmen. Für Dokumenttypen mit einem Feld Unternehmen.
+Channel and Recipients,Kanal und Empfänger
+How the document is sent; the installed apps offer the channels.,Wie das Dokument versendet wird; die installierten Apps bieten die Kanäle an.
+Recipients From,Empfänger aus
+Contact of the Document,Kontakt des Dokuments
+Document Field,Feld des Dokuments
+Fixed Addresses,Feste Adressen
+Recipient Field,Empfängerfeld
+The field of the document that holds the recipient.,"Das Feld des Dokuments, das den Empfänger enthält."
+Fixed Recipients,Feste Empfänger
+One address per line.,Eine Adresse je Zeile.
+"Addresses that get a blind copy, one per line.","Adressen, die eine Blindkopie erhalten, eine je Zeile."
+E-Mail,E-Mail
+The outgoing e-mail account that sends.,"Das ausgehende E-Mail-Konto, das versendet."
+E-Mail Template,E-Mail-Vorlage
+Attachment,Anhang
+Stored File from Field,Gespeicherte Datei aus Feld
+All Stored Attachments,Alle gespeicherten Anhänge
+Print Format,Druckformat
+None,Keiner
+"Stored File from Field: the file stored in a field of the document at submit, never a new print.","Gespeicherte Datei aus Feld: die Datei, die beim Buchen in einem Feld des Dokuments gespeichert wurde, nie ein neuer Ausdruck."
+Attachment Field,Anhangfeld
+The attach field of the document that holds the stored file.,"Das Anhangfeld des Dokuments, das die gespeicherte Datei enthält."
+The event Submit needs a document type that can be submitted.,"Das Ereignis Buchen braucht einen Dokumenttyp, der sich buchen lässt."
+The condition is no Python expression.,Die Bedingung ist kein Python-Ausdruck.
+No installed app offers this channel.,Keine installierte App bietet diesen Kanal an.
+Choose a text field of the document type that holds the recipient.,"Wählen Sie ein Textfeld des Dokumenttyps, das den Empfänger enthält."
+Enter at least one fixed recipient.,Geben Sie mindestens einen festen Empfänger ein.
+A fixed recipient is no e-mail address.,Ein fester Empfänger ist keine E-Mail-Adresse.
+A BCC address is no e-mail address.,Eine BCC-Adresse ist keine E-Mail-Adresse.
+Choose the e-mail account that sends.,"Wählen Sie das E-Mail-Konto, das versendet."
+Choose the e-mail template of subject and text.,Wählen Sie die E-Mail-Vorlage für Betreff und Text.
+Choose an attach field of the document type that holds the stored file.,"Wählen Sie ein Anhangfeld des Dokumenttyps, das die gespeicherte Datei enthält."
+Choose the print format of the attachment.,Wählen Sie das Druckformat des Anhangs.
+Name either a rule or a channel.,Nennen Sie entweder eine Regel oder einen Kanal.
+A sending by a rule takes nothing but the rule.,Ein Versand nach einer Regel nimmt nichts außer der Regel.
+The rule is disabled.,Die Regel ist deaktiviert.
+The rule is for another document type.,Die Regel gilt für einen anderen Dokumenttyp.
+The document has no recipient for this sending.,Das Dokument hat keinen Empfänger für diesen Versand.
+A recipient is no e-mail address.,Ein Empfänger ist keine E-Mail-Adresse.
+An attachment is not attached to the document.,Ein Anhang hängt nicht am Dokument.
+This channel sends to a dispatch target; name one.,Dieser Kanal sendet an ein Versandziel; nennen Sie eines.
+The e-mail account does not send e-mails.,Das E-Mail-Konto versendet keine E-Mails.
+"The e-mail queue took no message, for example because every recipient unsubscribed.","Die E-Mail-Warteschlange hat keine Nachricht angenommen, etwa weil sich jeder Empfänger abgemeldet hat."
+The stored file is not attached yet.,Die gespeicherte Datei hängt noch nicht an.
+A channel has no valid name.,Ein Kanal hat keinen gültigen Namen.
+A channel has no label.,Ein Kanal hat keine Bezeichnung.
+A channel does not say whether it uses a dispatch target.,"Ein Kanal sagt nicht, ob er ein Versandziel nutzt."
+A channel lacks a function of the contract.,Einem Kanal fehlt eine Funktion des Vertrags.
+Two apps offer a channel of the same name.,Zwei Apps bieten einen Kanal gleichen Namens an.
+The channel answered the sending in a form Versandbote does not know.,"Der Kanal hat auf den Versand in einer Form geantwortet, die Versandbote nicht kennt."
+The channel answered the status in a form Versandbote does not know.,"Der Kanal hat den Status in einer Form gemeldet, die Versandbote nicht kennt."
+The channel answered the contact in a form Versandbote does not know.,"Der Kanal hat den Kontakt in einer Form gemeldet, die Versandbote nicht kennt."
+Only Versandbote writes a dispatch.,Nur Versandbote schreibt einen Versand.
+A dispatch is a record and is never deleted.,Ein Versand ist ein Datensatz und wird nie gelöscht.
+Only a failed dispatch is sent again.,Nur ein fehlgeschlagener Versand wird erneut gesendet.
+Also Send Returns,Auch Rückgaben senden
+"Also send a return, such as a credit note made from an invoice. For document types with a field Is Return.","Auch eine Rückgabe senden, etwa eine Gutschrift aus einer Rechnung. Für Dokumenttypen mit einem Feld Ist Rückgabe."
+"For experts, written by a System Manager: a Python expression on a read-only copy of the values of the document, such as doc.grand_total > 0; empty: every document.","Für Fachleute, geschrieben von einem System Manager: ein Python-Ausdruck über eine Kopie der Werte des Dokuments, etwa doc.grand_total > 0; leer: jedes Dokument."
+CC,CC
+"Addresses that get a copy, one per line.","Adressen, die eine Kopie erhalten, eine je Zeile."
+Sender Name,Absendername
+The name the recipient sees as the sender; empty: the name of the e-mail account.,"Der Name, den der Empfänger als Absender sieht; leer: der Name des E-Mail-Kontos."
+Texts,Texte
+Text,Text
+Origin,Herkunft
+Rule,Regel
+Request,Anfrage
+E-Mail Dialog,E-Mail-Dialog
+Unknown,Unbekannt
+Not Sent,Nicht versendet
+Sent Again From,Erneut gesendet von
+Reason for Sending Again,Grund für das erneute Senden
+The text as it was handed to the channel; the e-mail queue adds the footer and the signature of the account.,"Der Text, wie er dem Kanal übergeben wurde; die E-Mail-Warteschlange fügt Fußzeile und Signatur des Kontos hinzu."
+Communication,Kommunikation
+"The SHA-256 over subject, text and the hashes of the attachments, as handed to the channel.","Der SHA-256 über Betreff, Text und die Hashes der Anhänge, wie sie dem Kanal übergeben wurden."
+Dispatch Recipient,Versandempfänger
+One recipient of a dispatch and what became of the mail to it.,Ein Empfänger eines Versands und was aus der Nachricht an ihn wurde.
+Kind,Art
+To,An
+Address,Adresse
+Postal Address,Postanschrift
+"The address of a letter, for a channel that sends by post.","Die Anschrift eines Briefs, für einen Kanal, der per Post versendet."
+Dispatch Attachment,Versandanhang
+"One file a dispatch sent, with its SHA-256 at the time it was handed over.","Eine Datei, die ein Versand gesendet hat, mit ihrem SHA-256 zur Zeit der Übergabe."
+File,Datei
+File Name,Dateiname
+SHA-256,SHA-256
+Size (Bytes),Größe (Bytes)
+Dispatch Attempt,Versandversuch
+One handing over of a dispatch to its channel.,Eine Übergabe eines Versands an seinen Kanal.
+Attempted On,Versucht am
+A CC address is no e-mail address.,Eine CC-Adresse ist keine E-Mail-Adresse.
+Other enabled rules of this document type and event can send the same document: {0},Andere aktive Regeln dieses Dokumenttyps und Ereignisses können dasselbe Dokument versenden: {0}
+The rule does not hold for this document.,Die Regel gilt für dieses Dokument nicht.
+The document is cancelled.,Das Dokument ist storniert.
+The document is not submitted.,Das Dokument ist nicht gebucht.
+Say why the document is sent again.,"Sagen Sie, warum das Dokument erneut gesendet wird."
+Only a dispatch that reached its end can be sent again on request.,"Nur ein Versand, der abgeschlossen ist, lässt sich auf Anfrage erneut senden."
+The template names a value the document does not have: {0},"Die Vorlage nennt einen Wert, den das Dokument nicht hat: {0}"
+The template is no valid template: {0},Die Vorlage ist keine gültige Vorlage: {0}
+The template uses something the sandbox of templates refuses: {0},"Die Vorlage verwendet etwas, das die Sandbox der Vorlagen ablehnt: {0}"
+Only a Versandbote Manager or a System Manager sends a dispatch again.,Nur ein Versandbote Manager oder ein System Manager sendet einen Versand erneut.
+"Versandbote keeps {0} dispatches, which may be records a company has to keep. Export them first; to remove the app with them, set versandbote_remove_dispatches to 1 in the configuration of the site.","Versandbote hält {0} Versände, die Unterlagen sein können, die ein Unternehmen aufbewahren muss. Exportieren Sie sie zuerst; um die App mit ihnen zu entfernen, setzen Sie versandbote_remove_dispatches in der Konfiguration der Site auf 1."
+Send Again on Request,Auf Anfrage erneut senden
+Another request sent this document by the rule at the same moment; try again.,Eine andere Anfrage hat dieses Dokument im selben Augenblick nach der Regel versendet; versuchen Sie es erneut.
+Sent as Recorded,Wie festgehalten gesendet
+What This Attempt Sent,Was dieser Versuch gesendet hat
+One line per attachment: its SHA-256 and its file name.,Eine Zeile je Anhang: sein SHA-256 und sein Dateiname.
+A recipient was left out because the address unsubscribed from e-mails of the document or of the site.,"Ein Empfänger wurde ausgelassen, weil sich die Adresse von E-Mails des Dokuments oder der Site abgemeldet hat."
+"A value the template puts out is empty; give it a default with the filter default, or ask for it with if.","Ein Wert, den die Vorlage ausgibt, ist leer; geben Sie ihm mit dem Filter default einen Ersatz oder fragen Sie ihn mit if ab."
+"Subject and text, from an e-mail template in HTML mode. They may use the values of the document, such as {{ doc.customer_name }}, and their formatted form, such as {{ formatted.grand_total }}; every value is escaped, and an empty or missing value stops the sending.","Betreff und Text aus einer E-Mail-Vorlage im HTML-Modus. Sie dürfen die Werte des Dokuments verwenden, etwa {{ doc.customer_name }}, und ihre formatierte Form, etwa {{ formatted.grand_total }}; jeder Wert wird maskiert, und ein leerer oder fehlender Wert hält den Versand an."
+"The e-mail template must use HTML, because the rich-text editor can change placeholders and control blocks: tick Use HTML in the template and put the text into its field Response (HTML).","Die E-Mail-Vorlage muss HTML verwenden, weil der Texteditor Platzhalter und Steuerblöcke verändern kann: Setzen Sie in der Vorlage das Häkchen HTML verwenden und tragen Sie den Text in ihr Feld Antwort (HTML) ein."
+"The e-mail template no longer uses HTML, because the rich-text editor can change placeholders and control blocks: tick Use HTML in the template and put the text into its field Response (HTML).","Die E-Mail-Vorlage verwendet kein HTML mehr, weil der Texteditor Platzhalter und Steuerblöcke verändern kann: Setzen Sie in der Vorlage das Häkchen HTML verwenden und tragen Sie den Text in ihr Feld Antwort (HTML) ein."
+The e-mail template is meant for another document type.,Die E-Mail-Vorlage ist für einen anderen Dokumenttyp gedacht.
+The subject of the e-mail template is no valid template.,Der Betreff der E-Mail-Vorlage ist keine gültige Vorlage.
+The text of the e-mail template is no valid template.,Der Text der E-Mail-Vorlage ist keine gültige Vorlage.
+Document Type,Dokumenttyp,Dispatch
+Document,Dokument,Dispatch
+Dispatch Rule,Versandregel,Dispatch
+Channel,Kanal,Dispatch
+Origin,Herkunft,Dispatch
+Status,Status,Dispatch
+Queued On,Übergeben am,Dispatch
+Sent On,Versendet am,Dispatch
+Error,Fehler,Dispatch
+Sent Again From,Erneut gesendet von,Dispatch
+Reason for Sending Again,Grund für das erneute Senden,Dispatch
+Recipients,Empfänger,Dispatch
+Sender Account,Absenderkonto,Dispatch
+Message,Nachricht,Dispatch
+E-Mail Template,E-Mail-Vorlage,Dispatch
+Subject,Betreff,Dispatch
+Text,Text,Dispatch
+Communication,Kommunikation,Dispatch
+What Was Sent,Was versendet wurde,Dispatch
+Attachments,Anhänge,Dispatch
+Content Hash,Inhalts-Hash,Dispatch
+Attempts,Versuche,Dispatch
+Rule Key,Regelschlüssel,Dispatch
+Sent as Recorded,Wie festgehalten gesendet,Dispatch
+File,Datei,Dispatch Attachment
+File Name,Dateiname,Dispatch Attachment
+SHA-256,SHA-256,Dispatch Attachment
+Size (Bytes),Größe (Bytes),Dispatch Attachment
+Attempted On,Versucht am,Dispatch Attempt
+Status,Status,Dispatch Attempt
+Reference Type,Referenztyp,Dispatch Attempt
+Reference,Referenz,Dispatch Attempt
+Content Hash,Inhalts-Hash,Dispatch Attempt
+Error,Fehler,Dispatch Attempt
+What This Attempt Sent,Was dieser Versuch gesendet hat,Dispatch Attempt
+Subject,Betreff,Dispatch Attempt
+Recipients,Empfänger,Dispatch Attempt
+Attachments,Anhänge,Dispatch Attempt
+Text,Text,Dispatch Attempt
+Kind,Art,Dispatch Recipient
+Address,Adresse,Dispatch Recipient
+Status,Status,Dispatch Recipient
+Postal Address,Postanschrift,Dispatch Recipient
+Title,Titel,Dispatch Rule
+Document Type,Dokumenttyp,Dispatch Rule
+Event,Ereignis,Dispatch Rule
+Disabled,Deaktiviert,Dispatch Rule
+Condition,Bedingung,Dispatch Rule
+Company,Unternehmen,Dispatch Rule
+Also Send Returns,Auch Rückgaben senden,Dispatch Rule
+Channel and Recipients,Kanal und Empfänger,Dispatch Rule
+Channel,Kanal,Dispatch Rule
+Recipients From,Empfänger aus,Dispatch Rule
+Recipient Field,Empfängerfeld,Dispatch Rule
+Fixed Recipients,Feste Empfänger,Dispatch Rule
+CC,CC,Dispatch Rule
+BCC,BCC,Dispatch Rule
+E-Mail,E-Mail,Dispatch Rule
+Sender Account,Absenderkonto,Dispatch Rule
+Sender Name,Absendername,Dispatch Rule
+Texts,Texte,Dispatch Rule
+E-Mail Template,E-Mail-Vorlage,Dispatch Rule
+Attachment,Anhang,Dispatch Rule
+Attachment Field,Anhangfeld,Dispatch Rule
+Print Format,Druckformat,Dispatch Rule

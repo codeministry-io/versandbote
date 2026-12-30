@@ -65,6 +65,10 @@ testpaths = [
     "versandbote/tests/test_translations.py",
     "versandbote/tests/test_docs.py",
     "versandbote/tests/test_site_test_files.py",
+    "versandbote/tests/test_core.py",
+    "versandbote/tests/test_contract.py",
+    "versandbote/tests/test_rules.py",
+    "versandbote/tests/test_interfaces.py",
 ]
 addopts = "--strict-markers"
 
@@ -72,6 +76,9 @@ addopts = "--strict-markers"
 # The modules without a Frappe import, which the tests without a bench reach completely.
 source = [
     "versandbote.about",
+    "versandbote.messages",
+    "versandbote.core",
+    "versandbote.channels.contract",
 ]
 branch = true
 

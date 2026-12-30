@@ -1,6 +1,6 @@
 """Every text of the app a user reads has its German row in translations/de.csv: the texts of the block Über
 Versandbote, the labels of the menu, the names, labels, descriptions and options of the DocTypes and the texts of the
-scripts of the desk. The app's own name reads the same in both languages."""
+scripts of the desk, and every message of the server. The app's own name reads the same in both languages."""
 
 import csv
 import json
@@ -8,7 +8,7 @@ import re
 from pathlib import Path
 from unittest import TestCase
 
-from versandbote import about, hooks
+from versandbote import about, hooks, messages
 
 APP = Path(__file__).resolve().parents[1]
 TRANSLATIONS = APP / "translations" / "de.csv"
@@ -84,7 +84,7 @@ def menu_texts() -> set[str]:
 
 def known() -> set[str]:
 	"""Every text of the app that a row may translate."""
-	return set(about.TEXTS) | menu_texts() | doctype_texts() | script_texts()
+	return set(about.TEXTS) | menu_texts() | doctype_texts() | script_texts() | set(messages.TEXTS)
 
 
 class TranslationsTest(TestCase):
@@ -103,6 +103,15 @@ class TranslationsTest(TestCase):
 
 	def test_every_text_of_the_scripts_of_the_desk(self):
 		self.assertEqual(sorted(script_texts() - self.german.keys()), [])
+
+	def test_every_message_of_the_server(self):
+		self.assertTrue(messages.TEXTS)
+		self.assertEqual(sorted(set(messages.TEXTS) - self.german.keys()), [])
+
+	def test_the_names_of_the_doctypes_in_german(self):
+		self.assertEqual(
+			[self.german[name] for name in ("Dispatch Rule", "Dispatch")], ["Versandregel", "Versand"]
+		)
 
 	def test_every_label_of_a_field_has_a_row_in_the_context_of_its_doctype(self):
 		"""The desk translates the label of a field in the context of its DocType; a row there wins over a row without
