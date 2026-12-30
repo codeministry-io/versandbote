@@ -224,10 +224,9 @@ class DunningTest(IntegrationTestCase):
 		self.assertEqual(api.rule_title(rule), RULE_GERMAN)
 
 	def test_a_field_the_tests_did_not_make_survives_their_cleanup(self):
-		# A field without the mark of the tests stands for one a real app made.
-		frappe.db.set_value(
-			"Custom Field", "Sales Invoice-sepa_mandate", "description", "Made by another app."
-		)
+		# Fields without the mark of the tests stand for those a real app made.
+		for name in ("Sales Invoice-sepa_mandate", "Mode of Payment-sepa_direct_debit"):
+			frappe.db.set_value("Custom Field", name, "description", "Made by another app.")
 		frappe.clear_cache(doctype="Sales Invoice")
 		with mock.patch.dict(helpers.MADE_STAND_INS, clear=True):
 			helpers.make_direct_debit_declaration()
