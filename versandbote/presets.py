@@ -43,14 +43,25 @@ def notes() -> list[str]:
 	return [_(note) for note in found]
 
 
+def make_dunning_template(language: str) -> str:
+	"""The e-mail template of the preset dunning by e-mail in a language, made when it does not exist and never
+	overwritten."""
+	name = presets.dunning_template_name(language)
+	if not frappe.db.exists("Email Template", name):
+		frappe.get_doc(presets.dunning_email_template(language)).insert(ignore_permissions=True)
+	return name
+
+
 def load(preset: str, language: str, company: str, sender_account: str, bcc: str | None = None) -> dict:
 	"""Loads a preset for a company and returns the rule and the notes."""
 	if preset not in presets.PRESETS or language not in presets.LANGUAGES:
 		frappe.throw(_(messages.PRESET_UNKNOWN))
-	make_stored_field()
-	template = make_template(language)
+	if preset == presets.DUNNING_EMAIL:
+		template, make_rule, found_notes = make_dunning_template(language), presets.dunning_email_rule, list
+	else:
+		make_stored_field()
+		template, make_rule, found_notes = make_template(language), presets.invoice_email_rule, notes
 	rule = frappe.db.get_value(RULE, {"preset": preset, "company": company})
 	if not rule:
-		values = presets.invoice_email_rule(language, company, sender_account, bcc or "")
-		rule = frappe.get_doc(values).insert().name
-	return {"rule": rule, "template": template, "notes": notes()}
+		rule = frappe.get_doc(make_rule(language, company, sender_account, bcc or "")).insert().name
+	return {"rule": rule, "template": template, "notes": found_notes()}

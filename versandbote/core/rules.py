@@ -130,8 +130,6 @@ def _attachment_problems(rule: Mapping, facts: Facts) -> Iterable[str]:
 		and facts.fieldtypes.get(rule.get("attachment_field") or "") not in FILE_FIELDTYPES
 	):
 		yield "attachment_field_invalid"
-	if source == PRINT_FORMAT and not rule.get("print_format"):
-		yield "print_format_missing"
 
 
 def fields_of(fields: Iterable[tuple[str, str]], fieldtypes: frozenset[str]) -> list[str]:

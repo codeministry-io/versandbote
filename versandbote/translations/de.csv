@@ -79,7 +79,6 @@ A BCC address is no e-mail address.,Eine BCC-Adresse ist keine E-Mail-Adresse.
 Choose the e-mail account that sends.,"Wählen Sie das E-Mail-Konto, das versendet."
 Choose the e-mail template of subject and text.,Wählen Sie die E-Mail-Vorlage für Betreff und Text.
 Choose an attach field of the document type that holds the stored file.,"Wählen Sie ein Anhangfeld des Dokumenttyps, das die gespeicherte Datei enthält."
-Choose the print format of the attachment.,Wählen Sie das Druckformat des Anhangs.
 Name either a rule or a channel.,Nennen Sie entweder eine Regel oder einen Kanal.
 A sending by a rule takes nothing but the rule.,Ein Versand nach einer Regel nimmt nichts außer der Regel.
 The rule is disabled.,Die Regel ist deaktiviert.
@@ -248,10 +247,19 @@ Say why the new stored file is accepted.,"Sagen Sie, warum die neue gespeicherte
 Only a failed dispatch of a stored file can accept a new stored file.,Nur ein fehlgeschlagener Versand einer gespeicherten Datei kann eine neue gespeicherte Datei annehmen.
 The stored file of the document is not the one an earlier dispatch handed over: the field points at another file since.,"Die gespeicherte Datei des Dokuments ist nicht die, die ein früherer Versand übergeben hat: Das Feld verweist seitdem auf eine andere Datei."
 "The value {0} the template puts out is empty; give it a default with the filter default, or ask for it with if.","Der Wert {0}, den die Vorlage ausgibt, ist leer; geben Sie ihm mit dem Filter default einen Standardwert oder fragen Sie ihn mit if ab."
+The print format the caller chose for this dispatch in place of the rule's.,"Das Druckformat, das der Aufrufer für diesen Versand anstelle desjenigen der Regel gewählt hat."
+Dunning by E-Mail on Request,Mahnung per E-Mail auf Anfrage
+Empty: the default print format of the document type.,Leer: das Standard-Druckformat des Dokumenttyps.
+There is no such dispatch rule.,Diese Versandregel gibt es nicht.
+The condition of the rule cannot be evaluated for this document.,Die Bedingung der Regel lässt sich für dieses Dokument nicht auswerten.
+No installed app offers the channel of the rule.,Keine installierte App bietet den Kanal der Regel an.
+There is no such document type or document.,Diesen Dokumenttyp oder dieses Dokument gibt es nicht.
+You may not send this document by e-mail.,Sie dürfen dieses Dokument nicht per E-Mail senden.
 Document Type,Dokumenttyp,Dispatch
 Document,Dokument,Dispatch
 Dispatch Rule,Versandregel,Dispatch
 Channel,Kanal,Dispatch
+Print Format,Druckformat,Dispatch
 Dispatch Target,Versandziel,Dispatch
 Origin,Herkunft,Dispatch
 Status,Status,Dispatch

@@ -65,6 +65,8 @@ TEMPLATE = "Versandbote Test Invoice"
 SUBJECT = "Invoice {{ doc.name }}"
 MESSAGE = "<p>Dear {{ doc.customer_name }}, please find invoice {{ doc.name }} of {{ formatted.grand_total }} attached.</p>"
 PRINT_FORMAT = "Versandbote Invoice Print"
+DUNNING_PRINT_FORMAT = "Versandbote Dunning Print"
+LEVEL_PRINT_FORMAT = "Versandbote Level Print"
 CONTACT = "accounts-payable@example.com"
 STORED_FIELD = "invoice_pdf"
 DIRECT_DEBIT = "Muster Lastschrift"
@@ -202,6 +204,27 @@ def make_data() -> None:
 			"html": "<p>{{ doc.name }}</p>",
 		},
 	)
+	for name in (DUNNING_PRINT_FORMAT, LEVEL_PRINT_FORMAT):
+		make(
+			"Print Format",
+			name,
+			{
+				"name": name,
+				"doc_type": "Dunning",
+				"module": "Accounts",
+				"standard": "No",
+				"custom_format": 1,
+				"print_format_type": "Jinja",
+				"html": "<p>{{ doc.name }}</p>",
+			},
+		)
+	# The Dunning of the tests prints in a plain format of its own, as a site sets its default print format.
+	if frappe.get_meta("Dunning").default_print_format != DUNNING_PRINT_FORMAT:
+		from frappe.custom.doctype.property_setter.property_setter import make_property_setter
+
+		make_property_setter(
+			"Dunning", None, "default_print_format", DUNNING_PRINT_FORMAT, "Data", for_doctype=True
+		)
 	template(TEMPLATE)
 	presets.make_stored_field()
 	make_direct_debit_declaration()
@@ -247,6 +270,28 @@ def invoice(
 	if submit:
 		document.submit()
 	return document
+
+
+DUNNING_DATE = "2026-04-01"
+
+
+def rendered_print(doctype: str, name: str, **arguments) -> dict:
+	"""What frappe.attach_print returns, in place of a PDF renderer, which the bench of the tests has no print styles
+	for: a small PDF per document and print format, under the name Frappe gives it."""
+	text = f"{doctype} {name} {arguments.get('print_format')}"
+	return {"fname": f"{name}.pdf".replace(" ", "").replace("/", "-"), "fcontent": minimal_pdf(text)}
+
+
+def dunning(document, *, submit: bool = True):
+	"""A Dunning of a submitted invoice, made by ERPNext's own create_dunning, dated after the due date."""
+	from erpnext.accounts.doctype.sales_invoice.sales_invoice import create_dunning
+
+	made = create_dunning(document.name, ignore_permissions=True)
+	made.posting_date = DUNNING_DATE
+	made.insert(ignore_permissions=True)
+	if submit:
+		made.submit()
+	return made
 
 
 def store_pdf(document, content: bytes = PDF):
@@ -312,6 +357,8 @@ WATCHED = (
 	"Email Queue",
 	"File",
 	"Sales Invoice",
+	"Dunning",
+	"Contact",
 	"Comment",
 	"Version",
 	"Error Log",
@@ -337,6 +384,14 @@ def site_guard():
 	def tear_down() -> None:
 		# What is still open counts too: the first commit of the next module would keep it.
 		after = _site_rows()
+		logged = [
+			f"{row.method}: {(row.error or '').strip().splitlines()[-1:]}"
+			for row in frappe.get_all(
+				"Error Log",
+				filters={"name": ("not in", list(before["Error Log"]) or [""])},
+				fields=["method", "error"],
+			)
+		]
 		frappe.db.rollback()
 		changed = {}
 		for doctype, names in after.items():
@@ -344,6 +399,8 @@ def site_guard():
 			if added or removed:
 				changed[doctype] = {"added": added, "removed": removed}
 		if changed:
-			raise AssertionError(f"The module leaves the site changed: {json.dumps(changed, indent=1)}")
+			raise AssertionError(
+				f"The module leaves the site changed: {json.dumps(changed, indent=1)}; errors logged: {logged}"
+			)
 
 	return set_up, tear_down

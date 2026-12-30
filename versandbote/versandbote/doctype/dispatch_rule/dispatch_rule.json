@@ -235,7 +235,8 @@
    "fieldtype": "Link",
    "label": "Print Format",
    "options": "Print Format",
-   "depends_on": "eval:doc.attachment_source==\"Print Format\""
+   "depends_on": "eval:doc.attachment_source==\"Print Format\"",
+   "description": "Empty: the default print format of the document type."
   },
   {
    "fieldname": "require_einvoice",

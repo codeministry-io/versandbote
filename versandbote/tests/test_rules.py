@@ -77,7 +77,6 @@ class RuleProblemsTest(TestCase):
 			({}, with_template(body="{% if %}"), "message_invalid"),
 			({"cc": "office"}, FACTS, "cc_invalid"),
 			({"attachment_field": "customer_name"}, FACTS, "attachment_field_invalid"),
-			({"attachment_source": rules.PRINT_FORMAT, "print_format": None}, FACTS, "print_format_missing"),
 		):
 			with self.subTest(code=code):
 				self.assertEqual(rules.problems(RULE | changes, facts), [code])

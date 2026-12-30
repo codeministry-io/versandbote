@@ -5,13 +5,18 @@ The texts are a starting point for the company to change; they name nothing of a
 The preset "invoice by e-mail on submit" sends a submitted Sales Invoice to its contact with exactly the PDF that was
 stored on it at submit, the hybrid PDF with the embedded e-invoice, in the field invoice_pdf, and fails the sending
 when that PDF carries no embedded e-invoice. Its text takes one of four wordings of payment (core/wording.py) and names
-the amount still outstanding."""
+the amount still outstanding.
+
+The preset "dunning by e-mail on request" sends a submitted Dunning to its contact with its print in the default print
+format of Dunning, or in the one the caller passes, when a person or the receivables app asks for it, never by itself
+on submit. Its text names the invoices, the amount and, where the receivables app stored one, the payment deadline."""
 
 from versandbote.core import rules
 
 INVOICE_EMAIL = "invoice_email"
-PRESETS = (INVOICE_EMAIL,)
-TITLES = {INVOICE_EMAIL: "Invoice by E-Mail on Submit"}
+DUNNING_EMAIL = "dunning_email"
+PRESETS = (INVOICE_EMAIL, DUNNING_EMAIL)
+TITLES = {INVOICE_EMAIL: "Invoice by E-Mail on Submit", DUNNING_EMAIL: "Dunning by E-Mail on Request"}
 LANGUAGES = ("de", "en")
 STORED_FIELD = "invoice_pdf"
 STORED_FIELD_LABEL = "Invoice PDF"
@@ -121,4 +126,80 @@ def invoice_email_rule(language: str, company: str, sender_account: str, bcc: st
 		"require_einvoice": 1,
 		"wait_hours": 4,
 		"use_in_email_dialog": 1,
+	}
+
+
+# The invoices of a Dunning, its amount and its deadline; both renderings know the values by name, and what only
+# Versandbote offers (formatted values) and only the receivables app stores (payment_deadline) is guarded, so that
+# Frappe's e-mail dialog and a site without that app render the text without it.
+_INVOICES = '{{ overdue_payments | map(attribute="sales_invoice") | unique | join(", ") }}'
+_DUNNING_AMOUNT = "{% if formatted is defined %}{{ formatted.grand_total }}{% else %}{{ grand_total }} {{ currency }}{% endif %}"
+_DEADLINE = (
+	"{% if formatted is defined %}{{ formatted.payment_deadline }}{% else %}{{ payment_deadline }}{% endif %}"
+)
+_HAS_DEADLINE = "{% if payment_deadline is defined and payment_deadline %}"
+
+DUNNING_TEXTS = {
+	"en": {
+		"title": "Dunning by E-Mail",
+		"subject": "Outstanding invoices: {{ name }}",
+		"message": (
+			"<p>Dear Sir or Madam,</p>\n"
+			f"<p>please find attached our letter {{{{ name }}}} about the invoices {_INVOICES}, "
+			f"which are still unpaid. The amount due is {_DUNNING_AMOUNT}.</p>\n"
+			f"{_HAS_DEADLINE}<p>Please pay it by {_DEADLINE}.</p>\n{{% endif %}}"
+			"<p>If you have paid in the meantime, please disregard this letter.</p>\n"
+			"<p>Kind regards</p>"
+		),
+	},
+	"de": {
+		"title": "Mahnung per E-Mail",
+		"subject": "Offene Rechnungen: {{ name }}",
+		"message": (
+			"<p>Sehr geehrte Damen und Herren,</p>\n"
+			f"<p>anbei erhalten Sie unser Schreiben {{{{ name }}}} zu den noch offenen Rechnungen {_INVOICES}. "
+			f"Der fällige Betrag beträgt {_DUNNING_AMOUNT}.</p>\n"
+			f"{_HAS_DEADLINE}<p>Bitte zahlen Sie ihn bis zum {_DEADLINE}.</p>\n{{% endif %}}"
+			"<p>Sollten Sie inzwischen gezahlt haben, betrachten Sie dieses Schreiben bitte als gegenstandslos.</p>\n"
+			"<p>Mit freundlichen Grüßen</p>"
+		),
+	},
+}
+
+
+def dunning_template_name(language: str) -> str:
+	return f"Versandbote: {DUNNING_TEXTS[language]['title']}"
+
+
+def dunning_email_template(language: str) -> dict:
+	"""The values of the e-mail template of the preset dunning by e-mail in a language, in HTML mode."""
+	texts = DUNNING_TEXTS[language]
+	return {
+		"doctype": "Email Template",
+		"name": dunning_template_name(language),
+		"reference_doctype": "Dunning",
+		"subject": texts["subject"],
+		"use_html": 1,
+		"response_html": texts["message"],
+	}
+
+
+def dunning_email_rule(language: str, company: str, sender_account: str, bcc: str) -> dict:
+	"""The values of the rule of the preset dunning by e-mail on request: sent only when asked, with the print of the
+	Dunning in the default print format of Dunning unless the caller passes another."""
+	texts = DUNNING_TEXTS[language]
+	return {
+		"doctype": "Dispatch Rule",
+		"title": f"{texts['title']} ({company})",
+		"preset": DUNNING_EMAIL,
+		"document_type": "Dunning",
+		"event": rules.MANUAL,
+		"company": company,
+		"include_returns": 0,
+		"channel": rules.EMAIL,
+		"recipient_source": rules.FROM_CONTACT,
+		"bcc": bcc or "",
+		"sender_account": sender_account,
+		"email_template": dunning_template_name(language),
+		"attachment_source": rules.PRINT_FORMAT,
 	}

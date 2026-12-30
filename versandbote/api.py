@@ -4,11 +4,16 @@ frappe.get_attr("versandbote.api.send") once "versandbote" is among the installe
 import frappe
 from frappe import _
 
-from versandbote import dispatching, messages
+from versandbote import __version__, dispatching, messages
 from versandbote.channels import contract, registry
+from versandbote.core import rules
 from versandbote.core import status as dispatch_status
 from versandbote.core.addresses import split
 from versandbote.dispatching import DISPATCH, RULE, refusal
+
+# The version of this interface (docs/en/interfaces.md); it changes only with an incompatible change.
+INTERFACE = 1
+DUNNING = "Dunning"
 
 
 def send(
@@ -38,10 +43,13 @@ def send(
 	if not ignore_permissions:
 		document.check_permission("email")
 	if rule is not None:
-		explicit = (recipients, cc, bcc, subject, message, attachments, print_format, sender_account, target)
-		if any(value is not None for value in explicit):
+		explicit = (recipients, cc, bcc, subject, message, attachments, sender_account, target)
+		found = frappe.get_doc(RULE, rule)
+		if any(value is not None for value in explicit) or (
+			print_format is not None and found.attachment_source != rules.PRINT_FORMAT
+		):
 			raise refusal("rule_with_arguments")
-		return _send_by_rule(document, frappe.get_doc(RULE, rule))
+		return _send_by_rule(document, found, print_format)
 	return _send_through_channel(
 		document,
 		registry.channel(channel),
@@ -55,16 +63,14 @@ def send(
 	)
 
 
-def _send_by_rule(document, rule):
-	if rule.document_type != document.doctype:
-		raise refusal("rule_other_doctype")
-	reason = dispatching.end_reason(document, rule)
+def _send_by_rule(document, rule, print_format: str | None = None):
+	reason = dispatching.upfront_problem(rule, document)
 	if reason:
 		raise refusal(reason)
 	found = dispatching.existing(rule.name, document)
 	if found:
 		return frappe.get_doc(DISPATCH, found)
-	dispatch = dispatching.record_for_rule(rule, document)
+	dispatch = dispatching.record_for_rule(rule, document, print_format)
 	if dispatch is None:
 		found = dispatching.existing(rule.name, document)
 		if not found:
@@ -207,3 +213,56 @@ def target_endpoint(name: str) -> dict:
 		"scope": target.scope or None,
 		"secret": target.get_password("secret", raise_exception=False) or None,
 	}
+
+
+def check_rule(
+	rule: str, doctype: str, name: str | None = None, *, ignore_permissions: bool = False
+) -> str | None:
+	"""The refusal code a sending by the rule would meet, for a document type or, with a name, for that document;
+	None when nothing stands in its way. Makes and sends nothing, and raises for none of its inputs."""
+	if not rule or not frappe.db.exists(RULE, rule):
+		return "rule_unknown"
+	if not doctype or not frappe.db.exists("DocType", doctype):
+		return "document_unknown"
+	found = frappe.get_doc(RULE, rule)
+	document = None
+	if name is not None:
+		if not frappe.db.exists(doctype, name):
+			return "document_unknown"
+		if not ignore_permissions and not frappe.has_permission(doctype, "email", name):
+			return "not_permitted"
+		document = frappe.get_doc(doctype, name)
+	return dispatching.rule_problem(found, doctype, document)
+
+
+def describe() -> dict:
+	"""The app, its version, the version of this interface and the functions it offers, so that a caller checks
+	instead of probing signatures."""
+	return {
+		"app": "versandbote",
+		"version": __version__,
+		"interface": INTERFACE,
+		"functions": list(FUNCTIONS),
+	}
+
+
+def dunning_rules(dunning_type: str | None = None) -> list[str]:
+	"""The names of the enabled rules for Dunning, for the hook forderungsbote_dispatch_rules. With a Dunning Type,
+	only the rules that can hold for a Dunning of it: those without a company or of its company. A condition is judged
+	per Dunning (check_rule with its name), so a rule with a condition stays in the list."""
+	filters = {"document_type": DUNNING, "disabled": 0}
+	found = frappe.get_all(RULE, filters=filters, fields=["name", "company"], order_by="name asc")
+	company = frappe.db.get_value("Dunning Type", dunning_type, "company") if dunning_type else None
+	return [row.name for row in found if not company or not row.company or row.company == company]
+
+
+FUNCTIONS = (
+	"send",
+	"retry",
+	"send_again",
+	"check_rule",
+	"describe",
+	"dunning_rules",
+	"target_endpoint",
+	"mask",
+)

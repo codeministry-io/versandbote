@@ -26,7 +26,7 @@ A **Dispatch Rule** (German: Versandregel) says which documents of a type are se
 | Condition | for experts, written only by a System Manager: a Python expression on a read-only copy of the values of the document, such as `doc.grand_total > 0`; empty: every document |
 | Channel | how the document is sent; today the built-in channel E-Mail |
 | Dispatch Target | the endpoint of a channel that sends to one ([Dispatch targets](#dispatch-targets)) |
-| Recipients From | **Contact of the Document** (for e-mail: its contact e-mail, else the e-mail of its contact person), **Document Field** (a text field of the document, chosen from a list) or **Fixed Addresses** |
+| Recipients From | **Contact of the Document** (for e-mail: its contact e-mail, else the e-mail of its contact person; for a Dunning the other way round, see [the preset](#the-preset-dunning-by-e-mail-on-request)), **Document Field** (a text field of the document, chosen from a list) or **Fixed Addresses** |
 | CC, BCC | addresses that get a copy or a blind copy |
 | Sender Account | the outgoing e-mail account that sends |
 | Sender Name | the name the recipient sees as the sender; empty: the name of the e-mail account |
@@ -34,9 +34,9 @@ A **Dispatch Rule** (German: Versandregel) says which documents of a type are se
 | The Stored PDF Must Contain an E-Invoice | the sending fails when the stored PDF carries no embedded e-invoice ([The stored file](#the-stored-file)) |
 | Wait for the Stored File (Hours) | how long a sending waits for its stored file before it fails; default 4 |
 | Send the Stored File from the E-Mail Dialog | the e-mail dialog of a submitted document this rule holds for sends the stored file instead of a new print ([The e-mail dialog](#the-e-mail-dialog)) |
-| Attachment | **Stored File from Field**: the file stored in an attach field of the document, chosen from a list, never a new print; **All Stored Attachments**: every file attached to the document; **Print Format**: a PDF of the document in a print format; **None** |
+| Attachment | **Stored File from Field**: the file stored in an attach field of the document, chosen from a list, never a new print; **All Stored Attachments**: every file attached to the document; **Print Format**: a PDF of the document in a print format, without one the default print format of the document type; **None** |
 
-Several rules may send the same document type on the same event; saving a rule warns when another enabled rule of the same type and event can send the same document. Saving refuses a rule that could not send: the event Submit on a DocType that cannot be submitted, a condition that is no Python expression, a channel no app offers, a recipient field that holds no text, an address that is no e-mail address, an e-mail rule without account or e-mail template, a template not in HTML mode or meant for another document type, a subject or text that is no valid template, an attachment field that is no attach field, or a print format missing.
+Several rules may send the same document type on the same event; saving a rule warns when another enabled rule of the same type and event can send the same document. Saving refuses a rule that could not send: the event Submit on a DocType that cannot be submitted, a condition that is no Python expression, a channel no app offers, a recipient field that holds no text, an address that is no e-mail address, an e-mail rule without account or e-mail template, a template not in HTML mode or meant for another document type, a subject or text that is no valid template, or an attachment field that is no attach field.
 
 ## The texts
 
@@ -98,6 +98,16 @@ A failed sending never fails the submit; the Dispatch is recorded as Failed with
 - the rule: Sales Invoice, event Submit, the company, returns not sent, recipients from the contact of the invoice, the template, the stored file from the field Invoice PDF, which must contain an e-invoice, and Send the Stored File from the E-Mail Dialog.
 
 Loading again changes nothing that exists, also not what a person changed since. The app that stores the hybrid PDF with the embedded e-invoice in the field is the site's choice: with PDF on Submit, a row for Sales Invoice with the field `invoice_pdf` in its settings does it; the preset says when such a row is missing, or when no such app is installed.
+
+## The preset dunning by e-mail on request
+
+**Load Preset** also offers "Dunning by E-Mail on Request", in German or English, for a company. It makes the e-mail template "Versandbote: Mahnung per E-Mail" or "Versandbote: Dunning by E-Mail" in HTML mode for Dunning, only when it does not exist and never overwritten, and the rule: Dunning, event Manual, the company, recipients from the contact of the Dunning, the template, and the print of the Dunning as attachment in the default print format of Dunning. Loading again changes nothing that exists.
+
+The rule never sends by itself on submit. A Dunning goes out when a person chooses the rule under **Send by Rule** on its form, or when the receivables app Forderungsbote sends it for a level whose action names the rule; the level's print format, where its action names one, replaces the default print format for that Dunning ([Interfaces](interfaces.md#dunning-letters-for-forderungsbote)). A Dunning is sent once per rule; the form of the Dunning shows the dispatch.
+
+The text names the invoices of the Dunning, its amount and, where Forderungsbote stored one on the Dunning, the payment deadline; on a site without Forderungsbote, or for a Dunning without a deadline, the sentence about the deadline is left out.
+
+ERPNext copies the contact e-mail of the invoice into a Dunning made from it, but sets the Dunning's contact person anew to the customer's primary contact whenever the Dunning is saved; the letter addresses that person. For a Dunning the e-mail channel therefore takes the e-mail of the contact person first and the copied contact e-mail only when the Dunning has no contact person or that person no e-mail.
 
 ## The e-mail dialog
 

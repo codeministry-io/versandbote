@@ -96,13 +96,34 @@ class EmailChannel:
 
 	def contact(self, document) -> list[str]:
 		"""The contact e-mail of the document, as ERPNext fills it from its contact person, or else the e-mail of
-		that contact person, both at the time of the sending."""
-		if document.meta.has_field("contact_email") and document.get("contact_email"):
-			return list(split(document.get("contact_email")))
-		if document.meta.has_field("contact_person") and document.get("contact_person"):
-			email = frappe.db.get_value("Contact", document.get("contact_person"), "email_id")
-			return [email] if email else []
+		that contact person, both at the time of the sending. A Dunning reads its contact person first: ERPNext copies
+		the contact e-mail of the invoice into it, but sets its contact person anew to the customer's primary contact on
+		every save, and that person is the one its letter addresses."""
+		order = (
+			CONTACT_PERSON_FIRST if document.doctype in CONTACT_PERSON_FIRST_TYPES else CONTACT_EMAIL_FIRST
+		)
+		for source in order:
+			found = source(document)
+			if found:
+				return found
 		return []
 
+
+def _contact_email(document) -> list[str]:
+	if document.meta.has_field("contact_email") and document.get("contact_email"):
+		return list(split(document.get("contact_email")))
+	return []
+
+
+def _contact_person(document) -> list[str]:
+	if document.meta.has_field("contact_person") and document.get("contact_person"):
+		email = frappe.db.get_value("Contact", document.get("contact_person"), "email_id")
+		return [email] if email else []
+	return []
+
+
+CONTACT_EMAIL_FIRST = (_contact_email, _contact_person)
+CONTACT_PERSON_FIRST = (_contact_person, _contact_email)
+CONTACT_PERSON_FIRST_TYPES = frozenset({"Dunning"})
 
 CHANNEL = EmailChannel()
