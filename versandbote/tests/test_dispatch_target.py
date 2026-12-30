@@ -220,11 +220,10 @@ class ChannelWithTargetTest(IntegrationTestCase):
 			dispatching._each_on_its_own([dispatch.name], failing_step)
 		(logged,) = frappe.get_all(
 			"Error Log",
-			filters={"reference_name": dispatch.name},
-			fields=["error"],
-			order_by="creation desc",
-			limit=1,
+			filters={"method": "Versandbote", "reference_name": dispatch.name},
+			fields=["name", "error"],
 		)
+		frappe.delete_doc("Error Log", logged.name, ignore_permissions=True, force=True)
 		self.assertIn("stopped with ****", logged.error)
 		self.assertNotIn(ISSUED_VALUE, logged.error)
 		api.mask(ISSUED_VALUE)
