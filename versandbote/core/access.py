@@ -1,7 +1,8 @@
 """Whether a person reads every document of a type, without Frappe: the list of dispatches shows only the dispatches of
 such types, because their condition cannot carry the restrictions of each document. A person reads a type without
-restriction when a role gives read without the condition of being the owner, no user permission of the person applies
-to the type, and no condition of another app narrows the list of the type."""
+restriction when a role gives read (select, which only offers names in link fields, is not enough) without the
+condition of being the owner, no user permission of the person applies
+to the type, and no condition of another app or of a server script narrows the list of the type."""
 
 from collections.abc import Collection, Mapping
 
@@ -11,7 +12,7 @@ def owner_only(role_permissions: Mapping) -> bool:
 	if not role_permissions.get("has_if_owner_enabled"):
 		return False
 	if_owner = role_permissions.get("if_owner") or {}
-	return not any(role_permissions.get(kind) and kind not in if_owner for kind in ("select", "read"))
+	return "read" in if_owner
 
 
 def user_permission_applies(doctype: str, linked: Collection[str], user_permissions: Mapping) -> bool:
@@ -34,7 +35,7 @@ def unrestricted(
 	user_permissions: Mapping,
 	narrowed: bool,
 ) -> bool:
-	if not (role_permissions.get("read") or role_permissions.get("select")):
+	if not role_permissions.get("read"):
 		return False
 	if owner_only(role_permissions):
 		return False

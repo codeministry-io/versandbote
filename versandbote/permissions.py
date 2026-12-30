@@ -3,7 +3,7 @@ recipients and the whole text of a sending, so it is no more open than its docum
 
 Opening a dispatch checks its document with all of Frappe's rules. The list, the link search, the API of lists and
 the child tables of a dispatch show only the dispatches of document types the person reads without restriction
-(core/access.py): a type under a user permission of the person, read only as owner, or narrowed by another app is left
+(core/access.py): a type under a user permission of the person, read only as owner, or narrowed by another app or a server script is left
 out of the list, and its dispatches stay reachable through their documents."""
 
 import frappe
@@ -22,7 +22,12 @@ def has_dispatch_permission(doc, ptype=None, user=None, debug=False):
 
 
 def narrowed(doctype: str, user: str) -> bool:
-	"""Whether a hook of an app narrows the list of a type for the person."""
+	"""Whether a hook of an app, or a server script of the type Permission Query, narrows the list of a type for the
+	person; such a script counts whatever condition it returns."""
+	from frappe.core.doctype.server_script.server_script_utils import get_server_script_map
+
+	if get_server_script_map().get("permission_query", {}).get(doctype):
+		return True
 	hooks = frappe.get_hooks("permission_query_conditions", {})
 	methods = hooks.get(doctype, []) + hooks.get("*", [])
 	# The methods are the hooks the installed apps declare, called as Frappe's own list query calls them.

@@ -1,4 +1,4 @@
-<!-- translated from docs/en/sending.md sha256 97800c4ee4c611ae2d5f4bf987b3fff08e53aca81a46b314f7ef81e7ba3195cd -->
+<!-- translated from docs/en/sending.md sha256 94e915d69225cc31094b4f6ddac21127effa2f85c73e41d32d6547d9cf908009 -->
 # Versand
 
 [English](../en/sending.md)
@@ -8,7 +8,7 @@ Diese Seite beschreibt, wie Versandbote ein Dokument versendet: die Regeln, die 
 ## Rollen
 
 - **Versandbote Manager** und **System Manager** pflegen die Regeln. Nur ein System Manager schreibt die Bedingung einer Regel. Die Texte sind die eigenen E-Mail-Vorlagen von ERPNext, die Frappe einen System Manager schreiben lässt; ein Administrator, der den Versandbote Manager sie bearbeiten lassen will, gibt der Rolle im Rollenberechtigungs-Manager Lesen, Schreiben und Anlegen auf Email Template. Versandbote ändert die Berechtigungen von Email Template selbst nicht.
-- Ein **Versand** steht jedem offen, der das Dokument lesen darf, das er festhält, und sonst niemandem. Das Öffnen eines Versands prüft das Dokument selbst mit allen Regeln von Frappe. Die Liste, die Suche nach Verweisen, die Listen-API und die Tabellen der Empfänger und Anhänge zeigen nur die Versände der Dokumenttypen, die eine Person ohne Einschränkung liest; einen Typ, den die Person nur unter einer Benutzerberechtigung (etwa für ein Unternehmen), nur als Besitzer eines Dokuments oder unter einer Bedingung einer anderen App liest, lässt die Liste aus, und seine Versände bleiben über ihre Dokumente erreichbar.
+- Ein **Versand** steht jedem offen, der das Dokument lesen darf, das er festhält, und sonst niemandem. Das Öffnen eines Versands prüft das Dokument selbst mit allen Regeln von Frappe. Die Liste, die Suche nach Verweisen, die Listen-API und die Tabellen der Empfänger und Anhänge zeigen nur die Versände der Dokumenttypen, die eine Person ohne Einschränkung liest; einen Typ, den die Person nur in Verweisfeldern auswählen darf oder nur unter einer Benutzerberechtigung (etwa für ein Unternehmen), nur als Besitzer eines Dokuments oder unter einer Bedingung einer anderen App oder eines Server-Skripts vom Typ Permission Query liest, lässt die Liste aus, und seine Versände bleiben über ihre Dokumente erreichbar.
 - **Erneut senden**, eines fehlgeschlagenen Versands oder auf Anfrage, ist einem Versandbote Manager oder System Manager vorbehalten, der das Dokument per E-Mail senden darf. Eine andere App ruft die Funktionen der [Schnittstellen](interfaces.md) auf, die das Recht prüfen, das Dokument per E-Mail zu senden.
 - Niemand schreibt oder löscht einen Versand; nur Versandbote schreibt ihn.
 
