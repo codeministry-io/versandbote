@@ -6,7 +6,7 @@ import hashlib
 from typing import ClassVar
 from unittest import TestCase
 
-from versandbote.core import fingerprint, status, texts
+from versandbote.core import access, fingerprint, status, texts
 from versandbote.core.addresses import invalid_emails, lines, split
 
 
@@ -141,6 +141,19 @@ class TextsTest(TestCase):
 		self.assertIn(raised.exception.code, {"text_unsafe", "text_undefined"})
 		self.assertEqual(texts.render("{{ doc['items'][0].qty }}", self.CONTEXT, html=True), "1")
 
+	def test_an_empty_value_stops_the_sending_unless_the_template_handles_it(self):
+		context = {"doc": texts.frozen({"contact_display": None})}
+		with self.assertRaises(texts.TextError) as raised:
+			texts.render("<p>Dear {{ doc.contact_display }},</p>", context, html=True)
+		self.assertEqual(raised.exception.code, "text_empty")
+		self.assertEqual(
+			texts.render(
+				"<p>Dear {{ doc.contact_display | default('Sir or Madam', true) }},</p>", context, html=True
+			),
+			"<p>Dear Sir or Madam,</p>",
+		)
+		self.assertEqual(texts.render("{% if doc.contact_display %}x{% endif %}y", context, html=False), "y")
+
 	def test_a_template_that_cannot_be_parsed(self):
 		self.assertEqual(texts.problem("{% if %}"), "text_syntax")
 		self.assertIsNone(texts.problem(None))
@@ -149,3 +162,42 @@ class TextsTest(TestCase):
 			texts.render("{% if %}", self.CONTEXT, html=True)
 		self.assertEqual(raised.exception.code, "text_syntax")
 		self.assertEqual(str(texts.TextError("text_syntax")), "text_syntax")
+
+
+class AccessTest(TestCase):
+	READ: ClassVar[dict] = {"read": 1}
+
+	def test_a_type_read_by_a_role_without_restriction(self):
+		self.assertTrue(access.unrestricted("Sales Invoice", self.READ, {"Company"}, {}, False))
+		self.assertTrue(access.unrestricted("Sales Invoice", {"select": 1}, set(), {}, False))
+
+	def test_no_read_owner_only_a_user_permission_or_a_narrowing_condition_restricts(self):
+		self.assertFalse(access.unrestricted("Sales Invoice", {}, set(), {}, False))
+		owner = {"read": 1, "has_if_owner_enabled": True, "if_owner": {"read": 1}}
+		self.assertFalse(access.unrestricted("Sales Invoice", owner, set(), {}, False))
+		self.assertFalse(
+			access.unrestricted("Sales Invoice", self.READ, {"Company"}, {"Company": [{"doc": "A"}]}, False)
+		)
+		self.assertFalse(
+			access.unrestricted("Sales Invoice", self.READ, set(), {"Sales Invoice": [{"doc": "X"}]}, False)
+		)
+		self.assertFalse(access.unrestricted("Sales Invoice", self.READ, set(), {}, True))
+
+	def test_a_user_permission_for_other_types_or_on_an_unlinked_type_does_not_restrict(self):
+		only_orders = {"Company": [{"doc": "A", "applicable_for": "Sales Order"}]}
+		self.assertTrue(access.unrestricted("Sales Invoice", self.READ, {"Company"}, only_orders, False))
+		self.assertTrue(
+			access.unrestricted("Sales Invoice", self.READ, {"Customer"}, {"Company": [{"doc": "A"}]}, False)
+		)
+		for_invoices = {"Company": [{"doc": "A", "applicable_for": "Sales Invoice"}]}
+		self.assertFalse(access.unrestricted("Sales Invoice", self.READ, {"Company"}, for_invoices, False))
+
+	def test_owner_only_needs_both_kinds_of_reading_under_the_owner_condition(self):
+		self.assertFalse(access.owner_only({"read": 1}))
+		self.assertFalse(access.owner_only({"read": 1, "has_if_owner_enabled": True}))
+		self.assertFalse(
+			access.owner_only({"read": 1, "select": 1, "has_if_owner_enabled": True, "if_owner": {"read": 1}})
+		)
+		self.assertTrue(
+			access.owner_only({"read": 1, "has_if_owner_enabled": True, "if_owner": {"read": 1, "select": 1}})
+		)

@@ -63,7 +63,12 @@ class AnswerTest(TestCase):
 				"reference_name": "q1",
 				"sender_account": None,
 				"communication": None,
+				"recipients": {},
 			},
+		)
+		self.assertEqual(
+			check_sent({"status": "Queued", "recipients": {"Office@example.com": "Failed"}})["recipients"],
+			{"office@example.com": "Failed"},
 		)
 		self.assertEqual(
 			check_sent(
@@ -86,6 +91,7 @@ class AnswerTest(TestCase):
 			{"status": "Queued", "reference_type": "Email Queue"},
 			{"status": "Queued", "reference_type": "", "reference_name": "q1"},
 			{"status": "Queued", "communication": ""},
+			{"status": "Queued", "recipients": {"a@example.com": "Gone"}},
 			{"status": "Queued", "reference_type": 1, "reference_name": "q1"},
 			{"status": "Queued", "sender_account": 7},
 			{"status": "Queued", "communication": ""},

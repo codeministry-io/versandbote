@@ -10,6 +10,7 @@ and shows that the job reaches the queue only with the commit. Every name, addre
 are fixed."""
 
 import email
+import os
 from unittest import mock
 
 import frappe
@@ -184,11 +185,21 @@ class SubmitTest(DispatchTestCase):
 		again = api.retry(failed.name)
 		self.assertEqual((again.name, again.status, again.error), (failed.name, "Queued", None))
 		self.assertEqual([attempt.status for attempt in again.attempts], ["Failed", "Queued"])
+		first, second = again.attempts
+		self.assertEqual((first.subject, first.recipients.splitlines()[0]), (again.subject, f"To: {CONTACT}"))
+		self.assertEqual(first.attachments, second.attachments)
 		self.assertEqual(len(api.retry(failed.name).attempts), 2)
 		dispatching.record_event(document, "Submit")
 		dispatching.process(failed.name)
 		self.assertEqual(len(dispatches_of(document)), 1)
 		self.assertEqual(frappe.db.count("Email Queue", {"reference_name": document.name}), 1)
+
+	def test_the_submit_takes_no_lock_on_the_rule(self):
+		rule()
+		with mock.patch.object(dispatching, "lock_rule") as lock:
+			document = invoice()
+		self.assertEqual(len(dispatches_of(document)), 1)
+		lock.assert_not_called()
 
 	def test_a_job_that_runs_twice_and_a_second_submit_event_send_nothing_twice(self):
 		sending = rule()
@@ -368,6 +379,27 @@ class FollowTest(DispatchTestCase):
 		second = frappe.get_doc("Email Queue", dispatch.attempts[-1].reference_name)
 		self.assertEqual([row.recipient for row in second.recipients], ["office@example.com"])
 
+	def test_an_unsubscribed_recipient_fails_the_dispatch_and_is_never_reported_sent(self):
+		frappe.get_doc(
+			{"doctype": "Email Unsubscribe", "email": "office@example.com", "global_unsubscribe": 1}
+		).insert(ignore_permissions=True)
+		dispatch = self.queued(cc="office@example.com", bcc="")
+		self.assertEqual(
+			{row.address: row.status for row in dispatch.recipients},
+			{CONTACT: "Queued", "office@example.com": "Failed"},
+		)
+		queue = frappe.get_doc("Email Queue", dispatch.attempts[-1].reference_name)
+		self.assertEqual([row.recipient for row in queue.recipients], [CONTACT])
+		frappe.db.set_value("Email Queue", queue.name, "status", "Sent")
+		dispatching.follow(dispatch.name)
+		dispatch.reload()
+		self.assertEqual(dispatch.status, "Failed")
+		self.assertIn("unsubscribed", dispatch.error)
+		self.assertEqual(
+			{row.address: row.status for row in dispatch.recipients},
+			{CONTACT: "Sent", "office@example.com": "Failed"},
+		)
+
 	def test_a_queue_entry_that_vanished_makes_the_dispatch_unknown_and_not_sent_again(self):
 		dispatch = self.queued()
 		frappe.db.delete("Email Queue", dispatch.attempts[-1].reference_name)
@@ -471,6 +503,22 @@ class TextsTest(DispatchTestCase):
 		)
 		self.assertEqual(queue_of(dispatch).reference_name, document.name)
 
+	def test_an_empty_value_fails_the_dispatch_unless_the_text_gives_a_default(self):
+		empty = rule(event="Manual", message="<p>Dear {{ doc.contact_display }},</p>")
+		document = invoice()
+		store_pdf(document)
+		failed = api.send("Sales Invoice", document.name, rule=empty.name)
+		self.assertEqual(failed.status, "Failed")
+		self.assertIn("empty", failed.error)
+		handled = rule(
+			title="Handled",
+			event="Manual",
+			message="<p>Dear {{ doc.contact_display | default('Sir or Madam', true) }},</p>",
+		)
+		self.assertEqual(
+			api.send("Sales Invoice", document.name, rule=handled.name).message, "<p>Dear Sir or Madam,</p>"
+		)
+
 	def test_a_value_the_document_does_not_have_fails_the_dispatch(self):
 		sending = rule(event="Manual", message="<p>{{ doc.no_such_field }}</p>")
 		document = invoice()
@@ -562,6 +610,30 @@ class DispatchRecordTest(DispatchTestCase):
 			dispatch.save(ignore_permissions=True)
 		with self.assertRaises(frappe.PermissionError):
 			frappe.delete_doc("Dispatch", dispatch.name, ignore_permissions=True)
+
+	def test_a_dry_run_of_the_removal_deletes_nothing(self):
+		document = invoice()
+		dispatch = api.send(
+			"Sales Invoice", document.name, channel="email", subject="x", message="", sender_account=ACCOUNT
+		)
+		kept = frappe.get_doc(
+			{
+				"doctype": "File",
+				"file_name": "kept.pdf",
+				"content": minimal_pdf("Kept"),
+				"is_private": 1,
+				"attached_to_doctype": "Dispatch",
+				"attached_to_name": dispatch.name,
+			}
+		).insert(ignore_permissions=True)
+		path = kept.get_full_path()
+		with mock.patch.dict(frappe.conf, {install.REMOVE_DISPATCHES: 1}):
+			install.before_uninstall()
+		self.assertFalse(frappe.db.exists("File", kept.name))
+		frappe.db.rollback()
+		self.assertTrue(frappe.db.exists("File", kept.name))
+		self.assertTrue(os.path.exists(path))
+		os.remove(path)
 
 	def test_removing_the_app_is_refused_while_dispatches_exist(self):
 		document = invoice()
