@@ -46,11 +46,13 @@ Versandbote imports no other app of the family, and no app of the family imports
 
 ## Check a rule before sending
 
-`versandbote.api.check_rule(rule, doctype, name=None, *, ignore_permissions=False)` returns the refusal code a sending by the rule would meet, or `None` when nothing stands in its way; it makes, records and sends nothing. Without `name` it checks the rule for the DocType; with `name` also for that document. It runs the functions `send` runs before it makes a Dispatch and, as far as they only read, those of the hand-over: the stored file is checked as the sending checks it. It never raises for a rule or document it cannot judge; it answers with a code. With `name` it needs the right `email` on the document, as `send` does, unless `ignore_permissions=True`. State: available since 0.1.0.
+`versandbote.api.check_rule(rule, doctype, name=None, *, ignore_permissions=False)` returns the refusal code a sending by the rule would meet, or `None` when nothing stands in its way; it makes, records and sends nothing. Without `name` it checks the rule for the DocType; with `name` also for that document. It runs the functions `send` runs before it makes a Dispatch and, as far as they only read, those of the hand-over: the stored file is checked as the sending checks it. It never raises for a rule or document it cannot judge; it answers with a code. With `name` it asks for the right `email` on the document, as `send` does, unless `ignore_permissions=True`, and answers `not_permitted` without it; no exception is part of its contract. State: available since 0.1.0.
 
 | Code | Meaning | Checked |
 |---|---|---|
 | `rule_unknown` | there is no Dispatch Rule of that name, for example one deleted while another app still names it | always |
+| `document_unknown` | the DocType does not exist, or, with `name`, there is no document of that name in it, for example one deleted in the meantime | always |
+| `not_permitted` | the person may not e-mail the document, without `ignore_permissions=True` | with `name` |
 | `rule_disabled` | the rule is disabled | always |
 | `rule_other_doctype` | the rule is for another DocType | always |
 | `template_not_html` | the rule's e-mail template is not in HTML mode | always |

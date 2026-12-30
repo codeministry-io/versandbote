@@ -1,4 +1,4 @@
-<!-- translated from docs/en/interfaces.md sha256 feebeb94612d1f1d208541a419911a5bdb6a06904c633b8f70634f2370dee665 -->
+<!-- translated from docs/en/interfaces.md sha256 8060d6128d99b31f7025cbb18158618bcdcd29a963e251fe95a9d38091e67a55 -->
 # Schnittstellen
 
 [English](../en/interfaces.md)
@@ -47,11 +47,13 @@ Versandbote importiert keine andere App der Familie, und keine App der Familie i
 
 ## Eine Regel vor dem Versand prüfen
 
-`versandbote.api.check_rule(rule, doctype, name=None, *, ignore_permissions=False)` gibt den Ablehnungscode zurück, auf den ein Versand nach der Regel träfe, oder `None`, wenn nichts entgegensteht; es legt nichts an, hält nichts fest und versendet nichts. Ohne `name` prüft es die Regel für den DocType, mit `name` auch für dieses Dokument. Es führt die Funktionen aus, die `send` ausführt, bevor es einen Versand anlegt, und, soweit sie nur lesen, die der Übergabe: Die gespeicherte Datei wird geprüft, wie der Versand sie prüft. Es löst für eine Regel oder ein Dokument, das es nicht beurteilen kann, nie aus; es antwortet mit einem Code. Mit `name` braucht es wie `send` das Recht `email` am Dokument, außer mit `ignore_permissions=True`. Stand: verfügbar seit 0.1.0.
+`versandbote.api.check_rule(rule, doctype, name=None, *, ignore_permissions=False)` gibt den Ablehnungscode zurück, auf den ein Versand nach der Regel träfe, oder `None`, wenn nichts entgegensteht; es legt nichts an, hält nichts fest und versendet nichts. Ohne `name` prüft es die Regel für den DocType, mit `name` auch für dieses Dokument. Es führt die Funktionen aus, die `send` ausführt, bevor es einen Versand anlegt, und, soweit sie nur lesen, die der Übergabe: Die gespeicherte Datei wird geprüft, wie der Versand sie prüft. Es löst für eine Regel oder ein Dokument, das es nicht beurteilen kann, nie aus; es antwortet mit einem Code. Mit `name` fragt es wie `send` nach dem Recht `email` am Dokument, außer mit `ignore_permissions=True`, und antwortet ohne es `not_permitted`; keine Ausnahme gehört zu seinem Vertrag. Stand: verfügbar seit 0.1.0.
 
 | Code | Bedeutung | Geprüft |
 |---|---|---|
 | `rule_unknown` | es gibt keine Versandregel dieses Namens, etwa eine gelöschte, die eine andere App noch nennt | immer |
+| `document_unknown` | den DocType gibt es nicht oder, mit `name`, kein Dokument dieses Namens darin, etwa ein inzwischen gelöschtes | immer |
+| `not_permitted` | die Person darf das Dokument nicht per E-Mail senden, ohne `ignore_permissions=True` | mit `name` |
 | `rule_disabled` | die Regel ist deaktiviert | immer |
 | `rule_other_doctype` | die Regel gehört zu einem anderen DocType | immer |
 | `template_not_html` | die E-Mail-Vorlage der Regel ist nicht im HTML-Modus | immer |

@@ -253,6 +253,8 @@ Empty: the default print format of the document type.,Leer: das Standard-Druckfo
 There is no such dispatch rule.,Diese Versandregel gibt es nicht.
 The condition of the rule cannot be evaluated for this document.,Die Bedingung der Regel lässt sich für dieses Dokument nicht auswerten.
 No installed app offers the channel of the rule.,Keine installierte App bietet den Kanal der Regel an.
+There is no such document type or document.,Diesen Dokumenttyp oder dieses Dokument gibt es nicht.
+You may not send this document by e-mail.,Sie dürfen dieses Dokument nicht per E-Mail senden.
 Document Type,Dokumenttyp,Dispatch
 Document,Dokument,Dispatch
 Dispatch Rule,Versandregel,Dispatch

@@ -219,15 +219,19 @@ def check_rule(
 	rule: str, doctype: str, name: str | None = None, *, ignore_permissions: bool = False
 ) -> str | None:
 	"""The refusal code a sending by the rule would meet, for a document type or, with a name, for that document;
-	None when nothing stands in its way. Makes and sends nothing."""
+	None when nothing stands in its way. Makes and sends nothing, and raises for none of its inputs."""
 	if not rule or not frappe.db.exists(RULE, rule):
 		return "rule_unknown"
+	if not doctype or not frappe.db.exists("DocType", doctype):
+		return "document_unknown"
 	found = frappe.get_doc(RULE, rule)
 	document = None
 	if name is not None:
+		if not frappe.db.exists(doctype, name):
+			return "document_unknown"
+		if not ignore_permissions and not frappe.has_permission(doctype, "email", name):
+			return "not_permitted"
 		document = frappe.get_doc(doctype, name)
-		if not ignore_permissions:
-			document.check_permission("email")
 	return dispatching.rule_problem(found, doctype, document)
 
 

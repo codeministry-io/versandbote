@@ -61,6 +61,8 @@ SEND_PROBLEMS = {
 	"nothing_queued": "The e-mail queue took no message, for example because every recipient unsubscribed.",
 	"stored_file_missing": "The stored file is not attached yet.",
 	"rule_unknown": "There is no such dispatch rule.",
+	"document_unknown": "There is no such document type or document.",
+	"not_permitted": "You may not send this document by e-mail.",
 	"condition_error": "The condition of the rule cannot be evaluated for this document.",
 	"channel_unknown": "No installed app offers the channel of the rule.",
 	"reason_missing": "Say why the document is sent again.",
