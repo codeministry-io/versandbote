@@ -245,12 +245,12 @@ class DunningTest(IntegrationTestCase):
 				helpers.STAND_IN_MARK
 			)
 		)
-		leftover = frappe.db.get_value("Custom Field", "Sales Invoice-sepa_mandate", "creation")
+		frappe.db.set_value("Custom Field", "Sales Invoice-sepa_mandate", "label", "Left Behind")
 		with mock.patch.dict(helpers.MADE_STAND_INS, clear=True):
 			helpers.make_stand_ins()
 			self.assertIn(("Sales Invoice", "sepa_mandate"), helpers.MADE_STAND_INS)
-		self.assertNotEqual(
-			frappe.db.get_value("Custom Field", "Sales Invoice-sepa_mandate", "creation"), leftover
+		self.assertEqual(
+			frappe.db.get_value("Custom Field", "Sales Invoice-sepa_mandate", "label"), "SEPA Mandate"
 		)
 
 	def test_a_broken_channel_of_another_app_does_not_stop_the_desk(self):
