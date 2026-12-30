@@ -83,9 +83,8 @@
   },
   {
    "fieldname": "print_format",
-   "fieldtype": "Link",
+   "fieldtype": "Data",
    "label": "Print Format",
-   "options": "Print Format",
    "description": "The print format the caller chose for this dispatch in place of the rule's.",
    "read_only": 1
   },
