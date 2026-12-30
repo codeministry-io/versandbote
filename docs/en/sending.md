@@ -31,7 +31,7 @@ A **Dispatch Rule** (German: Versandregel) says which documents of a type are se
 | Sender Account | the outgoing e-mail account that sends |
 | Sender Name | the name the recipient sees as the sender; empty: the name of the e-mail account |
 | E-Mail Template | subject and text of the e-mail, from an e-mail template in HTML mode ([The texts](#the-texts)) |
-| E-Mail Templates by Language | a template per language: the field Language of the document chooses the row, the template above applies to every other document; each template is checked like the one above, and the dispatch keeps the name of the one it used |
+| E-Mail Templates by Language | a template per language: the field Language of the document chooses the row, a regional variant such as `de-DE` falling back to its base language `de`, the template above applies to every other document; each template is checked like the one above, and the dispatch keeps the name of the one it used |
 | The Stored PDF Must Contain an E-Invoice | the sending fails when the stored PDF carries no embedded e-invoice ([The stored file](#the-stored-file)) |
 | Wait for the Stored File (Hours) | how long a sending waits for its stored file before it fails; default 4 |
 | Send the Stored File from the E-Mail Dialog | the e-mail dialog of a submitted document this rule holds for sends the stored file instead of a new print ([The e-mail dialog](#the-e-mail-dialog)) |
@@ -40,13 +40,13 @@ A **Dispatch Rule** (German: Versandregel) says which documents of a type are se
 
 Several rules may send the same document type on the same event; saving a rule warns when another enabled rule of the same type and event can send the same document. Saving refuses a rule that could not send: the event Submit on a DocType that cannot be submitted, a condition that is no Python expression, a channel no app offers, a recipient field that holds no text, an address that is no e-mail address, an e-mail rule without account or e-mail template, a template not in HTML mode or meant for another document type, a subject or text that is no valid template, or an attachment field that is no attach field.
 
-A document type whose sending another app decides, such as Dunning when the receivables app Forderungsbote decides per level whether a letter goes out automatically or only after a confirmation, needs rules with the event Manual. A rule with the event Submit sends every document of the type when it is submitted, whatever the other app decides; such apps are therefore offered only rules on request, and `check_rule` refuses a rule that sends by itself ([Interfaces](interfaces.md#check-a-rule-before-sending)).
+A document type whose sending another app decides, such as Dunning when the receivables app Forderungsbote decides per level whether a letter goes out automatically or only after a confirmation, needs rules with the event Manual. A rule with the event Submit sends every document of the type when it is submitted, whatever the other app decides; such apps are therefore offered only rules on request, `check_rule` refuses a rule that sends by itself and a rule on request next to one that sends the same documents on submit, and saving a rule on submit next to a rule on request warns ([Interfaces](interfaces.md#check-a-rule-before-sending)).
 
 ## Linked documents
 
 A rule can attach files of the documents its document links, such as the invoices of a Dunning, to the same e-mail. Each row names where the links are: a table of the document and the link field in its rows (for a Dunning `overdue_payments` and `sales_invoice`), or, with the table left empty, a link field of the document itself; and what is attached of each linked document: its stored file from an attach field, or its print in a print format (empty: the default print format of its type). A row can be switched off. Each linked document is attached once per row, in the order of the table, and every file appears once in the e-mail.
 
-A stored file of a linked document has the safety of the document's own: it must be the file a dispatch of that linked document handed over before, if one did; with **The Stored PDF Must Contain an E-Invoice** it must carry its e-invoice and be no larger than 20 MB; while it is not attached the dispatch waits, and the sweep tries again every five minutes. A cancelled linked document fails the dispatch with that reason.
+A stored file of a linked document has the safety of the document's own: it must be the file a dispatch of that linked document handed over before, if one did; with **The Stored PDF Must Contain an E-Invoice** it must carry its e-invoice and be no larger than 20 MB; while it is not attached the dispatch waits, and the sweep tries again every five minutes. A linked document that is cancelled, or that the sender may not read, fails the dispatch with that reason, and so do attachments that together are larger than one e-mail may carry (20 MB).
 
 ## The texts
 
@@ -75,7 +75,7 @@ A rule sends a document **once**: the Dispatch carries a key that is unique for 
 
 ## When a document is cancelled
 
-Cancelling a document ends its dispatches that wait or failed as Not Sent with the reason. A dispatch whose e-mail is still in Frappe's e-mail queue, not sent yet, has that queue entry stopped (status Error with the reason), so that it never goes out, and ends as Not Sent too; an e-mail the queue sent or is sending at that moment is not called back. Nothing of this can stop the cancel.
+Cancelling a document ends its dispatches that wait or failed as Not Sent with the reason. A dispatch whose e-mail is still in Frappe's e-mail queue, not sent yet, has that queue entry stopped (status Error with the reason), so that it never goes out, and ends as Not Sent too; recipients the queue had already sent it to stay Sent, and the attempt names the addresses it was stopped for; an e-mail the queue sent or is sending at that moment is not called back. Nothing of this can stop the cancel.
 
 ## Status
 
@@ -116,7 +116,7 @@ Loading again changes nothing that exists, also not what a person changed since.
 
 ## The preset dunning by e-mail on request
 
-**Load Preset** also offers "Dunning by E-Mail on Request", in German or English, for a company. It makes the e-mail templates "Versandbote: Mahnung per E-Mail" and "Versandbote: Dunning by E-Mail" in HTML mode for Dunning, each only when it does not exist and never overwritten, and the rule: Dunning, event Manual, the company, recipients from the contact of the Dunning, the template of the chosen language as default and both by language, the print of the Dunning as attachment in the default print format of Dunning, and, switched off, the invoices of the Dunning as linked attachments: their stored PDF where the invoices have the field of the invoice preset, else their print ([Linked documents](#linked-documents)). Loading again changes nothing that exists.
+**Load Preset** also offers "Dunning by E-Mail on Request", in German or English, for a company. It makes the e-mail templates "Versandbote: Mahnung per E-Mail" and "Versandbote: Dunning by E-Mail" in HTML mode for Dunning, each only when it does not exist and never overwritten, and the rule: Dunning, event Manual, the company, recipients from the contact of the Dunning, the template of the chosen language as default and both by language, the print of the Dunning as attachment in the default print format of Dunning, and, switched off, the invoices of the Dunning as linked attachments: their stored PDF, which must carry its e-invoice, where the invoices have the field of the invoice preset; on a site without it, a fresh print of each invoice in the default print format of Sales Invoice, which is not the PDF sent before and carries no e-invoice ([Linked documents](#linked-documents)). Loading again changes nothing that exists.
 
 The rule never sends by itself on submit. A Dunning goes out when a person chooses the rule under **Send by Rule** on its form, or when the receivables app Forderungsbote sends it for a level whose action names the rule; the level's print format, where its action names one, replaces the default print format for that Dunning ([Interfaces](interfaces.md#dunning-letters-for-forderungsbote)). A Dunning is sent once per rule; the form of the Dunning shows the dispatch.
 

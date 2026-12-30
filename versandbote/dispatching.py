@@ -102,10 +102,12 @@ def upfront_problem(rule, document) -> str | None:
 
 def template_for(rule, document) -> str | None:
 	"""The e-mail template of a rule for a document: the one of the document's language, else the default."""
-	language = document.get("language") if document is not None else None
-	for row in rule.get("templates") or []:
-		if language and row.language == language:
-			return row.email_template
+	language = (document.get("language") or "") if document is not None else ""
+	rows = rule.get("templates") or []
+	for wanted in dict.fromkeys(code for code in (language, language.split("-")[0]) if code):
+		for row in rows:
+			if row.language == wanted:
+				return row.email_template
 	return rule.email_template
 
 
@@ -154,6 +156,48 @@ def stored_problem(
 	return None
 
 
+def linked_refusal(linked) -> str | None:
+	"""Why a linked document may not be attached, or None: it is cancelled, or the sender may not read it."""
+	if linked.docstatus == 2:
+		return "linked_document_cancelled"
+	if not frappe.has_permission(linked.doctype, "read", linked):
+		return "linked_document_not_readable"
+	return None
+
+
+def holds_or_unknown(rule, document) -> bool:
+	"""Whether a rule holds for a document, counting a condition that cannot be evaluated as one that may hold."""
+	try:
+		return rule_holds(rule, document)
+	except Exception:
+		return True
+
+
+def rules_sending_by_itself(rule, document=None) -> list[str]:
+	"""The enabled rules of the rule's document type that send by themselves on submit and can send the same
+	documents: of no company or of the rule's, and, for a document, holding for it as far as they can be judged."""
+	found = []
+	for other in frappe.get_all(
+		RULE,
+		filters={
+			"document_type": rule.document_type,
+			"disabled": 0,
+			"event": ("in", list(rules.SENDING_BY_ITSELF)),
+		},
+		pluck="name",
+		order_by="name asc",
+	):
+		if other == rule.name:
+			continue
+		candidate = frappe.get_doc(RULE, other)
+		if rule.company and candidate.company and candidate.company != rule.company:
+			continue
+		if document is not None and not holds_or_unknown(candidate, document):
+			continue
+		found.append(other)
+	return found
+
+
 def rule_problem(rule, doctype: str, document=None) -> str | None:
 	"""The refusal code a sending by the rule would meet, for a type or for one document, without making or sending
 	anything: the checks before a Dispatch is made, then those of the hand-over that read the site, through the
@@ -161,6 +205,8 @@ def rule_problem(rule, doctype: str, document=None) -> str | None:
 	refusal of the channel or a change between the check and the sending, it cannot foresee."""
 	if rule.event in rules.SENDING_BY_ITSELF:
 		return "rule_sends_by_itself"
+	if rule.document_type == doctype and rules_sending_by_itself(rule, document):
+		return "another_rule_sends_by_itself"
 	if document is None:
 		if rule.disabled:
 			return "rule_disabled"
@@ -186,7 +232,9 @@ def rule_problem(rule, doctype: str, document=None) -> str | None:
 		files = stored_files(rule, document)
 		linked = linked_documents(rule, document, checked=False)
 		linked_stored = [
-			(row, item, stored_file_in(item, row.file_field)) for row, item in linked if row.source == rules.STORED_FILE
+			(row, item, stored_file_in(item, row.file_field))
+			for row, item in linked
+			if row.source == rules.STORED_FILE
 		]
 	except NotReady:
 		return "stored_file_missing"
@@ -308,26 +356,40 @@ def stop_dispatches_of(document) -> None:
 		order_by="creation asc, name asc",
 	):
 		dispatch = frappe.get_doc(DISPATCH, name)
-		if dispatch.status == dispatch_status.QUEUED and not stop_queued(dispatch):
-			continue
-		end(dispatch, "document_cancelled")
+		detail = None
+		if dispatch.status == dispatch_status.QUEUED:
+			stopped = stop_queued(dispatch)
+			if stopped is None:
+				continue
+			detail = _(messages.QUEUE_STOPPED).format(", ".join(stopped))
+		end(dispatch, "document_cancelled", detail)
 
 
-def stop_queued(dispatch) -> bool:
-	"""Stops the queue entry of the last attempt of a Queued dispatch while the queue has not sent it; whether it
-	was stopped."""
+def stop_queued(dispatch) -> list[str] | None:
+	"""Stops the queue entry of the last attempt of a Queued dispatch while the queue has not sent it to everyone:
+	the recipients the queue sent to stay Sent, and the addresses it was stopped for are returned; None when there
+	was nothing to stop."""
 	attempt = dispatch.attempts[-1] if dispatch.attempts else None
 	if not attempt or attempt.reference_type != "Email Queue" or not attempt.reference_name:
-		return False
+		return None
 	queue = frappe.db.get_value("Email Queue", attempt.reference_name, "status", for_update=True)
 	if queue not in UNSENT_QUEUE:
-		return False
+		return None
+	states = frappe.get_all(
+		"Email Queue Recipient",
+		filters={"parent": attempt.reference_name, "parenttype": "Email Queue"},
+		fields=["recipient", "status"],
+	)
+	sent = {(row.recipient or "").lower() for row in states if row.status == "Sent"}
+	for row in dispatch.recipients:
+		if (row.address or "").lower() in sent:
+			row.status = dispatch_status.SENT
 	frappe.db.set_value(
 		"Email Queue",
 		attempt.reference_name,
 		{"status": "Error", "error": _(messages.SEND_PROBLEMS["document_cancelled"])},
 	)
-	return True
+	return [row.recipient for row in states if (row.recipient or "").lower() not in sent]
 
 
 def record_event(document, event: str) -> list[str]:
@@ -692,6 +754,8 @@ def rendered(rule, document) -> tuple[str, str]:
 		raise frappe.ValidationError(_(messages.TEXT_PROBLEMS[error.code]).format(error.detail)) from error
 
 
+# The largest sum of the attachments of one message; a larger one is refused before it reaches the channel.
+LARGEST_MAIL = 20 * 1024 * 1024
 # The statuses of a dispatch whose content reached its channel; only such a dispatch fixes the stored file.
 HANDED_OVER = (dispatch_status.QUEUED, dispatch_status.SENT, dispatch_status.UNKNOWN)
 
@@ -769,9 +833,10 @@ def check_stored(dispatch, rule, document, files: list) -> None:
 		raise refusal(problem)
 
 
-def linked_documents(rule, document) -> list:
+def linked_documents(rule, document, checked: bool = True) -> list:
 	"""Each enabled row of the linked attachments of a rule with each document it links, in the order of the rows
-	and of the table, each document once per row; a cancelled linked document is refused."""
+	and of the table, each document once per row; checked, a linked document that is cancelled or that the sender may
+	not read is refused."""
 	found = []
 	for row in rule.get("linked_attachments") or []:
 		if not row.enabled:
@@ -781,8 +846,9 @@ def linked_documents(rule, document) -> list:
 		link = meta.get_field(row.link_field) if meta else None
 		for name in dict.fromkeys(item.get(row.link_field) for item in rows if item.get(row.link_field)):
 			linked = frappe.get_doc(link.options, name)
-			if linked.docstatus == 2:
-				raise refusal("linked_document_cancelled")
+			problem = linked_refusal(linked) if checked else None
+			if problem:
+				raise refusal(problem)
 			found.append((row, linked))
 	return found
 
@@ -794,14 +860,9 @@ def linked_files(dispatch, rule, document) -> list:
 	for row, linked in linked_documents(rule, document):
 		if row.source == rules.STORED_FILE:
 			file = stored_file_in(linked, row.file_field)
-			content = file_content(file)
-			if not stored_file_allowed(linked, row.file_field, fingerprint.digest(content)):
-				raise refusal("stored_file_changed")
-			if row.require_einvoice:
-				if len(content) > einvoice.LARGEST_PDF:
-					raise refusal("stored_pdf_too_large")
-				if not einvoice.embedded_einvoice(content):
-					raise refusal("einvoice_missing")
+			problem = stored_problem(linked, row.file_field, file_content(file), row.require_einvoice)
+			if problem:
+				raise refusal(problem)
 			files.append(file)
 		else:
 			files.append(
@@ -896,6 +957,8 @@ def message_for(dispatch, channel, values: dict, files: list) -> dict:
 	problem = recipient_problem(values["recipients"], values["cc"], values["bcc"], channel)
 	if problem:
 		raise refusal(problem)
+	if sum(len(file_content(file)) for file in files) > LARGEST_MAIL:
+		raise refusal("attachments_too_large")
 	attachments = []
 	for file in files:
 		content = file_content(file)
@@ -971,12 +1034,12 @@ def follow_attempt(dispatch, status: str) -> None:
 			row.status = status
 
 
-def end(dispatch, code: str) -> None:
+def end(dispatch, code: str, detail: str | None = None) -> None:
 	reason = _(messages.SEND_PROBLEMS[code])
 	follow_attempt(dispatch, dispatch_status.NOT_SENT)
 	dispatch.status = dispatch_status.NOT_SENT
 	dispatch.error = reason
-	record_attempt(dispatch, dispatch_status.NOT_SENT, error=reason)
+	record_attempt(dispatch, dispatch_status.NOT_SENT, error=f"{reason} {detail}" if detail else reason)
 	write(dispatch)
 
 

@@ -186,11 +186,12 @@ def dunning_email_template(language: str) -> dict:
 
 
 def invoice_copy(stored_field: bool) -> dict:
-	"""The attachment of the invoices of a Dunning, switched off: their stored PDF where the invoices have the field
-	of the invoice preset, else their print in the default print format of Sales Invoice."""
+	"""The attachment of the invoices of a Dunning, switched off: their stored PDF with its e-invoice where the
+	invoices have the field of the invoice preset, else a fresh print in the default print format of Sales Invoice,
+	which is not the PDF sent before and carries no e-invoice."""
 	row = {"enabled": 0, "table_field": "overdue_payments", "link_field": "sales_invoice"}
 	if stored_field:
-		return row | {"source": rules.STORED_FILE, "file_field": STORED_FIELD}
+		return row | {"source": rules.STORED_FILE, "file_field": STORED_FIELD, "require_einvoice": 1}
 	return row | {"source": rules.PRINT_FORMAT}
 
 

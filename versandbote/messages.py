@@ -72,6 +72,9 @@ SEND_PROBLEMS = {
 	"channel_unknown": "No installed app offers the channel of the rule.",
 	"rule_sends_by_itself": "The rule sends by itself on submit; a sending another app decides needs a rule on request.",
 	"linked_document_cancelled": "A linked document whose file the rule attaches is cancelled.",
+	"linked_document_not_readable": "You may not read a linked document whose file the rule attaches.",
+	"attachments_too_large": "The attachments together are larger than one e-mail may carry (20 MB).",
+	"another_rule_sends_by_itself": "Another rule sends these documents by itself on submit; they would go out twice.",
 	"reason_missing": "Say why the document is sent again.",
 	"accept_reason_missing": "Say why the new stored file is accepted.",
 	"accept_only_failed": "Only a failed dispatch of a stored file can accept a new stored file.",
@@ -133,6 +136,11 @@ EMAIL_LABEL = "E-Mail"
 
 DISPATCH_WRITTEN_BY_APP = "Only Versandbote writes a dispatch."
 DISPATCH_NOT_DELETED = "A dispatch is a record and is never deleted."
+QUEUE_STOPPED = "The e-mail queue entry was stopped before it was sent to: {0}."
+SUBMIT_NEXT_TO_ON_REQUEST = (
+	"Another rule sends these documents on request; this rule sends each of them by itself on submit as well, also "
+	"where another app decides that they go out only after a confirmation."
+)
 RETRY_ONLY_FAILED = "Only a failed dispatch is sent again."
 MANAGERS_ONLY = "Only a Versandbote Manager or a System Manager sends a dispatch again."
 UNINSTALL_REFUSED = (
@@ -151,6 +159,8 @@ TEXTS = (
 	DISPATCH_WRITTEN_BY_APP,
 	DISPATCH_NOT_DELETED,
 	RETRY_ONLY_FAILED,
+	QUEUE_STOPPED,
+	SUBMIT_NEXT_TO_ON_REQUEST,
 	MANAGERS_ONLY,
 	UNINSTALL_REFUSED,
 	EMAIL_LABEL,

@@ -76,9 +76,13 @@ def boot(bootinfo) -> None:
 	bootinfo.versandbote_doctypes = sorted(
 		set(frappe.get_all("Dispatch Rule", filters={"disabled": 0}, pluck="document_type"))
 	)
-	bootinfo.versandbote_channel_labels = {
-		name: _(channel.label) for name, channel in registry.channels().items()
-	}
+	try:
+		labels = {name: _(channel.label) for name, channel in registry.channels().items()}
+	except Exception:
+		# A channel of any app that breaks the contract must not stop the desk of every user from loading.
+		frappe.log_error(title="Versandbote")
+		labels = {}
+	bootinfo.versandbote_channel_labels = labels
 
 
 @frappe.whitelist()

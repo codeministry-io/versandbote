@@ -235,6 +235,29 @@ def check_rule(
 	return dispatching.rule_problem(found, doctype, document)
 
 
+def dunning_rule_options(dunning_type: str | None = None) -> list[dict]:
+	"""The rules of dunning_rules with their titles, as the options of a field: {"value": name, "label": title}."""
+	names = dunning_rules(dunning_type)
+	titles = dict(
+		frappe.get_all(RULE, filters={"name": ("in", names or [""])}, fields=["name", "title"], as_list=True)
+	)
+	return [{"value": name, "label": titles.get(name) or name} for name in names]
+
+
+def rules_sending_by_itself(rule: str, doctype: str | None = None, name: str | None = None) -> list[dict]:
+	"""The other enabled rules that send the documents of a rule by themselves on submit, as {"name", "title"}, for
+	one document when doctype and name are given: the detail of the code another_rule_sends_by_itself."""
+	if not rule or not frappe.db.exists(RULE, rule):
+		return []
+	found = frappe.get_doc(RULE, rule)
+	document = frappe.get_doc(doctype, name) if doctype and name else None
+	names = dispatching.rules_sending_by_itself(found, document)
+	titles = dict(
+		frappe.get_all(RULE, filters={"name": ("in", names or [""])}, fields=["name", "title"], as_list=True)
+	)
+	return [{"name": other, "title": titles.get(other)} for other in names]
+
+
 def describe() -> dict:
 	"""The app, its version, the version of this interface and the functions it offers, so that a caller checks
 	instead of probing signatures."""
@@ -280,13 +303,15 @@ def dispatches(doctype: str, name: str, *, ignore_permissions: bool = False) -> 
 
 
 def rule_title(rule: str | None) -> str | None:
-	"""The readable name of a rule, its field title, for a sister app to show instead of its hash name; None for an
-	unknown rule or for a person who may not read it. Raises nothing."""
+	"""The readable name of a rule, its field title, for a sister app to show instead of its hash name, to anyone who
+	may read the rule or read documents of its document type; None for an unknown rule or anyone else. Raises
+	nothing."""
 	if not rule or not frappe.db.exists(RULE, rule):
 		return None
-	if not frappe.has_permission(RULE, "read", rule):
-		return None
-	return frappe.db.get_value(RULE, rule, "title")
+	title, document_type = frappe.db.get_value(RULE, rule, ["title", "document_type"])
+	if frappe.has_permission(RULE, "read", rule) or frappe.has_permission(document_type, "read"):
+		return title
+	return None
 
 
 FUNCTIONS = (
@@ -297,6 +322,8 @@ FUNCTIONS = (
 	"describe",
 	"dispatches",
 	"dunning_rules",
+	"dunning_rule_options",
+	"rules_sending_by_itself",
 	"rule_title",
 	"target_endpoint",
 	"mask",

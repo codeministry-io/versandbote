@@ -25,11 +25,11 @@ after_uninstall = ["versandbote.install.after_uninstall"]
 app_include_js = ["/assets/versandbote/js/versandbote.js"]
 extend_bootinfo = ["versandbote.desk.boot"]
 
-# The e-mail dialog sends the stored file of a document instead of a new print where a rule says so (dialog.py).
 # The receivables app Forderungsbote reads both for the actions of its dunning levels (docs/en/interfaces.md).
 forderungsbote_dispatch_channels = ["email"]
 forderungsbote_dispatch_rules = "versandbote.api.dunning_rules"
 
+# The e-mail dialog sends the stored file of a document instead of a new print where a rule says so (dialog.py).
 override_whitelisted_methods = {"frappe.core.doctype.communication.email.make": "versandbote.dialog.make"}
 
 # A dispatch is open to whoever may read its document, and to nobody else (permissions.py).

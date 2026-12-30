@@ -68,6 +68,24 @@ def linked_problems(document_type: str, rows) -> list[str]:
 	return found
 
 
+def on_request_next_to(rule) -> bool:
+	"""Whether an enabled rule on request sends the same documents as a rule: same document type, and of no company
+	or of the same one."""
+	return any(
+		not rule.company or not company or company == rule.company
+		for company in frappe.get_all(
+			"Dispatch Rule",
+			filters={
+				"document_type": rule.document_type,
+				"event": rules.MANUAL,
+				"disabled": 0,
+				"name": ("!=", rule.name or ""),
+			},
+			pluck="company",
+		)
+	)
+
+
 class DispatchRule(Document):
 	def validate(self) -> None:
 		languages = [row.email_template for row in self.get("templates") or []]
@@ -82,6 +100,8 @@ class DispatchRule(Document):
 		others = frappe.get_all(
 			"Dispatch Rule", filters={"document_type": self.document_type}, fields=list(RULE_FIELDS)
 		)
+		if self.event == rules.SUBMIT and not self.disabled and on_request_next_to(self):
+			frappe.msgprint(_(messages.SUBMIT_NEXT_TO_ON_REQUEST), indicator="orange", alert=True)
 		overlapping = rules.overlapping(self.as_dict(), others)
 		if overlapping:
 			frappe.msgprint(

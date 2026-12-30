@@ -16,7 +16,7 @@ Versandbote imports no other app of the family, and no app of the family imports
 | [Check a rule before sending](#check-a-rule-before-sending) | `versandbote.api.check_rule` | other apps call Versandbote | available since 0.1.0 |
 | [The dispatches of a document](#the-dispatches-of-a-document) | `versandbote.api.dispatches` | other apps call Versandbote | available since 0.1.0 |
 | [Describe the interface](#describe-the-interface) | `versandbote.api.describe` | other apps call Versandbote | available since 0.1.0 |
-| [Dunning letters for Forderungsbote](#dunning-letters-for-forderungsbote) | hooks `forderungsbote_dispatch_channels`, `forderungsbote_dispatch_rules`, `versandbote.api.dunning_rules` | Versandbote offers, Forderungsbote reads | available since 0.1.0 |
+| [Dunning letters for Forderungsbote](#dunning-letters-for-forderungsbote) | hooks `forderungsbote_dispatch_channels`, `forderungsbote_dispatch_rules`, `versandbote.api.dunning_rules`, `dunning_rule_options`, `rule_title` | Versandbote offers, Forderungsbote reads | available since 0.1.0 |
 | [Register a channel](#register-a-channel) | hook `versandbote_channels` | other apps offer, Versandbote reads | available since 0.1.0 |
 | [The Dispatch record](#the-dispatch-record) | DocType `Dispatch` | other apps read | available since 0.1.0 |
 | [Dispatch targets](#dispatch-targets) | DocType `Dispatch Target`, `versandbote.api.target_endpoint` | channels read | available since 0.1.0 |
@@ -47,20 +47,17 @@ Versandbote imports no other app of the family, and no app of the family imports
 
 ## Check a rule before sending
 
-`versandbote.api.check_rule(rule, doctype, name=None, *, ignore_permissions=False)` returns the refusal code a sending by the rule would meet, or `None` when nothing stands in its way; it makes, records and sends nothing. Without `name` it checks the rule for the DocType; with `name` also for that document. It runs the functions `send` runs before it makes a Dispatch and, as far as they only read, those of the hand-over: the stored file is checked as the sending checks it. It never raises for a rule or document it cannot judge; it answers with a code. With `name` it needs the right `email` on the document, as `send` does, unless `ignore_permissions=True`. State: available since 0.1.0.
+`versandbote.api.check_rule(rule, doctype, name=None, *, ignore_permissions=False)` returns the refusal code a sending by the rule would meet, or `None` when nothing stands in its way; it makes, records and sends nothing, and never raises for a rule or document it cannot judge: it answers with a code. Without `name` it checks the rule for the DocType; with `name` also for that document. It runs the functions `send` runs before it makes a Dispatch and, as far as they only read, those of the hand-over: it resolves the recipients exactly as the sending does, from the contact of the document (its contact e-mail, else the e-mail of its contact person; for a Dunning the contact person first), from the document field, or from the fixed addresses, so `no_recipient` tells a caller before sending that a document has no recipient; it checks the e-mail template of the document's language, and the stored files of the document and of its linked documents as the sending checks them. With `name` it needs the right `email` on the document, as `send` does, unless `ignore_permissions=True`. State: available since 0.1.0.
 
 | Code | Meaning | Checked |
 |---|---|---|
 | `rule_unknown` | there is no Dispatch Rule of that name, for example one deleted while another app still names it | always |
-`versandbote.api.check_rule(rule, doctype, name=None, *, ignore_permissions=False)` returns the refusal code a sending by the rule would meet, or `None` when nothing stands in its way; it makes, records and sends nothing. Without `name` it checks the rule for the DocType; with `name` also for that document. It runs the same functions `send` runs before it makes a Dispatch and at the hand-over, so the two cannot differ: it resolves the recipients exactly as the sending does, from the contact of the document (its contact e-mail, else the e-mail of its contact person; for a Dunning the contact person first), from the document field, or from the fixed addresses, so `no_recipient` tells a caller before sending that a document has no recipient; and it checks the e-mail template of the document's language. With `name` it needs the right `email` on the document, as `send` does, unless `ignore_permissions=True`. State: available since 0.1.0.
-
-| Code | Meaning | Checked |
-|---|---|---|
 | `rule_sends_by_itself` | the rule's event sends by itself (Submit), so a caller that decides when to send must not use it | always |
+| `another_rule_sends_by_itself` | another enabled rule sends the same documents by itself on submit, so they would go out twice; `rules_sending_by_itself` names it | always |
 | `rule_disabled` | the rule is disabled | always |
 | `rule_other_doctype` | the rule is for another DocType | always |
-| `template_not_html` | the rule's e-mail template is not in HTML mode | always |
-| `template_other_doctype` | the rule's e-mail template names another DocType | always |
+| `template_not_html` | an e-mail template of the rule is not in HTML mode | always |
+| `template_other_doctype` | an e-mail template of the rule names another DocType | always |
 | `document_cancelled` | the document is cancelled | with `name` |
 | `document_draft` | the document can be submitted and is not | with `name` |
 | `rule_does_not_apply` | the rule's company, returns setting or condition does not hold for the document | with `name` |
@@ -68,14 +65,15 @@ Versandbote imports no other app of the family, and no app of the family imports
 | `channel_unknown` | no installed app offers the rule's channel | with `name` |
 | `no_recipient` | the rule finds no recipient for the document | with `name` |
 | `recipient_invalid` | a recipient, CC or BCC of the e-mail channel is no e-mail address | with `name` |
-| `stored_file_missing` | the rule attaches a stored file that is not attached yet | with `name` |
-| `stored_file_changed` | the stored file is not the one a dispatch of the document handed over before | with `name` |
-| `stored_pdf_too_large` | the stored PDF must carry an e-invoice and is too large to open | with `name` |
-| `einvoice_missing` | the stored PDF must carry an e-invoice and carries none | with `name` |
-| `stored_file_missing` | the rule attaches a stored file, of the document or of a linked document, that is not attached yet | with `name` |
-| `linked_document_cancelled` | a document whose file the rule attaches as a linked attachment is cancelled | with `name` |
+| `stored_file_missing` | a stored file the rule attaches, of the document or of a linked document, is not attached yet | with `name` |
+| `linked_document_cancelled` | a linked document whose file the rule attaches is cancelled | with `name` |
+| `linked_document_not_readable` | the person may not read a linked document whose file the rule attaches | with `name` |
+| `stored_file_changed` | a stored file is not the one a dispatch of its document handed over before | with `name` |
+| `stored_pdf_too_large` | a stored PDF must carry an e-invoice and is too large to open | with `name` |
+| `einvoice_missing` | a stored PDF must carry an e-invoice and carries none | with `name` |
+| `attachments_too_large` | the stored files together are larger than one e-mail may carry (20 MB) | with `name` |
 
-`rule_sends_by_itself` is for callers that decide themselves when a document goes out, such as Forderungsbote for a level sent by confirmation; `send` itself still sends by such a rule when asked, as the desk's Send by Rule does. `send` refuses the first group of codes and the document's state by raising before it makes a Dispatch (`rule_other_doctype`, `document_cancelled`, `document_draft`, `rule_disabled`, `rule_does_not_apply`); the others it meets at the hand-over, where they fail the Dispatch with the reason, or, for `stored_file_missing`, leave it Waiting. A check that passes is no promise: a template that renders an empty value, the channel itself or a change between the check and the sending can still fail the Dispatch.
+`rule_sends_by_itself` and `another_rule_sends_by_itself` are for callers that decide themselves when a document goes out, such as Forderungsbote for a level sent by confirmation; `send` itself still sends by such a rule when asked, as the desk's Send by Rule does. `versandbote.api.rules_sending_by_itself(rule, doctype=None, name=None)` returns the other rules as `[{"name": ..., "title": ...}]`, for one document when `doctype` and `name` are given. `send` refuses `rule_other_doctype` and the document's state (`document_cancelled`, `document_draft`, `rule_disabled`, `rule_does_not_apply`) by raising before it makes a Dispatch; the other codes it meets at the hand-over, where they fail the Dispatch with the reason, or, for `stored_file_missing`, leave it Waiting. A check that passes is no promise: a template that renders an empty value, a print larger than the limit, the channel itself or a change between the check and the sending can still fail the Dispatch.
 
 ## The dispatches of a document
 
@@ -91,7 +89,7 @@ The receivables app Forderungsbote lets each dunning level name what happens wit
 
 - **`forderungsbote_dispatch_channels = ["email"]`**: the channels Versandbote offers for a level's action.
 - **`forderungsbote_dispatch_rules = "versandbote.api.dunning_rules"`**: `versandbote.api.dunning_rules(dunning_type=None)` returns the names of the enabled Dispatch Rules for `Dunning` that send on request (event Manual); a rule that sends by itself on submit is never offered, since it would send every Dunning whatever its level decides. With a Dunning Type it leaves out the rules of another company than the Dunning Type's; a rule with a condition stays in the list, because a condition is judged per Dunning, which `check_rule(rule, "Dunning", name)` answers.
-- **The name to show** (`versandbote.api.rule_title(rule)`). A rule is named by a hash; its readable name is the field `title` of `Dispatch Rule`, which the desk shows in links. A sister app shows it with `versandbote.api.rule_title(rule)`, which returns the title, or `None` for an unknown rule or a person who may not read the rule, and raises nothing; `dispatches` returns it with each Dispatch as `rule_title`. The lists of rules (`dunning_rules`) and `check_rule` keep returning names and codes, as agreed with the receivables app.
+- **The name to show** (`versandbote.api.rule_title(rule)`). A rule is named by a hash; its readable name is the field `title` of `Dispatch Rule`, which the desk shows in links. `rule_title` returns it to anyone who may read the rule or read documents of its DocType (an Accounts User reading Dunnings sees the titles of the Dunning rules), and `None` for an unknown rule or anyone else; it raises nothing. `dispatches` returns it with each Dispatch as `rule_title`. `versandbote.api.dunning_rule_options(dunning_type=None)` returns the rules of `dunning_rules` with their titles as options of a field, `[{"value": name, "label": title}]`; `dunning_rules` and `check_rule` keep returning names and codes, as agreed with the receivables app.
 - **Sending.** Forderungsbote, or a person, sends a Dunning with `send("Dunning", name, rule=rule)`, passing `print_format` when the level's action names one. The same rule and Dunning give the same Dispatch, however often it is called; the form of the Dunning shows it as the form of an invoice does.
 - **The preset "Dunning by E-Mail on Request"** makes such a rule ([Sending](sending.md#the-preset-dunning-by-e-mail-on-request)).
 
