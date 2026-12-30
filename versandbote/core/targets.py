@@ -76,11 +76,13 @@ def target_problem(values: dict, has_secret: bool) -> str | None:
 
 
 def forms_of(secret: str, username: str | None = None) -> list[str]:
-	"""Every form in which a secret can reach an error text: as it is, URL-encoded, escaped inside JSON, and, with a
-	user name, the value of a Basic header (base64 of user:secret)."""
+	"""Every form in which a secret can reach an error text: as it is, URL-encoded, escaped inside JSON (with and
+	without the optional escape of a slash), and, with a user name, the value of a Basic header (base64 of
+	user:secret)."""
 	if not secret:
 		return []
-	found = [secret, quote(secret, safe=""), quote_plus(secret), json.dumps(secret)[1:-1]]
+	escaped = json.dumps(secret)[1:-1]
+	found = [secret, quote(secret, safe=""), quote_plus(secret), escaped, escaped.replace("/", "\\/")]
 	if username:
 		found.append(b64encode(f"{username}:{secret}".encode()).decode())
 	return found
