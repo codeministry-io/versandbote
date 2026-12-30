@@ -220,9 +220,12 @@ def two_invoice_dunning(first, second, *, language: str | None = None):
 
 class RulesOnRequestTest(IntegrationTestCase):
 	def setUp(self):
-		patcher = mock.patch("frappe.enqueue")
-		patcher.start()
-		self.addCleanup(patcher.stop)
+		for patcher in (
+			mock.patch("frappe.enqueue"),
+			mock.patch("frappe.attach_print", side_effect=helpers.rendered_print),
+		):
+			patcher.start()
+			self.addCleanup(patcher.stop)
 
 	def tearDown(self):
 		frappe.db.rollback()
@@ -245,9 +248,12 @@ class RulesOnRequestTest(IntegrationTestCase):
 
 class LinkedAttachmentsTest(IntegrationTestCase):
 	def setUp(self):
-		patcher = mock.patch("frappe.enqueue")
-		patcher.start()
-		self.addCleanup(patcher.stop)
+		for patcher in (
+			mock.patch("frappe.enqueue"),
+			mock.patch("frappe.attach_print", side_effect=helpers.rendered_print),
+		):
+			patcher.start()
+			self.addCleanup(patcher.stop)
 		self.rule = frappe.get_doc(
 			"Dispatch Rule", presets.load("dunning_email", "de", COMPANY, helpers.ACCOUNT)["rule"]
 		)
@@ -315,6 +321,20 @@ class LinkedAttachmentsTest(IntegrationTestCase):
 		self.assertEqual(sent.status, "Failed")
 		self.assertIn("not the one an earlier dispatch handed over", sent.error)
 
+	def test_the_recipients_of_a_failed_or_ended_dispatch_follow_its_attempt(self):
+		from versandbote.channels import email
+
+		document = two_invoice_dunning(invoice(), invoice())
+		with mock.patch.object(email.CHANNEL, "send", side_effect=RuntimeError("The mail server refused.")):
+			failed = api.send("Dunning", document.name, rule=self.rule.name)
+		self.assertEqual(failed.status, "Failed")
+		self.assertEqual({row.status for row in failed.recipients}, {"Failed"})
+		sent = api.retry(failed.name)
+		self.assertEqual({row.status for row in sent.recipients}, {"Queued"})
+		dispatching.end(sent, "document_cancelled")
+		ended = frappe.get_doc("Dispatch", sent.name)
+		self.assertEqual({row.status for row in ended.recipients}, {"Not Sent"})
+
 	def test_a_dunning_in_english_gets_the_english_template(self):
 		document = two_invoice_dunning(invoice(), invoice(), language="en")
 		sent = api.send("Dunning", document.name, rule=self.rule.name)
@@ -329,9 +349,12 @@ class LinkedAttachmentsTest(IntegrationTestCase):
 
 class DispatchesTest(IntegrationTestCase):
 	def setUp(self):
-		patcher = mock.patch("frappe.enqueue")
-		patcher.start()
-		self.addCleanup(patcher.stop)
+		for patcher in (
+			mock.patch("frappe.enqueue"),
+			mock.patch("frappe.attach_print", side_effect=helpers.rendered_print),
+		):
+			patcher.start()
+			self.addCleanup(patcher.stop)
 
 	def tearDown(self):
 		frappe.db.rollback()
@@ -349,7 +372,10 @@ class DispatchesTest(IntegrationTestCase):
 			[(row["name"], row["status"]) for row in found],
 			[(again.name, again.status), (first.name, "Sent")],
 		)
-		self.assertEqual((found[1]["rule"], found[1]["origin"], found[1]["channel"]), (rule, "Rule", "email"))
+		self.assertEqual(
+			(found[1]["rule"], found[1]["rule_title"], found[1]["origin"], found[1]["channel"]),
+			(rule, RULE_GERMAN, "Rule", "email"),
+		)
 		self.assertTrue(found[0]["modified"])
 		stranger = helpers.make_user("versandbote-stranger@example.com", ["Projects User"])
 		with helpers.as_user(stranger):
@@ -360,9 +386,12 @@ class DispatchesTest(IntegrationTestCase):
 
 class CancelTest(IntegrationTestCase):
 	def setUp(self):
-		patcher = mock.patch("frappe.enqueue")
-		patcher.start()
-		self.addCleanup(patcher.stop)
+		for patcher in (
+			mock.patch("frappe.enqueue"),
+			mock.patch("frappe.attach_print", side_effect=helpers.rendered_print),
+		):
+			patcher.start()
+			self.addCleanup(patcher.stop)
 
 	def tearDown(self):
 		frappe.db.rollback()
