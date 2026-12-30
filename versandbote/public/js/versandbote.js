@@ -115,7 +115,7 @@ versandbote.apply_answer = (composer, opts, state) => {
 	}
 	if (state.state !== "ready") {
 		composer.versandbote_state = "blocked";
-		dialog.hide();
+		versandbote.close_composer(composer);
 		frappe.msgprint({
 			title: __("The E-Mail Is Not Opened"),
 			message: frappe.utils.escape_html(state.message),
@@ -158,6 +158,32 @@ versandbote.guarded = (Original) =>
 		}
 	};
 
+// Closes a composer for good: Frappe's dialog is a Bootstrap modal, which ignores hide() while it is still being
+// shown, so a composer still being shown closes once it is shown. Its unsent text is not kept for the next dialog.
+versandbote.close_composer = (composer) => {
+	const dialog = composer.dialog;
+	const $wrapper = dialog.$wrapper;
+	const modal = $wrapper && $wrapper.data ? $wrapper.data("bs.modal") : null;
+	const close = () => {
+		dialog.hide();
+		if (composer.clear_cache) {
+			composer.clear_cache();
+		}
+	};
+	versandbote.forget_composer(composer);
+	if (modal && modal._isTransitioning) {
+		$wrapper.one("shown.bs.modal", close);
+	} else {
+		close();
+	}
+};
+
+versandbote.forget_composer = (composer) => {
+	if (versandbote.open_composers[composer.versandbote_key] === composer) {
+		delete versandbote.open_composers[composer.versandbote_key];
+	}
+};
+
 versandbote.open_composers = {};
 
 versandbote.wrap_composer = () => {
@@ -172,12 +198,16 @@ versandbote.wrap_composer = () => {
 		}
 		const key = `${opts.frm.doctype}\n${opts.frm.docname}`;
 		const open = versandbote.open_composers[key];
-		if (open && open.dialog && open.dialog.display) {
+		if (open && open.versandbote_state !== "blocked") {
 			open.dialog.show();
 			return open;
 		}
 		const composer = new Guarded(opts);
+		composer.versandbote_key = key;
 		versandbote.open_composers[key] = composer;
+		if (composer.dialog.$wrapper && composer.dialog.$wrapper.one) {
+			composer.dialog.$wrapper.one("hidden.bs.modal", () => versandbote.forget_composer(composer));
+		}
 		composer.versandbote_state = "pending";
 		versandbote.set_sending(composer, false);
 		const asked = frappe.xcall("versandbote.desk.dialog_state", {

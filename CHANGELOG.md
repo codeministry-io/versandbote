@@ -4,6 +4,12 @@
 
 All notable changes to Versandbote are recorded in this file. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The German mirror is [CHANGELOG.de.md](CHANGELOG.de.md); a change is entered in both in the same pull request.
 
+## [0.1.1] - 2026-12-30
+
+### Fixed
+
+- The e-mail dialog of a draft, or of a document whose stored PDF is missing or changed, now closes after its message also when the server answers while Frappe is still showing the dialog, and does not come back with its unsent text; the composer is not kept for the next dialog of the document. Two quick clicks open one dialog also while it is being shown.
+
 ## [0.1.0] - 2026-12-30
 
 ### Added

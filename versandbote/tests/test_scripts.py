@@ -347,7 +347,7 @@ class ComposerTest(TestCase):
 				self.assertEqual((after["display"], after["sendable"]), (False, False))
 				self.assertEqual(entries(log, "message"), ["The PDF is missing."])
 				self.assertEqual(entries(log, "cache_cleared"), [True])
-				self.assertEqual(log[-2]["kept"], 0)
+				self.assertEqual(next(entry["kept"] for entry in log if "after" in entry), 0)
 				self.assertEqual(entries(log, "reopened"), [True])
 
 	def test_two_quick_clicks_open_one_dialog(self):
