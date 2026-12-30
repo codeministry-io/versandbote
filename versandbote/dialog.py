@@ -25,6 +25,7 @@ from frappe import _
 from frappe.core.doctype.communication import email
 
 from versandbote import messages
+from versandbote.channels import registry
 from versandbote.core import fingerprint, rules
 from versandbote.core import status as dispatch_status
 from versandbote.core.addresses import split
@@ -33,6 +34,7 @@ from versandbote.dispatching import (
 	NotReady,
 	file_content,
 	new_record,
+	recipients_of,
 	rule_holds,
 	stored_file_allowed,
 	stored_files,
@@ -51,14 +53,29 @@ def previous_method():
 	return frappe.get_attr(before[-1]) if before else email.make
 
 
-def dialog_rule(doctype: str | None, name: str | None):
-	"""The rule whose stored file the dialog sends for a document, with the document, or None."""
+def carries_stored_file(found, arguments) -> bool:
+	"""Whether a sending attaches the file stored in the rule's field of the document."""
+	rule, document = found
+	url = document.get(rule.attachment_field)
+	if not url:
+		return False
+	stored = set(frappe.get_all("File", filters={"file_url": url}, pluck="name"))
+	return bool(stored & set(_names(arguments.get("attachments"))))
+
+
+def is_draft(document) -> bool:
+	return bool(document.meta.is_submittable and document.docstatus == 0)
+
+
+def dialog_rule(doctype: str | None, name: str | None, drafts: bool = False):
+	"""The rule whose stored file the dialog sends for a document, with the document, or None; with drafts, also
+	the rule that covers a draft, which is not sent."""
 	if not (doctype and name) or not frappe.db.exists(doctype, name):
 		return None
 	document = frappe.get_doc(doctype, name)
-	if document.docstatus == 2 or (document.meta.is_submittable and document.docstatus == 0):
+	if document.docstatus == 2 or (is_draft(document) and not drafts):
 		return None
-	for rule_name in frappe.get_all(
+	found = frappe.get_all(
 		RULE,
 		filters={
 			"document_type": doctype,
@@ -66,10 +83,11 @@ def dialog_rule(doctype: str | None, name: str | None):
 			"use_in_email_dialog": 1,
 			"attachment_source": rules.STORED_FILE,
 		},
-		pluck="name",
-		order_by="name asc",
-	):
-		rule = frappe.get_doc(RULE, rule_name)
+		fields=["name", "company", "title"],
+	)
+	# The rule naming the document's company before a rule for every company, then by title, then by name.
+	for row in sorted(found, key=lambda row: (not row.company, row.title or "", row.name)):
+		rule = frappe.get_doc(RULE, row.name)
 		if rule_holds(rule, document):
 			return rule, document
 	return None
@@ -144,7 +162,10 @@ def make(**arguments):
 	if doctype and name:
 		frappe.has_permission(doctype, doc=name, ptype="email", throw=True)
 	wants_print = arguments.get("print_format") or arguments.get("print_html")
-	found = dialog_rule(doctype, name) if wants_print else None
+	covering = dialog_rule(doctype, name, drafts=True) if doctype and name else None
+	if covering and is_draft(covering[1]) and (wants_print or carries_stored_file(covering, arguments)):
+		frappe.throw(_(messages.DIALOG_DRAFT))
+	found = covering if wants_print else None
 	stored_names: tuple = ()
 	if found:
 		rule, document = found
@@ -163,3 +184,45 @@ def make(**arguments):
 	if found and frappe.utils.cint(arguments.get("send_email")) and result and result.get("name"):
 		record(found[0], found[1], result["name"], arguments.get("email_template"), stored_names)
 	return result
+
+
+def dialog_state(doctype: str, name: str) -> dict:
+	"""What the desk needs before it opens the e-mail dialog of a document: whether a rule with Send the Stored File
+	from the E-Mail Dialog covers it, and then either why the dialog does not open, with a message, or the stored
+	file to attach and the recipients to prefill: the rule's, else the contact of the document."""
+	found = dialog_rule(doctype, name, drafts=True)
+	if not found:
+		return {"governed": False}
+	rule, document = found
+	if is_draft(document):
+		return {"governed": True, "state": "draft", "message": _(messages.DIALOG_DRAFT)}
+	try:
+		(file,) = stored_files(rule, document)
+	except NotReady:
+		label = _(document.meta.get_label(rule.attachment_field))
+		return {
+			"governed": True,
+			"state": "stored_file_missing",
+			"message": _(messages.DIALOG_STORED_FILE_MISSING).format(label),
+		}
+	if not stored_file_allowed(document, rule.attachment_field, fingerprint.digest(file_content(file))):
+		return {
+			"governed": True,
+			"state": "stored_file_changed",
+			"message": _(messages.SEND_PROBLEMS["stored_file_changed"]),
+		}
+	if rule.channel not in registry.channels():
+		return {
+			"governed": True,
+			"state": "channel_unknown",
+			"message": _(messages.SEND_PROBLEMS["channel_unknown"]),
+		}
+	channel = registry.channel(rule.channel)
+	recipients = list(recipients_of(rule, document, channel)) or list(split(document.get("contact_email")))
+	return {
+		"governed": True,
+		"state": "ready",
+		"file": file.name,
+		"file_name": file.file_name,
+		"recipients": recipients,
+	}
