@@ -9,6 +9,7 @@
   "document_name",
   "rule",
   "channel",
+  "print_format",
   "target",
   "origin",
   "column_break_document",
@@ -78,6 +79,14 @@
    "fieldname": "channel",
    "fieldtype": "Data",
    "label": "Channel",
+   "read_only": 1
+  },
+  {
+   "fieldname": "print_format",
+   "fieldtype": "Link",
+   "label": "Print Format",
+   "options": "Print Format",
+   "description": "The print format the caller chose for this dispatch in place of the rule's.",
    "read_only": 1
   },
   {

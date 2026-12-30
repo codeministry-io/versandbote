@@ -56,7 +56,9 @@ class Ended(Exception):
 
 
 def refusal(code: str, *arguments) -> frappe.ValidationError:
-	return frappe.ValidationError(_(messages.SEND_PROBLEMS[code]).format(*arguments))
+	error = frappe.ValidationError(_(messages.SEND_PROBLEMS[code]).format(*arguments))
+	error.code = code
+	return error
 
 
 def values_of(document) -> frappe._dict:
@@ -88,6 +90,61 @@ def end_reason(document, rule) -> str | None:
 			return "rule_disabled"
 		if not rule_holds(rule, document):
 			return "rule_does_not_apply"
+	return None
+
+
+def upfront_problem(rule, document) -> str | None:
+	"""Why a sending by a rule is refused before any Dispatch is made, or None."""
+	if rule.document_type != document.doctype:
+		return "rule_other_doctype"
+	return end_reason(document, rule)
+
+
+def template_problem(rule, doctype: str) -> str | None:
+	"""Why the e-mail template of a rule cannot give the texts of a document of a type, or None."""
+	if not rule.email_template:
+		return None
+	use_html, reference_doctype = frappe.db.get_value(
+		"Email Template", rule.email_template, ["use_html", "reference_doctype"]
+	) or (None, None)
+	if not use_html:
+		return "template_not_html"
+	if reference_doctype and reference_doctype != doctype:
+		return "template_other_doctype"
+	return None
+
+
+def recipient_problem(recipients, cc, bcc, channel) -> str | None:
+	if not recipients:
+		return "no_recipient"
+	if channel.name == rules.EMAIL and invalid_emails(list(recipients) + list(cc) + list(bcc)):
+		return "recipient_invalid"
+	return None
+
+
+def rule_problem(rule, doctype: str, document=None) -> str | None:
+	"""The refusal code a sending by the rule would meet, for a type or for one document, without making or sending
+	anything: the checks before a Dispatch is made, then those of the hand-over. The sending itself runs the same
+	functions, so the two cannot differ."""
+	if document is None:
+		if rule.disabled:
+			return "rule_disabled"
+		if rule.document_type != doctype:
+			return "rule_other_doctype"
+		return template_problem(rule, doctype)
+	problem = upfront_problem(rule, document) or template_problem(rule, doctype)
+	if problem:
+		return problem
+	channel = registry.channel(rule.channel)
+	problem = recipient_problem(
+		recipients_of(rule, document, channel), split(rule.cc), split(rule.bcc), channel
+	)
+	if problem:
+		return problem
+	try:
+		stored_files(rule, document)
+	except NotReady:
+		return "stored_file_missing"
 	return None
 
 
@@ -123,7 +180,7 @@ def lock_rule(rule: str) -> None:
 	frappe.db.get_value(RULE, rule, "name", for_update=True)
 
 
-def record_for_rule(rule, document):
+def record_for_rule(rule, document, print_format: str | None = None):
 	"""The Waiting Dispatch of a rule for a document; None when the rule made one before. The unique rule key refuses a
 	second one even when another transaction made the first one meanwhile; the submit relies on it alone and takes no
 	lock, so that submits of documents a rule sends do not wait for each other."""
@@ -136,6 +193,7 @@ def record_for_rule(rule, document):
 		rule_key=fingerprint.rule_key(rule.name, document.doctype, document.name),
 		origin=RULE_ORIGIN,
 		target=rule.target or None,
+		print_format=print_format or None,
 	)
 	savepoint = f"versandbote_{frappe.generate_hash(length=8)}"
 	frappe.db.savepoint(savepoint)
@@ -354,6 +412,11 @@ def stored_files(rule, document) -> list:
 	return []
 
 
+def default_print_format(doctype: str) -> str:
+	"""The print format the desk prints a document of the type in when none is chosen."""
+	return frappe.get_meta(doctype).default_print_format or "Standard"
+
+
 def print_file(document, print_format: str, dispatch):
 	"""The PDF of the document in a print format, kept as a private file of the Dispatch; a Dispatch sent again sends
 	the PDF it rendered first."""
@@ -481,11 +544,10 @@ def template_texts(rule, document) -> tuple[str, str]:
 	subject and no text."""
 	if not rule.email_template:
 		return document.get_title() or document.name, ""
+	problem = template_problem(rule, document.doctype)
+	if problem:
+		raise refusal(problem)
 	template = frappe.get_doc("Email Template", rule.email_template)
-	if not template.use_html:
-		raise refusal("template_not_html")
-	if template.reference_doctype and template.reference_doctype != document.doctype:
-		raise refusal("template_other_doctype")
 	return template.subject or "", template.response_html or ""
 
 
@@ -589,7 +651,10 @@ def compose_from_rule(dispatch, rule, document, channel) -> tuple[dict, list]:
 		"bcc": split(rule.bcc),
 	}
 	if rule.attachment_source == rules.PRINT_FORMAT:
-		files.append(print_file(document, rule.print_format, dispatch))
+		print_format = (
+			dispatch.get("print_format") or rule.print_format or default_print_format(document.doctype)
+		)
+		files.append(print_file(document, print_format, dispatch))
 	subject, body = rendered(rule, document)
 	values = {
 		**addresses,
@@ -657,10 +722,9 @@ def without_secrets(text: str | None, target: str | None) -> str:
 
 
 def message_for(dispatch, channel, values: dict, files: list) -> dict:
-	if not values["recipients"]:
-		raise refusal("no_recipient")
-	if channel.name == rules.EMAIL and invalid_emails(values["recipients"] + values["cc"] + values["bcc"]):
-		raise refusal("recipient_invalid")
+	problem = recipient_problem(values["recipients"], values["cc"], values["bcc"], channel)
+	if problem:
+		raise refusal(problem)
 	attachments = []
 	for file in files:
 		content = file_content(file)

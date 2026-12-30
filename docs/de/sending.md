@@ -1,4 +1,4 @@
-<!-- translated from docs/en/sending.md sha256 a8c899da3f17172e790c9066492c0a30bcb2376938f5d7cca9cad89bfec10c8a -->
+<!-- translated from docs/en/sending.md sha256 3c8fcf3e7a36bc141383afe5b69561d553a2c73a27d76d6ccd7eb348d8a6c964 -->
 # Versand
 
 [English](../en/sending.md)
@@ -27,7 +27,7 @@ Eine **Versandregel** (Dispatch Rule) sagt, welche Dokumente eines Typs wann, ü
 | Bedingung | für Fachleute, nur von einem System Manager geschrieben: ein Python-Ausdruck über eine Kopie der Werte des Dokuments, etwa `doc.grand_total > 0`; leer: jedes Dokument |
 | Kanal | wie das Dokument versendet wird; heute der eingebaute Kanal E-Mail |
 | Versandziel | der Endpunkt eines Kanals, der an einen sendet ([Versandziele](#versandziele)) |
-| Empfänger aus | **Kontakt des Dokuments** (bei E-Mail: seine Kontakt-E-Mail, sonst die E-Mail seiner Kontaktperson), **Feld des Dokuments** (ein Textfeld des Dokuments, aus einer Liste gewählt) oder **Feste Adressen** |
+| Empfänger aus | **Kontakt des Dokuments** (bei E-Mail: seine Kontakt-E-Mail, sonst die E-Mail seiner Kontaktperson; bei einer Mahnung umgekehrt, siehe [die Vorlage](#die-vorlage-mahnung-per-e-mail-auf-anfrage)), **Feld des Dokuments** (ein Textfeld des Dokuments, aus einer Liste gewählt) oder **Feste Adressen** |
 | CC, BCC | Adressen, die eine Kopie oder Blindkopie erhalten |
 | Absenderkonto | das ausgehende E-Mail-Konto, das versendet |
 | Absendername | der Name, den der Empfänger als Absender sieht; leer: der Name des E-Mail-Kontos |
@@ -35,7 +35,7 @@ Eine **Versandregel** (Dispatch Rule) sagt, welche Dokumente eines Typs wann, ü
 | Das gespeicherte PDF muss eine E-Rechnung enthalten | der Versand schlägt fehl, wenn das gespeicherte PDF keine eingebettete E-Rechnung trägt ([Die gespeicherte Datei](#die-gespeicherte-datei)) |
 | Auf die gespeicherte Datei warten (Stunden) | wie lange ein Versand auf seine gespeicherte Datei wartet, bevor er fehlschlägt; ab Werk 4 |
 | Gespeicherte Datei aus dem E-Mail-Dialog senden | der E-Mail-Dialog eines gebuchten Dokuments, für das diese Regel gilt, sendet die gespeicherte Datei statt eines neuen Ausdrucks ([Der E-Mail-Dialog](#der-e-mail-dialog)) |
-| Anhang | **Gespeicherte Datei aus Feld**: die Datei, die in einem Anhangfeld des Dokuments gespeichert ist, aus einer Liste gewählt, nie ein neuer Ausdruck; **Alle gespeicherten Anhänge**: jede Datei, die am Dokument hängt; **Druckformat**: ein PDF des Dokuments in einem Druckformat; **Keiner** |
+| Anhang | **Gespeicherte Datei aus Feld**: die Datei, die in einem Anhangfeld des Dokuments gespeichert ist, aus einer Liste gewählt, nie ein neuer Ausdruck; **Alle gespeicherten Anhänge**: jede Datei, die am Dokument hängt; **Druckformat**: ein PDF des Dokuments in einem Druckformat, ohne eines im Standard-Druckformat des Dokumenttyps; **Keiner** |
 
 Mehrere Regeln dürfen denselben Dokumenttyp beim selben Ereignis versenden; das Speichern einer Regel warnt, wenn eine andere aktive Regel desselben Typs und Ereignisses dasselbe Dokument versenden kann. Das Speichern lehnt eine Regel ab, die nicht versenden könnte: das Ereignis Buchen bei einem DocType, der sich nicht buchen lässt, eine Bedingung, die kein Python-Ausdruck ist, einen Kanal, den keine App anbietet, ein Empfängerfeld, das keinen Text enthält, eine Adresse, die keine E-Mail-Adresse ist, eine E-Mail-Regel ohne Konto oder E-Mail-Vorlage, eine Vorlage, die nicht im HTML-Modus oder für einen anderen Dokumenttyp ist, einen Betreff oder Text, der keine gültige Vorlage ist, ein Anhangfeld, das kein Anhangfeld ist, oder ein fehlendes Druckformat.
 
@@ -99,6 +99,16 @@ Ein fehlgeschlagener Versand lässt das Buchen nie fehlschlagen; der Versand wir
 - die Regel: Ausgangsrechnung, Ereignis Buchen, das Unternehmen, Rückgaben nicht versenden, Empfänger aus dem Kontakt der Rechnung, die Vorlage, die gespeicherte Datei aus dem Feld Rechnungs-PDF, die eine E-Rechnung enthalten muss, und Gespeicherte Datei aus dem E-Mail-Dialog senden.
 
 Erneutes Laden ändert nichts, was es gibt, auch nicht, was eine Person seitdem geändert hat. Welche App das hybride PDF mit der eingebetteten E-Rechnung im Feld speichert, wählt die Site: Mit PDF on Submit tut es eine Zeile für Ausgangsrechnung mit dem Feld `invoice_pdf` in seinen Einstellungen; die Vorlage sagt, wenn eine solche Zeile fehlt oder keine solche App installiert ist.
+
+## Die Vorlage Mahnung per E-Mail auf Anfrage
+
+**Vorlage laden** bietet auch „Mahnung per E-Mail auf Anfrage“ an, auf Deutsch oder Englisch, für ein Unternehmen. Sie legt die E-Mail-Vorlage „Versandbote: Mahnung per E-Mail“ oder „Versandbote: Dunning by E-Mail“ im HTML-Modus für Mahnung an, nur wenn es sie nicht gibt, und nie überschrieben, und die Regel: Mahnung, Ereignis Manuell, das Unternehmen, Empfänger aus dem Kontakt der Mahnung, die Vorlage und den Ausdruck der Mahnung als Anhang im Standard-Druckformat von Mahnung. Erneutes Laden ändert nichts, was es gibt.
+
+Die Regel versendet nie von selbst beim Buchen. Eine Mahnung geht hinaus, wenn eine Person die Regel unter **Nach Regel senden** in ihrem Formular wählt oder wenn die Forderungs-App Forderungsbote sie für eine Stufe versendet, deren Aktion die Regel nennt; das Druckformat der Stufe, wo ihre Aktion eines nennt, ersetzt für diese Mahnung das Standard-Druckformat ([Schnittstellen](interfaces.md#mahnschreiben-für-forderungsbote)). Eine Mahnung wird je Regel einmal versendet; das Formular der Mahnung zeigt den Versand.
+
+Der Text nennt die Rechnungen der Mahnung, ihren Betrag und, wo Forderungsbote eine an der Mahnung gespeichert hat, die Zahlungsfrist; auf einer Site ohne Forderungsbote oder bei einer Mahnung ohne Frist entfällt der Satz zur Frist.
+
+ERPNext übernimmt die Kontakt-E-Mail der Rechnung in eine daraus erstellte Mahnung, setzt die Kontaktperson der Mahnung aber bei jedem Speichern neu auf den Hauptkontakt des Kunden; das Schreiben richtet sich an diese Person. Bei einer Mahnung nimmt der E-Mail-Kanal deshalb zuerst die E-Mail der Kontaktperson und die übernommene Kontakt-E-Mail nur, wenn die Mahnung keine Kontaktperson hat oder diese keine E-Mail.
 
 ## Der E-Mail-Dialog
 

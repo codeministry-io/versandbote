@@ -170,3 +170,17 @@ jobs:
           bench --site test_site uninstall-app versandbote --yes --no-backup
           (cd sites && ../env/bin/python -m versandbote.tests.ci test_site check_the_site_without_the_app)
           bench --site test_site migrate
+
+      - name: Send a levelled Dunning with the receivables app
+        # Forderungsbote pinned to a commit of its main, installed after the removal check, with the app again.
+        working-directory: /home/runner/frappe-bench
+        env:
+          FORDERUNGSBOTE_COMMIT: 4ca0fbc8513232b4dbacfac9a67f11f3899b6bd4
+          VERSANDBOTE_WITH_FORDERUNGSBOTE: '1'
+        run: |
+          bench get-app --branch main https://github.com/encircle360-oss/forderungsbote
+          git -C apps/forderungsbote fetch --quiet origin "$FORDERUNGSBOTE_COMMIT"
+          git -C apps/forderungsbote checkout --quiet "$FORDERUNGSBOTE_COMMIT"
+          bench --site test_site install-app versandbote
+          bench --site test_site install-app forderungsbote
+          bench --site test_site run-tests --app versandbote --module versandbote.tests.test_dunning_receivables

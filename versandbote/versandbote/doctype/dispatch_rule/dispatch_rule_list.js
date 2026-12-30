@@ -11,7 +11,10 @@ frappe.listview_settings["Dispatch Rule"] = {
 						fieldname: "preset",
 						fieldtype: "Select",
 						label: __("Preset"),
-						options: [{ value: "invoice_email", label: __("Invoice by E-Mail on Submit") }],
+						options: [
+							{ value: "invoice_email", label: __("Invoice by E-Mail on Submit") },
+							{ value: "dunning_email", label: __("Dunning by E-Mail on Request") },
+						],
 						default: "invoice_email",
 						reqd: 1,
 					},

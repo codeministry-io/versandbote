@@ -13,6 +13,9 @@ Versandbote imports no other app of the family, and no app of the family imports
 | [Send a document](#send-a-document) | `versandbote.api.send` | other apps call Versandbote | available since 0.1.0 |
 | [Send a failed dispatch again](#send-a-failed-dispatch-again) | `versandbote.api.retry` | other apps call Versandbote | available since 0.1.0 |
 | [Send a document again on request](#send-a-document-again-on-request) | `versandbote.api.send_again` | other apps call Versandbote | available since 0.1.0 |
+| [Check a rule before sending](#check-a-rule-before-sending) | `versandbote.api.check_rule` | other apps call Versandbote | available since 0.1.0 |
+| [Describe the interface](#describe-the-interface) | `versandbote.api.describe` | other apps call Versandbote | available since 0.1.0 |
+| [Dunning letters for Forderungsbote](#dunning-letters-for-forderungsbote) | hooks `forderungsbote_dispatch_channels`, `forderungsbote_dispatch_rules`, `versandbote.api.dunning_rules` | Versandbote offers, Forderungsbote reads | available since 0.1.0 |
 | [Register a channel](#register-a-channel) | hook `versandbote_channels` | other apps offer, Versandbote reads | available since 0.1.0 |
 | [The Dispatch record](#the-dispatch-record) | DocType `Dispatch` | other apps read | available since 0.1.0 |
 | [Dispatch targets](#dispatch-targets) | DocType `Dispatch Target`, `versandbote.api.target_endpoint` | channels read | available since 0.1.0 |
@@ -23,7 +26,7 @@ Versandbote imports no other app of the family, and no app of the family imports
 
 `versandbote.api.send(doctype, name, *, rule=None, channel=None, recipients=None, cc=None, bcc=None, subject=None, message=None, attachments=None, print_format=None, sender_account=None, target=None, ignore_permissions=False)` sends one document now and returns its `Dispatch` document. State: available since 0.1.0.
 
-- **With a rule** (`rule`: the name of a `Dispatch Rule`): the rule decides recipients, sender, text and attachments; no other of the optional arguments may be given. The rule must be enabled, be a rule of the document's DocType, and hold for the document, which must be submitted if its DocType can be submitted and must not be cancelled. A document is sent at most once by the same rule: when a Dispatch of this rule and document exists, it is returned unchanged, whatever its status.
+- **With a rule** (`rule`: the name of a `Dispatch Rule`): the rule decides recipients, sender, text and attachments; no other of the optional arguments may be given, except `print_format` for a rule whose attachment is a print format: it replaces the rule's print format (or, where the rule names none, the default print format of the DocType) for this Dispatch and is kept on it, so that a retry prints the same. The rule must be enabled, be a rule of the document's DocType, and hold for the document, which must be submitted if its DocType can be submitted and must not be cancelled. A document is sent at most once by the same rule: when a Dispatch of this rule and document exists, it is returned unchanged, whatever its status.
 - **With a channel** (`channel`: the name of a registered channel, such as `email`): the arguments say what is sent. `recipients`, `cc` and `bcc` are lists of addresses; without `recipients` the channel's contact of the document is used. `subject` and `message` are the text (HTML for e-mail). `attachments` is a list of names of `File` documents attached to the document; `print_format` adds a PDF of the document in that print format. `sender_account` is the outgoing `Email Account` for the e-mail channel; without it Frappe's default outgoing account sends. `target` is the name of an enabled `Dispatch Target` of the channel, required for a channel that sends to one and refused for any other; a rule names its target itself. A cancelled document, or one that is not submitted, is refused. Each call is a new Dispatch.
 - Exactly one of `rule` and `channel` is given.
 - **Rights.** The person of the session needs the right `email` on the document, unless the caller passes `ignore_permissions=True` for a sending it has authorised itself.
@@ -40,6 +43,38 @@ Versandbote imports no other app of the family, and no app of the family imports
 ## Send a document again on request
 
 `versandbote.api.send_again(dispatch, reason, *, ignore_permissions=False)` sends the document of a Dispatch once more on purpose, after that Dispatch reached its end (`Sent`, `Failed`, `Unknown` or `Not Sent`): a new Dispatch with the origin `Send Again`, the `reason` (required) and a link to the first in `previous`, composed anew from the rule, or from the first Dispatch when it had none. It needs the right `email` on the document and writes in the caller's transaction like `send`. State: available since 0.1.0.
+
+## Check a rule before sending
+
+`versandbote.api.check_rule(rule, doctype, name=None, *, ignore_permissions=False)` returns the refusal code a sending by the rule would meet, or `None` when nothing stands in its way; it makes, records and sends nothing. Without `name` it checks the rule for the DocType; with `name` also for that document. It runs the same functions `send` runs before it makes a Dispatch and at the hand-over, so the two cannot differ. With `name` it needs the right `email` on the document, as `send` does, unless `ignore_permissions=True`. State: available since 0.1.0.
+
+| Code | Meaning | Checked |
+|---|---|---|
+| `rule_disabled` | the rule is disabled | always |
+| `rule_other_doctype` | the rule is for another DocType | always |
+| `template_not_html` | the rule's e-mail template is not in HTML mode | always |
+| `template_other_doctype` | the rule's e-mail template names another DocType | always |
+| `document_cancelled` | the document is cancelled | with `name` |
+| `document_draft` | the document can be submitted and is not | with `name` |
+| `rule_does_not_apply` | the rule's company, returns setting or condition does not hold for the document | with `name` |
+| `no_recipient` | the rule finds no recipient for the document | with `name` |
+| `recipient_invalid` | a recipient, CC or BCC of the e-mail channel is no e-mail address | with `name` |
+| `stored_file_missing` | the rule attaches a stored file that is not attached yet | with `name` |
+
+`send` refuses the first group of codes and the document's state by raising before it makes a Dispatch (`rule_other_doctype`, `document_cancelled`, `document_draft`, `rule_disabled`, `rule_does_not_apply`); the others it meets at the hand-over, where they fail the Dispatch with the reason, or, for `stored_file_missing`, leave it Waiting. A check that passes is no promise: a template that renders an empty value, the channel itself or a change between the check and the sending can still fail the Dispatch.
+
+## Describe the interface
+
+`versandbote.api.describe()` returns `{"app": "versandbote", "version": ..., "interface": 1, "functions": [...]}`: the version of the app, the version of this interface, which changes only with an incompatible change, and the names of the functions of `versandbote.api` this page describes. A caller checks these instead of probing signatures. State: available since 0.1.0.
+
+## Dunning letters for Forderungsbote
+
+The receivables app Forderungsbote lets each dunning level name what happens with a Dunning; a level's action can name a channel and a Dispatch Rule. Versandbote declares both in its `hooks.py`, which Forderungsbote reads; neither app imports the other. State: available since 0.1.0.
+
+- **`forderungsbote_dispatch_channels = ["email"]`**: the channels Versandbote offers for a level's action.
+- **`forderungsbote_dispatch_rules = "versandbote.api.dunning_rules"`**: `versandbote.api.dunning_rules(dunning_type=None)` returns the names of the enabled Dispatch Rules for `Dunning`. With a Dunning Type it leaves out the rules of another company than the Dunning Type's; a rule with a condition stays in the list, because a condition is judged per Dunning, which `check_rule(rule, "Dunning", name)` answers.
+- **Sending.** Forderungsbote, or a person, sends a Dunning with `send("Dunning", name, rule=rule)`, passing `print_format` when the level's action names one. The same rule and Dunning give the same Dispatch, however often it is called; the form of the Dunning shows it as the form of an invoice does.
+- **The preset "Dunning by E-Mail on Request"** makes such a rule ([Sending](sending.md#the-preset-dunning-by-e-mail-on-request)).
 
 ## Register a channel
 

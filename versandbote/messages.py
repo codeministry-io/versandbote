@@ -20,7 +20,6 @@ RULE_PROBLEMS = {
 	"subject_invalid": "The subject of the e-mail template is no valid template.",
 	"message_invalid": "The text of the e-mail template is no valid template.",
 	"attachment_field_invalid": "Choose an attach field of the document type that holds the stored file.",
-	"print_format_missing": "Choose the print format of the attachment.",
 	"target_missing": "This channel sends to a dispatch target; choose one.",
 	"target_other_channel": "The dispatch target belongs to another channel.",
 	"target_not_used": "This channel sends to no dispatch target; leave the target empty.",
