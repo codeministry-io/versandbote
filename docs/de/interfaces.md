@@ -1,4 +1,4 @@
-<!-- translated from docs/en/interfaces.md sha256 a0b098be0c8af9b403bf9458e7c26fc7e469aeb832084b30d75d15b7de367eaa -->
+<!-- translated from docs/en/interfaces.md sha256 feebeb94612d1f1d208541a419911a5bdb6a06904c633b8f70634f2370dee665 -->
 # Schnittstellen
 
 [English](../en/interfaces.md)
@@ -47,10 +47,11 @@ Versandbote importiert keine andere App der Familie, und keine App der Familie i
 
 ## Eine Regel vor dem Versand prüfen
 
-`versandbote.api.check_rule(rule, doctype, name=None, *, ignore_permissions=False)` gibt den Ablehnungscode zurück, auf den ein Versand nach der Regel träfe, oder `None`, wenn nichts entgegensteht; es legt nichts an, hält nichts fest und versendet nichts. Ohne `name` prüft es die Regel für den DocType, mit `name` auch für dieses Dokument. Es führt dieselben Funktionen aus, die `send` ausführt, bevor es einen Versand anlegt, und bei der Übergabe, sodass beide nicht auseinanderlaufen können. Mit `name` braucht es wie `send` das Recht `email` am Dokument, außer mit `ignore_permissions=True`. Stand: verfügbar seit 0.1.0.
+`versandbote.api.check_rule(rule, doctype, name=None, *, ignore_permissions=False)` gibt den Ablehnungscode zurück, auf den ein Versand nach der Regel träfe, oder `None`, wenn nichts entgegensteht; es legt nichts an, hält nichts fest und versendet nichts. Ohne `name` prüft es die Regel für den DocType, mit `name` auch für dieses Dokument. Es führt die Funktionen aus, die `send` ausführt, bevor es einen Versand anlegt, und, soweit sie nur lesen, die der Übergabe: Die gespeicherte Datei wird geprüft, wie der Versand sie prüft. Es löst für eine Regel oder ein Dokument, das es nicht beurteilen kann, nie aus; es antwortet mit einem Code. Mit `name` braucht es wie `send` das Recht `email` am Dokument, außer mit `ignore_permissions=True`. Stand: verfügbar seit 0.1.0.
 
 | Code | Bedeutung | Geprüft |
 |---|---|---|
+| `rule_unknown` | es gibt keine Versandregel dieses Namens, etwa eine gelöschte, die eine andere App noch nennt | immer |
 | `rule_disabled` | die Regel ist deaktiviert | immer |
 | `rule_other_doctype` | die Regel gehört zu einem anderen DocType | immer |
 | `template_not_html` | die E-Mail-Vorlage der Regel ist nicht im HTML-Modus | immer |
@@ -58,9 +59,14 @@ Versandbote importiert keine andere App der Familie, und keine App der Familie i
 | `document_cancelled` | das Dokument ist storniert | mit `name` |
 | `document_draft` | das Dokument lässt sich buchen und ist nicht gebucht | mit `name` |
 | `rule_does_not_apply` | Unternehmen, Rückgaben-Einstellung oder Bedingung der Regel gelten nicht für das Dokument | mit `name` |
+| `condition_error` | die Bedingung der Regel lässt sich für das Dokument nicht auswerten | mit `name` |
+| `channel_unknown` | keine installierte App bietet den Kanal der Regel an | mit `name` |
 | `no_recipient` | die Regel findet keinen Empfänger für das Dokument | mit `name` |
 | `recipient_invalid` | ein Empfänger, CC oder BCC des E-Mail-Kanals ist keine E-Mail-Adresse | mit `name` |
 | `stored_file_missing` | die Regel hängt eine gespeicherte Datei an, die noch nicht angehängt ist | mit `name` |
+| `stored_file_changed` | die gespeicherte Datei ist nicht die, die ein Versand des Dokuments zuvor übergeben hat | mit `name` |
+| `stored_pdf_too_large` | das gespeicherte PDF muss eine E-Rechnung tragen und ist zu groß zum Öffnen | mit `name` |
+| `einvoice_missing` | das gespeicherte PDF muss eine E-Rechnung tragen und trägt keine | mit `name` |
 
 `send` lehnt die erste Gruppe von Codes und den Zustand des Dokuments ab, indem es auslöst, bevor es einen Versand anlegt (`rule_other_doctype`, `document_cancelled`, `document_draft`, `rule_disabled`, `rule_does_not_apply`); auf die anderen trifft es bei der Übergabe, wo sie den Versand mit dem Grund fehlschlagen lassen oder ihn, bei `stored_file_missing`, warten lassen. Eine bestandene Prüfung ist kein Versprechen: Eine Vorlage, die einen leeren Wert ausgibt, der Kanal selbst oder eine Änderung zwischen Prüfung und Versand können den Versand noch fehlschlagen lassen.
 

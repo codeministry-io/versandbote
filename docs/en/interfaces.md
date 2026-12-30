@@ -46,10 +46,11 @@ Versandbote imports no other app of the family, and no app of the family imports
 
 ## Check a rule before sending
 
-`versandbote.api.check_rule(rule, doctype, name=None, *, ignore_permissions=False)` returns the refusal code a sending by the rule would meet, or `None` when nothing stands in its way; it makes, records and sends nothing. Without `name` it checks the rule for the DocType; with `name` also for that document. It runs the same functions `send` runs before it makes a Dispatch and at the hand-over, so the two cannot differ. With `name` it needs the right `email` on the document, as `send` does, unless `ignore_permissions=True`. State: available since 0.1.0.
+`versandbote.api.check_rule(rule, doctype, name=None, *, ignore_permissions=False)` returns the refusal code a sending by the rule would meet, or `None` when nothing stands in its way; it makes, records and sends nothing. Without `name` it checks the rule for the DocType; with `name` also for that document. It runs the functions `send` runs before it makes a Dispatch and, as far as they only read, those of the hand-over: the stored file is checked as the sending checks it. It never raises for a rule or document it cannot judge; it answers with a code. With `name` it needs the right `email` on the document, as `send` does, unless `ignore_permissions=True`. State: available since 0.1.0.
 
 | Code | Meaning | Checked |
 |---|---|---|
+| `rule_unknown` | there is no Dispatch Rule of that name, for example one deleted while another app still names it | always |
 | `rule_disabled` | the rule is disabled | always |
 | `rule_other_doctype` | the rule is for another DocType | always |
 | `template_not_html` | the rule's e-mail template is not in HTML mode | always |
@@ -57,9 +58,14 @@ Versandbote imports no other app of the family, and no app of the family imports
 | `document_cancelled` | the document is cancelled | with `name` |
 | `document_draft` | the document can be submitted and is not | with `name` |
 | `rule_does_not_apply` | the rule's company, returns setting or condition does not hold for the document | with `name` |
+| `condition_error` | the rule's condition cannot be evaluated for the document | with `name` |
+| `channel_unknown` | no installed app offers the rule's channel | with `name` |
 | `no_recipient` | the rule finds no recipient for the document | with `name` |
 | `recipient_invalid` | a recipient, CC or BCC of the e-mail channel is no e-mail address | with `name` |
 | `stored_file_missing` | the rule attaches a stored file that is not attached yet | with `name` |
+| `stored_file_changed` | the stored file is not the one a dispatch of the document handed over before | with `name` |
+| `stored_pdf_too_large` | the stored PDF must carry an e-invoice and is too large to open | with `name` |
+| `einvoice_missing` | the stored PDF must carry an e-invoice and carries none | with `name` |
 
 `send` refuses the first group of codes and the document's state by raising before it makes a Dispatch (`rule_other_doctype`, `document_cancelled`, `document_draft`, `rule_disabled`, `rule_does_not_apply`); the others it meets at the hand-over, where they fail the Dispatch with the reason, or, for `stored_file_missing`, leave it Waiting. A check that passes is no promise: a template that renders an empty value, the channel itself or a change between the check and the sending can still fail the Dispatch.
 

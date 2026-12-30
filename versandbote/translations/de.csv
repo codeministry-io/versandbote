@@ -250,6 +250,9 @@ The stored file of the document is not the one an earlier dispatch handed over: 
 The print format the caller chose for this dispatch in place of the rule's.,"Das Druckformat, das der Aufrufer für diesen Versand anstelle desjenigen der Regel gewählt hat."
 Dunning by E-Mail on Request,Mahnung per E-Mail auf Anfrage
 Empty: the default print format of the document type.,Leer: das Standard-Druckformat des Dokumenttyps.
+There is no such dispatch rule.,Diese Versandregel gibt es nicht.
+The condition of the rule cannot be evaluated for this document.,Die Bedingung der Regel lässt sich für dieses Dokument nicht auswerten.
+No installed app offers the channel of the rule.,Keine installierte App bietet den Kanal der Regel an.
 Document Type,Dokumenttyp,Dispatch
 Document,Dokument,Dispatch
 Dispatch Rule,Versandregel,Dispatch

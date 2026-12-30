@@ -220,6 +220,8 @@ def check_rule(
 ) -> str | None:
 	"""The refusal code a sending by the rule would meet, for a document type or, with a name, for that document;
 	None when nothing stands in its way. Makes and sends nothing."""
+	if not rule or not frappe.db.exists(RULE, rule):
+		return "rule_unknown"
 	found = frappe.get_doc(RULE, rule)
 	document = None
 	if name is not None:

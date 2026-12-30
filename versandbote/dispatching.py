@@ -122,19 +122,42 @@ def recipient_problem(recipients, cc, bcc, channel) -> str | None:
 	return None
 
 
+def stored_problem(
+	document, field: str, content: bytes, require_einvoice, accepted: str | None = None
+) -> str | None:
+	"""Why a stored file in a field of a document may not go out, or None: it is not the file a dispatch of the
+	document and field handed over before, unless accepted; or it must carry an e-invoice and is too large to open
+	or carries none. Reads only."""
+	if not stored_file_allowed(document, field, fingerprint.digest(content), accepted):
+		return "stored_file_changed"
+	if require_einvoice:
+		if len(content) > einvoice.LARGEST_PDF:
+			return "stored_pdf_too_large"
+		if not einvoice.embedded_einvoice(content):
+			return "einvoice_missing"
+	return None
+
+
 def rule_problem(rule, doctype: str, document=None) -> str | None:
 	"""The refusal code a sending by the rule would meet, for a type or for one document, without making or sending
-	anything: the checks before a Dispatch is made, then those of the hand-over. The sending itself runs the same
-	functions, so the two cannot differ."""
+	anything: the checks before a Dispatch is made, then those of the hand-over that read the site, through the
+	functions the sending runs. What only the sending can meet, such as a template that renders an empty value, a
+	refusal of the channel or a change between the check and the sending, it cannot foresee."""
 	if document is None:
 		if rule.disabled:
 			return "rule_disabled"
 		if rule.document_type != doctype:
 			return "rule_other_doctype"
 		return template_problem(rule, doctype)
-	problem = upfront_problem(rule, document) or template_problem(rule, doctype)
+	try:
+		problem = upfront_problem(rule, document)
+	except Exception:
+		return "condition_error"
+	problem = problem or template_problem(rule, doctype)
 	if problem:
 		return problem
+	if rule.channel not in registry.channels():
+		return "channel_unknown"
 	channel = registry.channel(rule.channel)
 	problem = recipient_problem(
 		recipients_of(rule, document, channel), split(rule.cc), split(rule.bcc), channel
@@ -142,9 +165,11 @@ def rule_problem(rule, doctype: str, document=None) -> str | None:
 	if problem:
 		return problem
 	try:
-		stored_files(rule, document)
+		files = stored_files(rule, document)
 	except NotReady:
 		return "stored_file_missing"
+	if rule.attachment_source == rules.STORED_FILE and files:
+		return stored_problem(document, rule.attachment_field, file_content(files[0]), rule.require_einvoice)
 	return None
 
 
@@ -633,13 +658,11 @@ def check_stored(dispatch, rule, document, files: list) -> None:
 		file.name,
 		digest,
 	)
-	if not stored_file_allowed(document, rule.attachment_field, digest, dispatch.get("accepted_sha256")):
-		raise refusal("stored_file_changed")
-	if rule.require_einvoice:
-		if len(content) > einvoice.LARGEST_PDF:
-			raise refusal("stored_pdf_too_large")
-		if not einvoice.embedded_einvoice(content):
-			raise refusal("einvoice_missing")
+	problem = stored_problem(
+		document, rule.attachment_field, content, rule.require_einvoice, dispatch.get("accepted_sha256")
+	)
+	if problem:
+		raise refusal(problem)
 
 
 def compose_from_rule(dispatch, rule, document, channel) -> tuple[dict, list]:
