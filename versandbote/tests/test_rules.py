@@ -15,7 +15,19 @@ FACTS = rules.Facts(
 	},
 	submittable=True,
 	channels=frozenset({"email"}),
+	template={
+		"use_html": True,
+		"reference_doctype": "Sales Invoice",
+		"subject": "Invoice {{ doc.name }}",
+		"body": "<p>{{ doc.customer_name }}</p>",
+	},
 )
+
+
+def with_template(**changes) -> rules.Facts:
+	return rules.Facts(FACTS.fieldtypes, FACTS.submittable, FACTS.channels, template=FACTS.template | changes)
+
+
 RULE = {
 	"event": "Submit",
 	"condition": "not doc.is_return",
@@ -23,8 +35,8 @@ RULE = {
 	"recipient_source": rules.FROM_CONTACT,
 	"bcc": "office@example.com",
 	"sender_account": "Billing",
-	"subject": "Invoice {{ doc.name }}",
-	"message": "<p>{{ doc.customer_name }}</p>",
+	"document_type": "Sales Invoice",
+	"email_template": "Invoice",
 	"cc": "",
 	"attachment_source": rules.STORED_FILE,
 	"attachment_field": "invoice_pdf",
@@ -34,6 +46,8 @@ RULE = {
 class RuleProblemsTest(TestCase):
 	def test_a_complete_rule_has_no_problem(self):
 		self.assertEqual(rules.problems(RULE, FACTS), [])
+		self.assertEqual(rules.problems(RULE, with_template(reference_doctype=None)), [])
+		self.assertEqual(rules.problems(RULE, rules.Facts(FACTS.fieldtypes, True, FACTS.channels)), [])
 		self.assertEqual(rules.problems(RULE | {"condition": ""}, FACTS), [])
 		self.assertEqual(rules.problems(RULE | {"condition": None, "bcc": None}, FACTS), [])
 
@@ -56,9 +70,11 @@ class RuleProblemsTest(TestCase):
 			({"recipient_source": rules.FIXED, "recipients": "billing"}, FACTS, "recipients_invalid"),
 			({"bcc": "office"}, FACTS, "bcc_invalid"),
 			({"sender_account": None}, FACTS, "sender_account_missing"),
-			({"subject": " "}, FACTS, "subject_missing"),
-			({"subject": "Invoice {{ doc.name"}, FACTS, "subject_invalid"),
-			({"message": "{% if %}"}, FACTS, "message_invalid"),
+			({"email_template": None}, FACTS, "email_template_missing"),
+			({}, with_template(use_html=False), "template_not_html"),
+			({}, with_template(reference_doctype="Sales Order"), "template_other_doctype"),
+			({}, with_template(subject="Invoice {{ doc.name"), "subject_invalid"),
+			({}, with_template(body="{% if %}"), "message_invalid"),
 			({"cc": "office"}, FACTS, "cc_invalid"),
 			({"attachment_field": "customer_name"}, FACTS, "attachment_field_invalid"),
 			({"attachment_source": rules.PRINT_FORMAT, "print_format": None}, FACTS, "print_format_missing"),
@@ -71,7 +87,7 @@ class RuleProblemsTest(TestCase):
 		rule = RULE | {
 			"channel": "letter_post",
 			"sender_account": None,
-			"subject": None,
+			"email_template": None,
 			"recipient_source": rules.FIXED,
 			"recipients": "Muster GmbH, Musterweg 1",
 			"bcc": "not an address",
@@ -131,12 +147,14 @@ class RuleProblemsTest(TestCase):
 			{"recipient_source": rules.FIXED, "recipients": ""},
 			{"recipient_source": rules.FIXED, "recipients": "x"},
 			{"bcc": "x"},
-			{"sender_account": None, "subject": ""},
-			{"subject": "{{", "message": "{%", "cc": "x"},
+			{"sender_account": None, "email_template": None},
+			{"cc": "x"},
 			{"attachment_field": None},
 			{"attachment_source": rules.PRINT_FORMAT},
 		):
 			codes |= set(rules.problems(RULE | changes, rules.Facts(FACTS.fieldtypes, False, FACTS.channels)))
+		broken = with_template(use_html=False, reference_doctype="Sales Order", subject="{{", body="{%")
+		codes |= set(rules.problems(RULE, broken))
 		self.assertEqual(sorted(codes), sorted(messages.RULE_PROBLEMS))
 
 

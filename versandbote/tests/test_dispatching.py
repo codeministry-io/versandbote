@@ -660,6 +660,30 @@ class RuleTest(DispatchTestCase):
 			with self.subTest(values=values), self.assertRaises(frappe.ValidationError):
 				rule(**values)
 
+	def test_a_rule_takes_only_an_e_mail_template_in_html_mode_for_its_document_type(self):
+		helpers.template("Versandbote Rich Text", use_html=0, response="<p>{{ doc.name }}</p>")
+		helpers.template("Versandbote Orders", reference_doctype="Sales Order")
+		for name in ("Versandbote Rich Text", "Versandbote Orders"):
+			with self.subTest(template=name), self.assertRaises(frappe.ValidationError):
+				rule(email_template=name)
+
+	def test_a_template_switched_back_to_the_rich_text_editor_fails_the_dispatch(self):
+		sending = rule(event="Manual")
+		document = invoice()
+		store_pdf(document)
+		frappe.db.set_value("Email Template", helpers.TEMPLATE, "use_html", 0)
+		dispatch = api.send("Sales Invoice", document.name, rule=sending.name)
+		self.assertEqual(dispatch.status, "Failed")
+		self.assertIn("no longer uses HTML", dispatch.error)
+
+	def test_the_dispatch_keeps_the_template_it_was_written_from(self):
+		sending = rule(event="Manual")
+		document = invoice()
+		store_pdf(document)
+		self.assertEqual(
+			api.send("Sales Invoice", document.name, rule=sending.name).email_template, helpers.TEMPLATE
+		)
+
 	def test_saving_warns_about_another_rule_that_can_send_the_same_document(self):
 		rule(title="First")
 		frappe.clear_messages()

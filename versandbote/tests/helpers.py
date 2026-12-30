@@ -60,6 +60,7 @@ SENDER = "billing@example.com"
 ACCOUNT = "Versandbote Billing"
 OTHER_SENDER = "office@example.com"
 OTHER_ACCOUNT = "Versandbote Office"
+TEMPLATE = "Versandbote Test Invoice"
 SUBJECT = "Invoice {{ doc.name }}"
 MESSAGE = "<p>Dear {{ doc.customer_name }}, please find invoice {{ doc.name }} of {{ formatted.grand_total }} attached.</p>"
 PRINT_FORMAT = "Versandbote Invoice Print"
@@ -192,6 +193,7 @@ def make_data() -> None:
 			"html": "<p>{{ doc.name }}</p>",
 		},
 	)
+	template(TEMPLATE)
 	make_stored_field()
 	frappe.db.commit()  # nosemgrep: frappe-manual-commit -- the guard compares against a committed state
 
@@ -239,8 +241,22 @@ def store_pdf(document, content: bytes = PDF):
 	return file
 
 
-def rule(title: str = "Invoice by e-mail", **values):
-	"""A rule that sends a submitted Sales Invoice with its stored PDF to the contact of the invoice."""
+def template(name: str, subject: str = SUBJECT, html: str = MESSAGE, **values) -> str:
+	"""An e-mail template in HTML mode."""
+	return make(
+		"Email Template",
+		name,
+		{"name": name, "subject": subject, "use_html": 1, "response_html": html, **values},
+	)
+
+
+def rule(title: str = "Invoice by e-mail", subject: str | None = None, message: str | None = None, **values):
+	"""A rule that sends a submitted Sales Invoice with its stored PDF to the contact of the invoice; with a subject or
+	a text of its own, it gets an e-mail template of its own."""
+	if subject is not None or message is not None:
+		values.setdefault(
+			"email_template", template(f"Versandbote {title}", subject or SUBJECT, message or MESSAGE)
+		)
 	return frappe.get_doc(
 		{
 			"doctype": "Dispatch Rule",
@@ -252,8 +268,7 @@ def rule(title: str = "Invoice by e-mail", **values):
 			"recipient_source": "Contact of the Document",
 			"bcc": "archive@example.com",
 			"sender_account": ACCOUNT,
-			"subject": SUBJECT,
-			"message": MESSAGE,
+			"email_template": TEMPLATE,
 			"attachment_source": "Stored File from Field",
 			"attachment_field": STORED_FIELD,
 			**values,
@@ -264,6 +279,7 @@ def rule(title: str = "Invoice by e-mail", **values):
 # The DocTypes whose rows a module of site tests leaves as it found them.
 WATCHED = (
 	"Dispatch",
+	"Email Template",
 	"Communication",
 	"Note",
 	"Dispatch Rule",

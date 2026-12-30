@@ -86,7 +86,11 @@ class ConcurrencyTest(IntegrationTestCase):
 		frappe.db.delete("Email Queue", {"name": ("in", queues or [""])})
 		frappe.db.delete("Communication Link", {"parent": ("in", communications or [""])})
 		frappe.db.delete("Communication", {"name": ("in", communications or [""])})
-		for doctype, name in (("Note", self.note.name), ("Dispatch Rule", self.rule.name)):
+		for doctype, name in (
+			("Note", self.note.name),
+			("Dispatch Rule", self.rule.name),
+			("Email Template", self.rule.email_template),
+		):
 			frappe.db.delete("Version", {"ref_doctype": doctype, "docname": name})
 			frappe.db.delete("Comment", {"reference_doctype": doctype, "reference_name": name})
 			frappe.db.delete(doctype, name)

@@ -166,7 +166,11 @@ class HooksTest(TestCase):
 		)
 		rule_fields = {field["fieldname"]: field for field in rule["fields"]}
 		self.assertEqual(rule_fields["condition"]["permlevel"], 1)
-		self.assertEqual(rule_fields["message"]["fieldtype"], "Code")
+		self.assertEqual(
+			(rule_fields["email_template"]["fieldtype"], rule_fields["email_template"]["options"]),
+			("Link", "Email Template"),
+		)
+		self.assertNotIn("message", rule_fields)
 		self.assertEqual(
 			(rule_fields["recipient_field"]["fieldtype"], rule_fields["attachment_field"]["fieldtype"]),
 			("Select", "Select"),
