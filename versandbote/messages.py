@@ -38,6 +38,8 @@ RULE_PROBLEMS = {
 	"http_no_file": "A request without a file takes no attachment; choose None and no linked documents.",
 	"http_fields_missing": "A request without a file needs at least one field.",
 	"http_field_twice": "Name each field of a request without a file once.",
+	"accepted_type_unknown": "Name only types Versandbote recognises: PDF, TIFF, JPEG, PNG, XML, ZIP.",
+	"largest_file_invalid": "The largest file size must not be negative.",
 	"copies_not_used": "This channel sends to its dispatch target only; leave CC and BCC empty.",
 }
 
@@ -93,6 +95,9 @@ SEND_PROBLEMS = {
 	"rule_sends_by_itself": "The rule sends by itself on submit; a sending another app decides needs a rule on request.",
 	"linked_document_cancelled": "A linked document whose file the rule attaches is cancelled.",
 	"linked_document_not_readable": "You may not read a linked document whose file the rule attaches.",
+	"file_type_not_accepted": "The content of the file {0} is of no type the rule accepts ({1}), so nothing was sent.",
+	"file_too_large": "The file {0} is larger than the rule accepts ({1} MB), so nothing was sent.",
+	"photo_unreadable": "The photo {0} cannot be opened to make a PDF of it.",
 	"attachments_too_large": "The attachments together are larger than one e-mail may carry (20 MB).",
 	"another_rule_sends_by_itself": "Another rule sends these documents by itself on submit; they would go out twice.",
 	"reason_missing": "Say why the document is sent again.",

@@ -472,3 +472,20 @@ E-Mail to a Secret Address,E-Mail an eine geheime Adresse
 Secret Address,Geheime Adresse
 Secret Address,Geheime Adresse,Dispatch Target
 "The one e-mail address the mail goes to. It is stored encrypted; rules, dispatches and messages show only the title of this target.","Die eine E-Mail-Adresse, an die die Nachricht geht. Sie wird verschlüsselt gespeichert; Regeln, Versände und Meldungen zeigen nur den Titel dieses Ziels."
+"Name only types Versandbote recognises: PDF, TIFF, JPEG, PNG, XML, ZIP.","Nur Typen nennen, die Versandbote erkennt: PDF, TIFF, JPEG, PNG, XML, ZIP."
+The largest file size must not be negative.,Die größte Dateigröße darf nicht negativ sein.
+"The content of the file {0} is of no type the rule accepts ({1}), so nothing was sent.","Der Inhalt der Datei {0} ist von keinem Typ, den die Regel annimmt ({1}), deshalb wurde nichts versendet."
+"The file {0} is larger than the rule accepts ({1} MB), so nothing was sent.","Die Datei {0} ist größer, als die Regel annimmt ({1} MB), deshalb wurde nichts versendet."
+The photo {0} cannot be opened to make a PDF of it.,"Das Foto {0} lässt sich nicht öffnen, um daraus ein PDF zu machen."
+Accepted File Types,Angenommene Dateitypen
+Accepted File Types,Angenommene Dateitypen,Dispatch Rule
+"The types the recipient takes, such as PDF, TIFF, judged by the content of a file and not by its name: PDF, TIFF, JPEG, PNG, XML, ZIP; empty: every file. A file of another type fails the dispatch.","Die Typen, die der Empfänger nimmt, etwa PDF, TIFF, beurteilt nach dem Inhalt einer Datei und nicht nach ihrem Namen: PDF, TIFF, JPEG, PNG, XML, ZIP; leer: jede Datei. Eine Datei eines anderen Typs lässt den Versand fehlschlagen."
+Largest File (MB),Größte Datei (MB)
+Largest File (MB),Größte Datei (MB),Dispatch Rule
+0: no limit of the rule. A larger file fails the dispatch.,0: keine Grenze der Regel. Eine größere Datei lässt den Versand fehlschlagen.
+Send Photos as PDF,Fotos als PDF versenden
+Send Photos as PDF,Fotos als PDF versenden,Dispatch Rule
+A stored JPEG or PNG goes out as a PDF of one page made from it. The photo stays unchanged at the document; the dispatch keeps the PDF and the SHA-256 of both.,Ein gespeichertes JPEG oder PNG geht als daraus erzeugtes PDF mit einer Seite hinaus. Das Foto bleibt unverändert am Dokument; der Versand behält das PDF und den SHA-256 von beiden.
+SHA-256 of the Original,SHA-256 des Originals
+SHA-256 of the Original,SHA-256 des Originals,Dispatch Attachment
+"The file of the document this one was made from, or the same file when it went out unchanged.","Die Datei des Dokuments, aus der diese erzeugt wurde, oder dieselbe Datei, wenn sie unverändert hinausging."

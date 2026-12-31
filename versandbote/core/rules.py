@@ -4,7 +4,7 @@ code that messages.py words. The controller of the DocType gives it the facts of
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 
-from versandbote.core import http, texts
+from versandbote.core import filetypes, http, texts
 from versandbote.core.addresses import invalid_emails, split
 
 SUBMIT = "Submit"
@@ -188,6 +188,10 @@ def _attachment_problems(rule: Mapping, facts: Facts) -> Iterable[str]:
 		and facts.fieldtypes.get(rule.get("attachment_field") or "") not in FILE_FIELDTYPES
 	):
 		yield "attachment_field_invalid"
+	if filetypes.unknown(rule.get("accepted_types")):
+		yield "accepted_type_unknown"
+	if (rule.get("largest_file") or 0) < 0:
+		yield "largest_file_invalid"
 
 
 def _http_problems(rule: Mapping) -> Iterable[str]:

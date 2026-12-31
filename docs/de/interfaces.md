@@ -1,4 +1,4 @@
-<!-- translated from docs/en/interfaces.md sha256 8699059dbff71edc988b3961d3493a668a60597879c1188ce273e52c0cb9915c -->
+<!-- translated from docs/en/interfaces.md sha256 e61ec1465c8c6fbd75dae9517ff7ca8ba36a93b8fa8e13d777520384dd466672 -->
 # Schnittstellen
 
 [English](../en/interfaces.md)
@@ -74,6 +74,8 @@ Versandbote importiert keine andere App der Familie, und keine App der Familie i
 | `stored_file_changed` | eine gespeicherte Datei ist nicht die, die ein Versand ihres Dokuments zuvor übergeben hat | mit `name` |
 | `stored_pdf_too_large` | ein gespeichertes PDF muss eine E-Rechnung tragen und ist zu groß zum Öffnen | mit `name` |
 | `einvoice_missing` | ein gespeichertes PDF muss eine E-Rechnung tragen und trägt keine | mit `name` |
+| `file_type_not_accepted` | eine gespeicherte Datei ist, nach ihrem Inhalt beurteilt, von keinem Typ, den die Regel annimmt | mit `name` |
+| `file_too_large` | eine gespeicherte Datei ist größer, als die Regel annimmt | mit `name` |
 | `attachments_too_large` | die gespeicherten Dateien sind zusammen größer, als eine E-Mail tragen darf (20 MB) | mit `name` |
 
 `rule_sends_by_itself` und `another_rule_sends_by_itself` gelten für jeden DocType, sodass eine Regel auf Anfrage neben einer Regel (oder Vorlage), die dieselben Dokumente beim Buchen versendet, Schwester-Apps verweigert wird, was beabsichtigt ist; sie gelten für Aufrufer, die selbst entscheiden, wann ein Dokument hinausgeht, etwa Forderungsbote für eine Stufe, die auf Bestätigung versendet; `send` selbst versendet nach einer solchen Regel weiterhin, wenn darum gebeten, wie Nach Regel senden im Desk. `versandbote.api.rules_sending_by_itself(rule, doctype=None, name=None, *, ignore_permissions=False)` gibt die anderen Regeln als `[{"name": ..., "title": ...}]` zurück, für ein Dokument, wenn `doctype` und `name` angegeben sind; für ein Dokument, das die Person nicht lesen darf, gibt es eine leere Liste zurück, da es etwas über das Dokument verrät, ob die Bedingung einer anderen Regel gilt. Server-Code, der den Versand bereits entschieden hat, etwa eine Automatisierung von Forderungsbote, die `check_rule` mit `ignore_permissions=True` aufruft, gibt hier ebenfalls `ignore_permissions=True` mit. `send` lehnt `rule_other_doctype` und den Zustand des Dokuments (`document_cancelled`, `document_draft`, `rule_disabled`, `rule_does_not_apply`) ab, indem es auslöst, bevor es einen Versand anlegt; auf die anderen Codes trifft es bei der Übergabe, wo sie den Versand mit dem Grund fehlschlagen lassen oder ihn, bei `stored_file_missing`, warten lassen. Eine bestandene Prüfung ist kein Versprechen: Eine Vorlage, die einen leeren Wert ausgibt, ein Ausdruck über der Grenze, der Kanal selbst oder eine Änderung zwischen Prüfung und Versand können den Versand noch fehlschlagen lassen.

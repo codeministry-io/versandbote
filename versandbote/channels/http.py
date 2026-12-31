@@ -11,13 +11,12 @@ import frappe
 from frappe import _
 from frappe.utils import strip_html
 
-from versandbote import messages
+from versandbote import files, messages
 from versandbote.core import fingerprint, http
 
 
 def file_content(name: str) -> bytes:
-	content = frappe.get_doc("File", name).get_content()
-	return content.encode("utf-8") if isinstance(content, str) else content
+	return files.file_content(frappe.get_doc("File", name))
 
 
 def failed(text: str) -> dict:

@@ -43,6 +43,9 @@
   "attachment_field",
   "print_format",
   "linked_attachments",
+  "accepted_types",
+  "largest_file",
+  "photos_as_pdf",
   "require_einvoice",
   "wait_hours",
   "use_in_email_dialog",
@@ -298,6 +301,27 @@
    "label": "Attachments of Linked Documents",
    "options": "Dispatch Rule Linked Attachment",
    "description": "Files of documents the document links, such as the invoices of a Dunning, attached to the same e-mail."
+  },
+  {
+   "fieldname": "accepted_types",
+   "fieldtype": "Data",
+   "label": "Accepted File Types",
+   "description": "The types the recipient takes, such as PDF, TIFF, judged by the content of a file and not by its name: PDF, TIFF, JPEG, PNG, XML, ZIP; empty: every file. A file of another type fails the dispatch."
+  },
+  {
+   "fieldname": "largest_file",
+   "fieldtype": "Int",
+   "label": "Largest File (MB)",
+   "default": "0",
+   "non_negative": 1,
+   "description": "0: no limit of the rule. A larger file fails the dispatch."
+  },
+  {
+   "fieldname": "photos_as_pdf",
+   "fieldtype": "Check",
+   "label": "Send Photos as PDF",
+   "default": "0",
+   "description": "A stored JPEG or PNG goes out as a PDF of one page made from it. The photo stays unchanged at the document; the dispatch keeps the PDF and the SHA-256 of both."
   },
   {
    "fieldname": "require_einvoice",

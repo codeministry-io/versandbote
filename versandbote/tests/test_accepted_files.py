@@ -4,7 +4,7 @@ made from. The channel of the tests stands for a service (tests/channels.py)."""
 
 import frappe
 
-from versandbote import api
+from versandbote import api, dispatching
 from versandbote.core import fingerprint
 from versandbote.tests import channels, helpers
 from versandbote.tests.helpers import PDF, invoice, store_pdf
@@ -17,9 +17,9 @@ STORED = {"attachment_source": "Stored File from Field", "attachment_field": hel
 
 
 class AcceptedFilesTest(OnceTestCase):
-	def sent(self, content: bytes):
+	def sent(self, content: bytes, file_name: str | None = None):
 		document = invoice()
-		store_pdf(document, content)
+		store_pdf(document, content, file_name)
 		self.run_scheduled()
 		return self.dispatch_of(document)
 
@@ -27,9 +27,9 @@ class AcceptedFilesTest(OnceTestCase):
 		once_rule(**STORED, accepted_types="PDF, TIFF")
 		self.assertEqual(self.sent(PDF).status, "Sent")
 		channels.ONCE_CHANNEL.handed.clear()
-		dispatch = self.sent(b"no PDF under the name of one")
+		dispatch = self.sent(b"no PDF, whatever it says", "receipt.txt")
 		self.assertEqual((dispatch.status, channels.ONCE_CHANNEL.handed), ("Failed", []))
-		self.assertIn(".pdf", dispatch.error)
+		self.assertIn("receipt", dispatch.error)
 		self.assertIn("PDF, TIFF", dispatch.error)
 
 	def test_a_file_over_the_limit_of_the_rule_is_not_sent(self):
@@ -48,15 +48,21 @@ class AcceptedFilesTest(OnceTestCase):
 	def test_a_photo_goes_out_as_a_pdf_only_where_the_rule_says_so(self):
 		sending = once_rule(**STORED, accepted_types="PDF")
 		taken = photo()
-		self.assertEqual(self.sent(taken).status, "Failed")
+		self.assertEqual(self.sent(taken, "receipt.jpg").status, "Failed")
 		sending.update({"photos_as_pdf": 1}).save(ignore_permissions=True)
-		dispatch = self.sent(taken)
+		dispatch = self.sent(taken, "receipt.jpg")
 		self.assertEqual(dispatch.status, "Sent")
 		(attachment,) = dispatch.attachments
 		self.assertEqual(attachment.source_sha256, fingerprint.digest(taken))
 		self.assertNotEqual(attachment.sha256, attachment.source_sha256)
 		made = frappe.get_doc("File", attachment.file)
 		self.assertEqual((made.attached_to_doctype, made.attached_to_name), ("Dispatch", dispatch.name))
-		self.assertTrue(
-			made.get_content().startswith(b"%PDF-") if isinstance(made.get_content(), bytes) else False
+		self.assertEqual(fingerprint.digest(dispatching.file_content(made)), attachment.sha256)
+
+	def test_a_text_file_goes_out_byte_for_byte(self):
+		once_rule(**STORED)
+		statement = b"\xef\xbb\xbfZahlung f\xfcr M\xe4rz"
+		(attachment,) = self.sent(statement, "statement.txt").attachments
+		self.assertEqual(
+			(attachment.sha256, attachment.size), (fingerprint.digest(statement), len(statement))
 		)

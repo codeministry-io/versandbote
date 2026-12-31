@@ -1,6 +1,8 @@
 """The type of a file read from its first bytes, without Frappe. The name of a file and the type a browser gave it say
 nothing here: both can be changed without changing the file."""
 
+import re
+
 SIGNATURES = (
 	("PDF", (b"%PDF-",)),
 	("TIFF", (b"II*\x00", b"MM\x00*")),
@@ -18,6 +20,33 @@ MEDIA_TYPES = {
 	"XML": "application/xml",
 	"ZIP": "application/zip",
 }
+
+
+SEPARATORS = re.compile(r"[,;\s]+")
+
+
+def _names(text: str | None) -> tuple[str, ...]:
+	return tuple(dict.fromkeys(name.upper() for name in SEPARATORS.split(text or "") if name))
+
+
+def accepted(text: str | None) -> tuple[str, ...]:
+	"""The known types of a text such as "PDF, TIFF", each once; empty for a rule that accepts every type."""
+	return tuple(name for name in _names(text) if name in KINDS)
+
+
+def unknown(text: str | None) -> tuple[str, ...]:
+	"""What a text of types names that is no known type."""
+	return tuple(name for name in _names(text) if name not in KINDS)
+
+
+def problem(content: bytes, types: tuple[str, ...], largest: int) -> str | None:
+	"""Why a file does not fit the types and the largest size in bytes a rule accepts, or None; empty types accept
+	every type and 0 every size."""
+	if types and kind_of(content) not in types:
+		return "file_type_not_accepted"
+	if largest and len(content) > largest:
+		return "file_too_large"
+	return None
 
 
 def kind_of(content: bytes) -> str | None:

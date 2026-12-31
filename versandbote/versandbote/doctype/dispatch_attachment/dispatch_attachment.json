@@ -8,6 +8,7 @@
   "file",
   "file_name",
   "sha256",
+  "source_sha256",
   "size"
  ],
  "fields": [
@@ -34,6 +35,14 @@
    "read_only": 1
   },
   {
+   "fieldname": "source_sha256",
+   "fieldtype": "Data",
+   "label": "SHA-256 of the Original",
+   "read_only": 1,
+   "search_index": 1,
+   "description": "The file of the document this one was made from, or the same file when it went out unchanged."
+  },
+  {
    "fieldname": "size",
    "fieldtype": "Int",
    "label": "Size (Bytes)",
@@ -43,7 +52,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-29 12:00:00.000000",
+ "modified": "2026-12-31 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Versandbote",
  "name": "Dispatch Attachment",

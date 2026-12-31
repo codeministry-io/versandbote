@@ -349,12 +349,12 @@ def dunning(document, *, submit: bool = True):
 	return made
 
 
-def store_pdf(document, content: bytes = PDF):
+def store_pdf(document, content: bytes = PDF, file_name: str | None = None):
 	"""The PDF stored on a submitted invoice in its attach field, as a file of the invoice."""
 	file = frappe.get_doc(
 		{
 			"doctype": "File",
-			"file_name": f"{document.name}.pdf",
+			"file_name": file_name or f"{document.name}.pdf",
 			"content": content,
 			"is_private": 1,
 			"attached_to_doctype": document.doctype,

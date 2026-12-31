@@ -22,9 +22,20 @@ from frappe.utils import now_datetime, strip_html
 
 from versandbote import messages
 from versandbote.channels import contract, registry
-from versandbote.core import einvoice, fingerprint, rules, targets, texts, waiting, wording
+from versandbote.core import (
+	einvoice,
+	filetypes,
+	fingerprint,
+	photos,
+	rules,
+	targets,
+	texts,
+	waiting,
+	wording,
+)
 from versandbote.core import status as dispatch_status
 from versandbote.core.addresses import invalid_emails, split
+from versandbote.files import file_content, is_photo
 
 DISPATCH = "Dispatch"
 RULE = "Dispatch Rule"
@@ -161,6 +172,22 @@ def stored_problem(
 	return None
 
 
+def largest_of(rule) -> int:
+	return frappe.utils.cint(rule.largest_file) * 1024 * 1024
+
+
+def accepted_problem(rule, content: bytes) -> str | None:
+	"""Why a rule does not accept a stored file, or None, judged by its content before anything is made of it; a
+	photo the rule sends as a PDF counts as one."""
+	types = filetypes.accepted(rule.accepted_types)
+	if rule.photos_as_pdf and "PDF" in types:
+		types = (*types, *photos.KINDS)
+	problem = filetypes.problem(content, types, largest_of(rule))
+	if problem == "file_type_not_accepted":
+		return "file_type_not_accepted"
+	return "file_too_large" if problem else None
+
+
 def linked_refusal(linked) -> str | None:
 	"""Why a linked document may not be attached, or None: it is cancelled, or the sender may not read it."""
 	if linked.docstatus == 2:
@@ -258,6 +285,12 @@ def rule_problem(rule, doctype: str, document=None) -> str | None:
 		if problem:
 			return problem
 		contents.append(content)
+	if rule.attachment_source == rules.ALL_FILES:
+		contents += [file_content(file) for file in files]
+	for content in contents:
+		problem = accepted_problem(rule, content)
+		if problem:
+			return problem
 	if sum(len(content) for content in contents) > LARGEST_MAIL:
 		return "attachments_too_large"
 	return None
@@ -561,11 +594,6 @@ def followed(name: str) -> None:
 	write(dispatch)
 
 
-def file_content(file) -> bytes:
-	content = file.get_content()
-	return content.encode("utf-8") if isinstance(content, str) else content
-
-
 def stored_file(rule, document):
 	"""The file stored in the attach field of the rule, attached to the document; NotReady while there is none."""
 	return stored_file_in(document, rule.attachment_field)
@@ -649,6 +677,40 @@ def print_file(document, print_format: str, dispatch):
 			"attached_to_name": dispatch.name,
 		}
 	).insert(ignore_permissions=True)
+
+
+def photo_file(file, dispatch):
+	"""The PDF of one page made from a photo of the document, kept as a private file of the Dispatch."""
+	content = file_content(file)
+	try:
+		made = photos.as_pdf(content)
+	except photos.UnreadablePhoto:
+		raise refusal("photo_unreadable", file.file_name) from None
+	kept = frappe.get_doc(
+		{
+			"doctype": "File",
+			"file_name": (file.file_name or file.name).rsplit(".", 1)[0] + ".pdf",
+			"content": made,
+			"is_private": 1,
+			"attached_to_doctype": DISPATCH,
+			"attached_to_name": dispatch.name,
+		}
+	).insert(ignore_permissions=True)
+	kept.flags.source_sha256 = fingerprint.digest(content)
+	return kept
+
+
+def accepted_files(rule, files: list, dispatch) -> list:
+	"""The files of a sending as the recipient takes them: photos as PDF where the rule says so, everything else as it
+	is; a file that does not fit the rule is refused by its name and never changed to fit."""
+	found = [photo_file(file, dispatch) if rule.photos_as_pdf and is_photo(file) else file for file in files]
+	types = filetypes.accepted(rule.accepted_types)
+	for file in found:
+		problem = filetypes.problem(file_content(file), types, largest_of(rule))
+		if problem:
+			detail = rule.largest_file if problem == "file_too_large" else ", ".join(types)
+			raise refusal(problem, file.file_name, detail)
+	return found
 
 
 def recipients_of(rule, document, channel) -> tuple[str, ...]:
@@ -930,6 +992,7 @@ def compose_from_rule(dispatch, rule, document, channel) -> tuple[dict, list]:
 	for file in linked_files(dispatch, rule, document):
 		if file.name not in {found.name for found in files}:
 			files.append(file)
+	files = accepted_files(rule, files, dispatch)
 	subject, body = rendered(rule, document)
 	values = {
 		"request": request_of(rule, document, files),
@@ -1011,11 +1074,13 @@ def message_for(dispatch, channel, values: dict, files: list) -> dict:
 	attachments = []
 	for file in files:
 		content = file_content(file)
+		digest = fingerprint.digest(content)
 		attachments.append(
 			{
 				"file": file.name,
 				"file_name": file.file_name,
-				"sha256": fingerprint.digest(content),
+				"sha256": digest,
+				"source_sha256": file.flags.get("source_sha256") or digest,
 				"size": len(content),
 			}
 		)
@@ -1050,7 +1115,7 @@ def keep_message(dispatch, message: dict, sent: set[str]) -> None:
 	for attachment in message["attachments"]:
 		dispatch.append(
 			"attachments",
-			{key: attachment[key] for key in ("file", "file_name", "sha256", "size")},
+			{key: attachment[key] for key in ("file", "file_name", "sha256", "source_sha256", "size")},
 		)
 
 
