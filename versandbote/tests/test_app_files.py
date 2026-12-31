@@ -106,6 +106,7 @@ class HooksTest(TestCase):
 			hooks.doc_events,
 			{
 				"*": {
+					"after_insert": "versandbote.dispatching.on_insert",
 					"on_submit": "versandbote.dispatching.on_submit",
 					"on_cancel": "versandbote.dispatching.on_cancel",
 				},

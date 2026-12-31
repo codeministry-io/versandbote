@@ -89,6 +89,13 @@ class RuleProblemsTest(TestCase):
 			with self.subTest(code=code):
 				self.assertEqual(rules.problems(RULE | changes, FACTS), [code])
 
+	def test_a_document_that_cannot_be_submitted_is_sent_on_its_insert(self):
+		facts = rules.Facts(
+			{**FACTS.fieldtypes, "from_date": "Date"}, False, FACTS.channels, template=FACTS.template
+		)
+		self.assertEqual(rules.problems(RULE | {"event": "Insert", "date_field": "from_date"}, facts), [])
+		self.assertEqual(rules.problems(RULE | {"event": "Insert", "date_field": "creation"}, facts), [])
+
 	def test_a_channel_that_sends_to_a_target_needs_one_of_its_own(self):
 		facts = rules.Facts(
 			FACTS.fieldtypes,
@@ -163,7 +170,8 @@ class RuleProblemsTest(TestCase):
 				self.assertEqual(rules.problems(HTTP_RULE | changes, HTTP_FACTS), [code])
 
 	def test_the_choices_of_the_rule(self):
-		self.assertEqual(rules.EVENTS, ("Submit", "Manual"))
+		self.assertEqual(rules.EVENTS, ("Submit", "Insert", "Manual"))
+		self.assertEqual(sorted(rules.SENDING_BY_ITSELF), ["Insert", "Submit"])
 		self.assertEqual(
 			rules.RECIPIENT_SOURCES, ("Contact of the Document", "Document Field", "Fixed Addresses")
 		)
@@ -287,6 +295,8 @@ FILE_CASES = (
 	({"accepted_types": "PDF, DOCX"}, "accepted_type_unknown"),
 	({"largest_file": -1}, "largest_file_invalid"),
 	({"split_attachments": 1}, "split_needs_all_files"),
+	({"event": "Insert"}, "insert_submittable"),
+	({"date_field": "customer_name"}, "date_field_invalid"),
 	(ALL | {"linked_attachments": [{"enabled": 1}]}, "split_needs_all_files"),
 	(ALL | {"event": "Manual"}, "split_only_by_itself"),
 )
