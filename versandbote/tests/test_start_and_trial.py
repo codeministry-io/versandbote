@@ -138,6 +138,11 @@ class SentElsewhereTest(OnceTestCase):
 		self.assertIn("sent by the old system", dispatch.error)
 		self.assertEqual(api.mark_as_sent(sending.name, "Sales Invoice", document.name, "again"), [marked])
 		self.assertEqual(channels.ONCE_CHANNEL.handed, [])
+		store_pdf(document)
+		again = api.send_again(marked, "the old system lost it")
+		self.run_scheduled()
+		self.assertEqual(frappe.db.get_value("Dispatch", again.name, "status"), "Sent")
+		self.assertEqual(channels.ONCE_CHANNEL.handed[0]["subject"], document.get_title())
 
 	def test_a_waiting_dispatch_is_ended_by_the_mark(self):
 		sending = once_rule(**STORED)
@@ -159,6 +164,7 @@ class SentElsewhereTest(OnceTestCase):
 		first.submit()
 		second.submit()
 		self.run_scheduled()
+		self.assertEqual(api.send("Sales Invoice", first.name, rule=sending.name).origin, "Sent Elsewhere")
 		self.assertEqual(self.dispatch_of(second).status, "Not Sent")
 		self.assertEqual(channels.ONCE_CHANNEL.handed, [])
 
