@@ -41,12 +41,16 @@ def rule_choices(document_type: str) -> dict:
 		for name, channel in sorted(registry.channels().items())
 	]
 	if not (document_type and frappe.db.exists("DocType", document_type)):
-		return {"channels": channels, "recipient_fields": [], "attachment_fields": []}
+		return {"channels": channels, "recipient_fields": [], "attachment_fields": [], "date_fields": []}
 	meta = frappe.get_meta(document_type)
 	return {
 		"channels": channels,
 		"recipient_fields": _choices(meta, rules.ADDRESS_FIELDTYPES),
 		"attachment_fields": _choices(meta, rules.FILE_FIELDTYPES),
+		"date_fields": [
+			*_choices(meta, rules.DATE_FIELDTYPES),
+			{"value": rules.CREATION, "label": _(messages.CREATION_LABEL)},
+		],
 	}
 
 
@@ -73,6 +77,14 @@ def accept_stored_file(dispatch: str, reason: str) -> str:
 	frappe.has_permission("Dispatch", "read", dispatch, throw=True)
 	dispatching.accept_stored_file(frappe.get_doc("Dispatch", dispatch), reason)
 	return api.retry(dispatch).status
+
+
+@frappe.whitelist(methods=["POST"])
+def mark_as_sent(rule: str, name: str, reason: str) -> list[str]:
+	"""Records that a document of the rule's type was sent by other means, so that the rule does not send it."""
+	check_manager()
+	doctype = frappe.get_doc("Dispatch Rule", rule).document_type
+	return api.mark_as_sent(rule, doctype, name, reason)
 
 
 @frappe.whitelist()
@@ -126,7 +138,7 @@ def rules_for(doctype: str, name: str) -> list[dict]:
 		"Dispatch Rule", filters={"document_type": doctype, "disabled": 0}, pluck="name", order_by="title asc"
 	):
 		rule = frappe.get_doc("Dispatch Rule", rule_name)
-		if not dispatching.rule_holds(rule, document):
+		if not dispatching.rule_sends(rule, document):
 			continue
 		for title, dispatch in dispatches_of(rule, document) or [(rule.title, None)]:
 			found.append(

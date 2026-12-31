@@ -10,9 +10,12 @@
   "column_break_general",
   "event",
   "disabled",
+  "test_mode",
   "condition_section",
   "company",
   "include_returns",
+  "start_on",
+  "date_field",
   "column_break_condition",
   "condition",
   "recipients_section",
@@ -79,12 +82,12 @@
    "fieldname": "event",
    "fieldtype": "Select",
    "label": "Event",
-   "options": "Submit\nManual",
+   "options": "Submit\nInsert\nManual",
    "default": "Submit",
    "reqd": 1,
    "in_list_view": 1,
    "in_standard_filter": 1,
-   "description": "Submit: sent once the document is submitted. Manual: sent when a person or another app asks for it."
+   "description": "Submit: sent once the document is submitted. Insert: sent once the document is made, for a type that cannot be submitted. Manual: sent when a person or another app asks for it."
   },
   {
    "fieldname": "disabled",
@@ -92,6 +95,14 @@
    "label": "Disabled",
    "default": "0",
    "in_standard_filter": 1
+  },
+  {
+   "fieldname": "test_mode",
+   "fieldtype": "Check",
+   "label": "Test Mode",
+   "default": "0",
+   "in_standard_filter": 1,
+   "description": "Every dispatch is recorded with what would be sent, and nothing goes out. A document recorded in test mode is not sent by itself later; Send by Rule sends it."
   },
   {
    "fieldname": "condition_section",
@@ -111,6 +122,19 @@
    "label": "Also Send Returns",
    "default": "0",
    "description": "Also send a return, such as a credit note made from an invoice. For document types with a field Is Return."
+  },
+  {
+   "fieldname": "start_on",
+   "fieldtype": "Date",
+   "label": "Starts On",
+   "description": "Documents from before this day are not sent, also when they are submitted or get a file later; empty: every document."
+  },
+  {
+   "fieldname": "date_field",
+   "fieldtype": "Select",
+   "label": "Date of the Document",
+   "depends_on": "eval:doc.start_on",
+   "description": "The date the start is compared with; empty: the posting or transaction date, or else the day the document was made."
   },
   {
    "fieldname": "column_break_condition",

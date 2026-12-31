@@ -7,7 +7,7 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.utils import escape_html
 
-from versandbote import messages
+from versandbote import dispatching, messages
 from versandbote.channels import contract, registry
 from versandbote.core import rules
 
@@ -103,7 +103,7 @@ class DispatchRule(Document):
 		others = frappe.get_all(
 			"Dispatch Rule", filters={"document_type": self.document_type}, fields=list(RULE_FIELDS)
 		)
-		if self.event == rules.SUBMIT and not self.disabled and on_request_next_to(self):
+		if self.event in rules.SENDING_BY_ITSELF and not self.disabled and on_request_next_to(self):
 			frappe.msgprint(_(messages.SUBMIT_NEXT_TO_ON_REQUEST), indicator="orange", alert=True)
 		overlapping = rules.overlapping(self.as_dict(), others)
 		if overlapping:
@@ -121,5 +121,9 @@ class DispatchRule(Document):
 
 
 def clear_boot() -> None:
-	"""Frappe keeps the boot of each user, which names the document types with rules, until it is cleared."""
+	"""Frappe keeps the boot of each user, which names the document types with rules, until it is cleared; the
+	document types with a rule on insert are kept too, and forgotten again after the commit, since another request may
+	have read them meanwhile."""
 	frappe.cache.delete_key("bootinfo")
+	dispatching.forget_insert_rules()
+	frappe.db.after_commit.add(dispatching.forget_insert_rules)

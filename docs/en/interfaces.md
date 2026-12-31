@@ -13,6 +13,7 @@ Versandbote imports no other app of the family, and no app of the family imports
 | [Send a document](#send-a-document) | `versandbote.api.send` | other apps call Versandbote | available since 0.1.0 |
 | [Send a failed dispatch again](#send-a-failed-dispatch-again) | `versandbote.api.retry` | other apps call Versandbote | available since 0.1.0 |
 | [Send a document again on request](#send-a-document-again-on-request) | `versandbote.api.send_again` | other apps call Versandbote | available since 0.1.0 |
+| [Mark a document as sent elsewhere](#mark-a-document-as-sent-elsewhere) | `versandbote.api.mark_as_sent` | other apps call Versandbote | available since 0.2.0 |
 | [Check a rule before sending](#check-a-rule-before-sending) | `versandbote.api.check_rule` | other apps call Versandbote | available since 0.1.0 |
 | [The dispatches of a document](#the-dispatches-of-a-document) | `versandbote.api.dispatches` | other apps call Versandbote | available since 0.1.0 |
 | [Describe the interface](#describe-the-interface) | `versandbote.api.describe` | other apps call Versandbote | available since 0.1.0 |
@@ -45,6 +46,10 @@ Versandbote imports no other app of the family, and no app of the family imports
 
 `versandbote.api.send_again(dispatch, reason, *, ignore_permissions=False)` sends the document of a Dispatch once more on purpose, after that Dispatch reached its end (`Sent`, `Failed`, `Unknown` or `Not Sent`): a new Dispatch with the origin `Send Again`, the `reason` (required) and a link to the first in `previous`, composed anew from the rule, or from the first Dispatch when it had none. It needs the right `email` on the document and writes in the caller's transaction like `send`. State: available since 0.1.0.
 
+## Mark a document as sent elsewhere
+
+`versandbote.api.mark_as_sent(rule, doctype, name, reason, *, ignore_permissions=False)` records that a document was sent by other means, such as the system a company used before, so that the rule never sends it, and returns the names of the dispatches that say so: one for the document, or, for a rule with one dispatch per attachment, one for each file attached to it. Each has the origin `Sent Elsewhere`, the status `Not Sent`, the `reason` (required) in `error`, and the files with their SHA-256, so that a target that takes each file only once counts them as sent. A dispatch of the rule that waits or failed becomes that record; one that was handed over is returned unchanged. A draft can be marked before it is submitted; a cancelled document, a document of another DocType than the rule's, and, for a rule with one dispatch per attachment, a document without a file are refused. It needs the right `email` on the document and writes in the caller's transaction like `send`. State: available since 0.2.0.
+
 ## Check a rule before sending
 
 `versandbote.api.check_rule(rule, doctype, name=None, *, ignore_permissions=False)` returns the refusal code a sending by the rule would meet, or `None` when nothing stands in its way; it makes, records and sends nothing, and never raises for a rule or document it cannot judge: it answers with a code. Without `name` it checks the rule for the DocType; with `name` also for that document. It runs the functions `send` runs before it makes a Dispatch and, as far as they only read, those of the hand-over: it resolves the recipients exactly as the sending does, from the contact of the document (its contact e-mail, else the e-mail of its contact person; for a Dunning the contact person first), from the document field, or from the fixed addresses, so `no_recipient` tells a caller before sending that a document has no recipient; it checks the e-mail template of the document's language, and the stored files of the document and of its linked documents as the sending checks them. With `name` it asks for the right `email` on the document, as `send` does, unless `ignore_permissions=True`, and answers `not_permitted` without it; no exception is part of its contract. State: available since 0.1.0.
@@ -63,6 +68,7 @@ Versandbote imports no other app of the family, and no app of the family imports
 | `document_cancelled` | the document is cancelled | with `name` |
 | `document_draft` | the document can be submitted and is not | with `name` |
 | `rule_does_not_apply` | the rule's company, returns setting or condition does not hold for the document | with `name` |
+| `document_before_start` | the document is from before the day the rule starts | with `name` |
 | `condition_error` | the rule's condition cannot be evaluated for the document | with `name` |
 | `channel_unknown` | no installed app offers the rule's channel | with `name` |
 | `no_recipient` | the rule finds no recipient for the document | with `name` |

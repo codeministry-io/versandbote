@@ -7,6 +7,33 @@ frappe.ui.form.on("Dispatch Rule", {
 	},
 	refresh(frm) {
 		frm.trigger("load_choices");
+		if (!frm.is_new() && frappe.user.has_role(["Versandbote Manager", "System Manager"])) {
+			frm.add_custom_button(__("Mark a Document as Sent Elsewhere"), () => frm.trigger("mark_as_sent"));
+		}
+	},
+	mark_as_sent(frm) {
+		frappe.prompt(
+			[
+				{
+					fieldname: "name",
+					fieldtype: "Link",
+					options: frm.doc.document_type,
+					label: __("Document"),
+					reqd: 1,
+				},
+				{ fieldname: "reason", fieldtype: "Small Text", label: __("Reason"), reqd: 1 },
+			],
+			(values) => {
+				frappe
+					.xcall("versandbote.desk.mark_as_sent", {
+						rule: frm.doc.name,
+						name: values.name,
+						reason: values.reason,
+					})
+					.then((names) => frappe.set_route("Form", "Dispatch", names[0]));
+			},
+			__("Mark a Document as Sent Elsewhere")
+		);
 	},
 	channel(frm) {
 		frm.trigger("show_recipients");
@@ -30,6 +57,7 @@ frappe.ui.form.on("Dispatch Rule", {
 				frm.versandbote_channels = choices.channels;
 				frm.trigger("show_recipients");
 				frm.set_df_property("recipient_field", "options", [""].concat(choices.recipient_fields));
+				frm.set_df_property("date_field", "options", [""].concat(choices.date_fields));
 				frm.set_df_property("attachment_field", "options", [""].concat(choices.attachment_fields));
 			});
 	},

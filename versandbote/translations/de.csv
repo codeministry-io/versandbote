@@ -42,7 +42,6 @@ The name the lists and the form of a document show for this rule.,"Der Name, den
 Event,Ereignis
 Submit,Buchen
 Manual,Von Hand
-Submit: sent once the document is submitted. Manual: sent when a person or another app asks for it.,"Buchen: versendet, sobald das Dokument gebucht ist. Von Hand: versendet, wenn eine Person oder eine andere App es verlangt."
 Disabled,Deaktiviert
 Condition,Bedingung
 Company,Unternehmen
@@ -269,7 +268,6 @@ A linked attachment names no table field of the document type.,Ein verknüpfter 
 A linked attachment names no link field of the document type or of its table.,Ein verknüpfter Anhang nennt kein Verweisfeld des Dokumenttyps oder seiner Tabelle.
 Choose the stored file or the print of a linked attachment.,Wählen Sie die gespeicherte Datei oder den Ausdruck eines verknüpften Anhangs.
 A linked attachment names no attach field of the linked document type.,Ein verknüpfter Anhang nennt kein Anhangfeld des verknüpften Dokumenttyps.
-The rule sends by itself on submit; a sending another app decides needs a rule on request.,"Die Regel versendet von selbst beim Buchen; einen Versand, den eine andere App entscheidet, braucht eine Regel auf Anfrage."
 A linked document whose file the rule attaches is cancelled.,"Ein verknüpftes Dokument, dessen Datei die Regel anhängt, ist storniert."
 Enabled,Aktiviert
 Dispatch Rule Template,Versandregel-Vorlage
@@ -279,7 +277,6 @@ The condition of the rule cannot be evaluated for this document.,Die Bedingung d
 No installed app offers the channel of the rule.,Keine installierte App bietet den Kanal der Regel an.
 You may not read a linked document whose file the rule attaches.,"Sie dürfen ein verknüpftes Dokument, dessen Datei die Regel anhängt, nicht lesen."
 The attachments together are larger than one e-mail may carry (20 MB).,"Die Anhänge sind zusammen größer, als eine E-Mail tragen darf (20 MB)."
-Another rule sends these documents by itself on submit; they would go out twice.,Eine andere Regel versendet diese Dokumente von selbst beim Buchen; sie gingen zweimal hinaus.
 The e-mail queue entry was stopped before it was sent to: {0}.,"Der Eintrag der E-Mail-Warteschlange wurde angehalten, bevor er versendet wurde an: {0}."
 "Another rule sends these documents on request; this rule sends each of them by itself on submit as well, also where another app decides that they go out only after a confirmation.","Eine andere Regel versendet diese Dokumente auf Anfrage; diese Regel versendet jedes von ihnen zusätzlich von selbst beim Buchen, auch wo eine andere App entscheidet, dass sie erst nach einer Bestätigung hinausgehen."
 There is no such document type or document.,Diesen Dokumenttyp oder dieses Dokument gibt es nicht.
@@ -503,3 +500,30 @@ Send Each File Only Once,Jede Datei nur einmal senden,Dispatch Target
 "A file with the same content goes to this target once, whichever document or rule brings it. A dispatch that would send it again ends as Not Sent and names the first one.","Eine Datei mit demselben Inhalt geht nur einmal an dieses Ziel, gleich welches Dokument oder welche Regel sie bringt. Ein Versand, der sie erneut senden würde, endet als Nicht versendet und nennt den ersten."
 File,Datei,Dispatch
 "The one attachment this dispatch sends, for a rule with one dispatch per attachment.","Der eine Anhang, den dieser Versand sendet, bei einer Regel mit einem Versand je Anhang."
+The event Insert is for a document type that cannot be submitted; choose Submit for this one.,"Das Ereignis Anlegen gilt für einen Dokumenttyp, der nicht gebucht werden kann; für diesen Buchen wählen."
+"Choose a date field of the document type, or its creation.",Ein Datumsfeld des Dokumenttyps wählen oder sein Anlagedatum.
+The document is from before the day the rule starts.,"Das Dokument ist aus der Zeit vor dem Tag, an dem die Regel beginnt."
+Say why the document counts as sent.,"Angeben, warum das Dokument als versendet gilt."
+The document has no file that could count as sent.,"Das Dokument hat keine Datei, die als versendet gelten könnte."
+The rule sends by itself; a sending another app decides needs a rule on request.,"Die Regel versendet von selbst; ein Versand, über den eine andere App entscheidet, braucht eine Regel auf Anfrage."
+Another rule sends these documents by itself; they would go out twice.,Eine andere Regel versendet diese Dokumente von selbst; sie gingen zweimal hinaus.
+"The rule is in test mode: this is what would have been sent, and nothing went out.","Die Regel ist im Testbetrieb: Das wäre versendet worden, und es ging nichts hinaus."
+"Marked as sent elsewhere, so the rule does not send it: {0}","Als anderweitig versendet markiert, deshalb versendet die Regel es nicht: {0}"
+Insert,Anlegen
+Sent Elsewhere,Anderweitig versendet
+Mark a Document as Sent Elsewhere,Ein Dokument als anderweitig versendet markieren
+Reason,Grund
+Creation,Anlagedatum
+Test Mode,Testbetrieb
+Test Mode,Testbetrieb,Dispatch Rule
+"Every dispatch is recorded with what would be sent, and nothing goes out. A document recorded in test mode is not sent by itself later; Send by Rule sends it.","Jeder Versand wird mit dem festgehalten, was versendet würde, und es geht nichts hinaus. Ein im Testbetrieb festgehaltenes Dokument wird später nicht von selbst versendet; Nach Regel versenden versendet es."
+Starts On,Beginnt am
+Starts On,Beginnt am,Dispatch Rule
+"Documents from before this day are not sent, also when they are submitted or get a file later; empty: every document.","Dokumente aus der Zeit vor diesem Tag werden nicht versendet, auch wenn sie später gebucht werden oder eine Datei bekommen; leer: jedes Dokument."
+Date of the Document,Datum des Dokuments
+Date of the Document,Datum des Dokuments,Dispatch Rule
+"The date the start is compared with; empty: the posting or transaction date, or else the day the document was made.","Das Datum, mit dem der Beginn verglichen wird; leer: das Buchungs- oder Vorgangsdatum, sonst der Tag, an dem das Dokument angelegt wurde."
+Test Mode,Testbetrieb,Dispatch
+Nothing went out; the dispatch shows what the rule would have sent.,"Es ging nichts hinaus; der Versand zeigt, was die Regel versendet hätte."
+"A sending itself makes documents of this type, so a rule on their insert would never end.","Ein Versand legt selbst Dokumente dieses Typs an, deshalb käme eine Regel auf ihr Anlegen nie zu einem Ende."
+"Submit: sent once the document is submitted. Insert: sent once the document is made, for a type that cannot be submitted. Manual: sent when a person or another app asks for it.","Buchen: versendet, sobald das Dokument gebucht ist. Anlegen: versendet, sobald das Dokument angelegt ist, für einen Typ, der nicht gebucht werden kann. Von Hand: versendet, wenn eine Person oder eine andere App es verlangt."

@@ -15,6 +15,7 @@
   "origin",
   "column_break_document",
   "status",
+  "test_mode",
   "queued_on",
   "sent_on",
   "waiting_since",
@@ -110,7 +111,7 @@
    "fieldname": "origin",
    "fieldtype": "Select",
    "label": "Origin",
-   "options": "Rule\nRequest\nE-Mail Dialog\nSend Again",
+   "options": "Rule\nRequest\nE-Mail Dialog\nSend Again\nSent Elsewhere",
    "in_standard_filter": 1,
    "read_only": 1
   },
@@ -126,6 +127,16 @@
    "in_list_view": 1,
    "in_standard_filter": 1,
    "read_only": 1
+  },
+  {
+   "fieldname": "test_mode",
+   "fieldtype": "Check",
+   "label": "Test Mode",
+   "default": "0",
+   "read_only": 1,
+   "in_standard_filter": 1,
+   "depends_on": "eval:doc.test_mode",
+   "description": "Nothing went out; the dispatch shows what the rule would have sent."
   },
   {
    "fieldname": "queued_on",

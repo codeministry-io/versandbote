@@ -216,6 +216,25 @@ def send_again(dispatch: str, reason: str, *, ignore_permissions: bool = False):
 	return again
 
 
+def mark_as_sent(
+	rule: str, doctype: str, name: str, reason: str, *, ignore_permissions: bool = False
+) -> list[str]:
+	"""Records that a document was sent by other means, such as the system used before, so that the rule never sends
+	it; returns the names of the dispatches that say so."""
+	dispatching.lock_rule(rule)
+	document = frappe.get_doc(doctype, name)
+	if not ignore_permissions:
+		document.check_permission("email")
+	if not (reason or "").strip():
+		raise refusal("mark_reason_missing")
+	found = frappe.get_doc(RULE, rule)
+	if found.document_type != doctype:
+		raise refusal("rule_other_doctype")
+	if document.docstatus == 2:
+		raise refusal("document_cancelled")
+	return dispatching.mark_as_sent(found, document, reason.strip())
+
+
 def mask(value: str | None) -> None:
 	"""Registers a value no error text of the current hand-over or status check may repeat, such as a token a
 	channel's provider handed back; it holds until that step of the dispatch ends, and is ignored outside one."""
@@ -366,6 +385,7 @@ FUNCTIONS = (
 	"send",
 	"retry",
 	"send_again",
+	"mark_as_sent",
 	"check_rule",
 	"describe",
 	"dispatches",

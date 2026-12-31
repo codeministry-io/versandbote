@@ -39,7 +39,11 @@ permission_query_conditions = {"Dispatch": "versandbote.permissions.dispatch_que
 # The submit of any document records the dispatches of the rules of its type and schedules them for after the commit;
 # a file attached to a field of a document may be the stored file a dispatch waits for (dispatching.py).
 doc_events = {
-	"*": {"on_submit": "versandbote.dispatching.on_submit", "on_cancel": "versandbote.dispatching.on_cancel"},
+	"*": {
+		"after_insert": "versandbote.dispatching.on_insert",
+		"on_submit": "versandbote.dispatching.on_submit",
+		"on_cancel": "versandbote.dispatching.on_cancel",
+	},
 	"File": {
 		"after_insert": "versandbote.dispatching.on_file_inserted",
 		"on_update": "versandbote.dispatching.on_file_updated",

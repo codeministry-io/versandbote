@@ -54,6 +54,10 @@ INTERRUPTED_HANDOVERS = 3
 RULE_ORIGIN = "Rule"
 REQUEST_ORIGIN = "Request"
 SEND_AGAIN_ORIGIN = "Send Again"
+ELSEWHERE_ORIGIN = "Sent Elsewhere"
+# Where the document types with an enabled rule of the event Insert are kept, so that the insert of any other document
+# asks the database nothing.
+INSERT_RULES = "versandbote:insert_rules"
 KINDS = (("To", "recipients"), ("CC", "cc"), ("BCC", "bcc"))
 
 
@@ -95,6 +99,22 @@ def rule_holds(rule, document) -> bool:
 	return not condition or bool(frappe.safe_eval(condition, None, {"doc": values_of(document)}))
 
 
+def date_of(rule, document):
+	"""The date of a document a rule compares with its start."""
+	fields = (rule.date_field,) if rule.date_field else rules.DATE_FIELDS
+	found = next((document.get(field) for field in fields if document.get(field)), None)
+	return frappe.utils.getdate(found or document.creation)
+
+
+def before_start(rule, document) -> bool:
+	return bool(rule.start_on) and date_of(rule, document) < frappe.utils.getdate(rule.start_on)
+
+
+def rule_sends(rule, document) -> bool:
+	"""Whether a rule holds for a document and has started by its date."""
+	return rule_holds(rule, document) and not before_start(rule, document)
+
+
 def end_reason(document, rule) -> str | None:
 	"""Why a dispatch must not be handed over any more, or None."""
 	if document.docstatus == 2:
@@ -106,6 +126,8 @@ def end_reason(document, rule) -> str | None:
 			return "rule_disabled"
 		if not rule_holds(rule, document):
 			return "rule_does_not_apply"
+		if before_start(rule, document):
+			return "document_before_start"
 	return None
 
 
@@ -202,7 +224,7 @@ def linked_refusal(linked) -> str | None:
 def holds_or_unknown(rule, document) -> bool:
 	"""Whether a rule holds for a document, counting a condition that cannot be evaluated as one that may hold."""
 	try:
-		return rule_holds(rule, document)
+		return rule_sends(rule, document)
 	except Exception:
 		return True
 
@@ -422,6 +444,35 @@ def schedule(dispatch: str) -> None:
 	frappe.enqueue(JOB, queue="short", enqueue_after_commit=True, dispatch=dispatch)
 
 
+def insert_rules() -> list[str]:
+	"""The document types with an enabled rule of the event Insert."""
+	found = frappe.cache.get_value(INSERT_RULES)
+	if found is None:
+		if not frappe.db.table_exists(RULE):
+			return []
+		filters = {"event": rules.INSERT, "disabled": 0}
+		found = sorted(set(frappe.get_all(RULE, filters=filters, pluck="document_type")))
+		frappe.cache.set_value(INSERT_RULES, found)
+	return found
+
+
+def forget_insert_rules() -> None:
+	frappe.cache.delete_value(INSERT_RULES)
+
+
+def on_insert(document, method=None) -> None:
+	"""The hook on the insert of any document: a Waiting Dispatch for each rule of its type with the event Insert that
+	holds for it, for documents that cannot be submitted. It never fails the insert, not even while the app itself is
+	being installed or removed."""
+	try:
+		wanted = document.doctype in insert_rules()
+	except Exception:
+		frappe.logger("versandbote").exception("The rules of the event Insert could not be read.")
+		return
+	if wanted:
+		record_event(document, rules.INSERT)
+
+
 def on_submit(document, method=None) -> None:
 	"""The hook on the submit of any document: a Waiting Dispatch for each rule of its type with the event Submit that
 	holds for it. A rule that cannot be evaluated is logged and never fails the submit."""
@@ -505,7 +556,7 @@ def record_event(document, event: str) -> list[str]:
 		frappe.db.savepoint(savepoint)
 		try:
 			rule = frappe.get_doc(RULE, name)
-			if not rule_holds(rule, document):
+			if not rule_sends(rule, document):
 				continue
 			made = record_each(rule, document)
 		except Exception:
@@ -1189,12 +1240,13 @@ def refuse_sent_before(dispatch, rule, attachments: list[dict]) -> None:
 	before = {
 		name
 		for scope in scopes
+		for counted in ({"status": ("in", HANDED_OVER)}, {"origin": ELSEWHERE_ORIGIN})
 		for name in frappe.get_all(
 			DISPATCH,
 			filters={
 				**scope,
 				"name": ("in", [row.parent for row in rows] or [""]),
-				"status": ("in", HANDED_OVER),
+				**counted,
 			},
 			pluck="name",
 		)
@@ -1334,6 +1386,62 @@ def follow_attempt(dispatch, status: str) -> None:
 	for row in dispatch.recipients:
 		if row.status != dispatch_status.SENT:
 			row.status = status
+
+
+def tried(dispatch) -> None:
+	"""Ends a dispatch of a rule in test mode with everything it would have sent. It gives its key back, so that the
+	document can still be sent by the rule once a person asks for it."""
+	note = _(messages.TEST_MODE_NOTE)
+	follow_attempt(dispatch, dispatch_status.NOT_SENT)
+	dispatch.update({"status": dispatch_status.NOT_SENT, "error": note, "test_mode": 1, "rule_key": None})
+	record_attempt(dispatch, dispatch_status.NOT_SENT, error=note)
+	write(dispatch)
+
+
+def mark_as_sent(rule, document, reason: str) -> list[str]:
+	"""Records that a document, or each of its files for a rule with one dispatch per attachment, was sent by other
+	means, so that the rule never sends it. A dispatch that waits or failed becomes that record; one that was handed
+	over stays as it is. The files are kept with their hashes, so that a target that takes each file once knows
+	them."""
+	names = attached_files(document) if rule.split_attachments else [None]
+	if not names:
+		raise refusal("nothing_to_mark")
+	found = []
+	for name in names:
+		key = existing(rule.name, document, name)
+		dispatch = frappe.get_doc(DISPATCH, key) if key else record_for_rule(rule, document, file=name)
+		if dispatch is None:
+			raise frappe.QueryDeadlockError(_(messages.SEND_PROBLEMS["sending_concurrent"]))
+		if dispatch.status in (dispatch_status.WAITING, dispatch_status.FAILED):
+			mark(dispatch, rule, document, reason)
+		found.append(dispatch.name)
+	return found
+
+
+def mark(dispatch, rule, document, reason: str) -> None:
+	try:
+		files = [frappe.get_doc("File", dispatch.file)] if dispatch.file else stored_files(rule, document)
+	except NotReady:
+		files = []
+	note = _(messages.SENT_ELSEWHERE_NOTE).format(reason)
+	dispatch.set("attachments", [])
+	for file in files:
+		content = file_content(file)
+		digest = fingerprint.digest(content)
+		dispatch.append(
+			"attachments",
+			{
+				"file": file.name,
+				"file_name": file.file_name,
+				"sha256": digest,
+				"source_sha256": digest,
+				"size": len(content),
+			},
+		)
+	follow_attempt(dispatch, dispatch_status.NOT_SENT)
+	dispatch.update({"status": dispatch_status.NOT_SENT, "origin": ELSEWHERE_ORIGIN, "error": note})
+	record_attempt(dispatch, dispatch_status.NOT_SENT, error=note)
+	write(dispatch)
 
 
 def end(dispatch, code: str, detail: str | None = None) -> None:
@@ -1509,7 +1617,8 @@ def handed_over(dispatch) -> None:
 		remaining = without(message, sent_before)
 		left = not contract.uses_recipients(channel) or any(remaining[field] for _kind, field in KINDS)
 		once = contract.hands_over_once(channel)
-		sent = contract.check_sent(channel.send(remaining)) if left and not once else None
+		trial = rule is not None and bool(rule.test_mode)
+		sent = contract.check_sent(channel.send(remaining)) if left and not once and not trial else None
 	except NotReady:
 		frappe.db.rollback(save_point=savepoint)
 		wait(dispatch, rule)
@@ -1521,6 +1630,9 @@ def handed_over(dispatch) -> None:
 	except Exception as error:
 		frappe.db.rollback(save_point=savepoint)
 		fail(dispatch, error)
+		return
+	if trial:
+		tried(dispatch)
 		return
 	if once and left:
 		handed_over_once(dispatch, channel, remaining)

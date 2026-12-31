@@ -42,6 +42,9 @@ RULE_PROBLEMS = {
 	"largest_file_invalid": "The largest file size must not be negative.",
 	"split_needs_all_files": "One dispatch per attachment is for a rule that sends all stored attachments and none of linked documents.",
 	"split_only_by_itself": "One dispatch per attachment is for a rule that sends by itself, not on request.",
+	"insert_submittable": "The event Insert is for a document type that cannot be submitted; choose Submit for this one.",
+	"insert_of_a_sending": "A sending itself makes documents of this type, so a rule on their insert would never end.",
+	"date_field_invalid": "Choose a date field of the document type, or its creation.",
 	"copies_not_used": "This channel sends to its dispatch target only; leave CC and BCC empty.",
 }
 
@@ -94,7 +97,7 @@ SEND_PROBLEMS = {
 	"not_permitted": "You may not send this document by e-mail.",
 	"condition_error": "The condition of the rule cannot be evaluated for this document.",
 	"channel_unknown": "No installed app offers the channel of the rule.",
-	"rule_sends_by_itself": "The rule sends by itself on submit; a sending another app decides needs a rule on request.",
+	"rule_sends_by_itself": "The rule sends by itself; a sending another app decides needs a rule on request.",
 	"linked_document_cancelled": "A linked document whose file the rule attaches is cancelled.",
 	"linked_document_not_readable": "You may not read a linked document whose file the rule attaches.",
 	"file_type_not_accepted": "The content of the file {0} is of no type the rule accepts ({1}), so nothing was sent.",
@@ -104,8 +107,11 @@ SEND_PROBLEMS = {
 	"some_files_already_sent": "One of the files already went to this target, or may have, so the dispatch was not sent; send each attachment in a dispatch of its own.",
 	"every_file_dispatched": "Every file of the document already has a dispatch of its own by this rule.",
 	"file_no_longer_attached": "The file of this dispatch is no longer attached to the document.",
+	"document_before_start": "The document is from before the day the rule starts.",
+	"mark_reason_missing": "Say why the document counts as sent.",
+	"nothing_to_mark": "The document has no file that could count as sent.",
 	"attachments_too_large": "The attachments together are larger than one e-mail may carry (20 MB).",
-	"another_rule_sends_by_itself": "Another rule sends these documents by itself on submit; they would go out twice.",
+	"another_rule_sends_by_itself": "Another rule sends these documents by itself; they would go out twice.",
 	"reason_missing": "Say why the document is sent again.",
 	"accept_reason_missing": "Say why the new stored file is accepted.",
 	"accept_only_failed": "Only a failed dispatch of a stored file can accept a new stored file.",
@@ -195,6 +201,8 @@ PRESET_LOADED = "The preset is loaded."
 EMAIL_LABEL = "E-Mail"
 HTTP_LABEL = "HTTP Request"
 HIDDEN_EMAIL_LABEL = "E-Mail to a Secret Address"
+# The choice of the day a document was made, beside its date fields.
+CREATION_LABEL = "Creation"
 
 DISPATCH_WRITTEN_BY_APP = "Only Versandbote writes a dispatch."
 DISPATCH_NOT_DELETED = "A dispatch is a record and is never deleted."
@@ -215,6 +223,8 @@ HAND_OVER_OPEN = (
 	"The hand-over was begun and its outcome was not recorded, so whether the document arrived is unknown. It is not "
 	"handed over again by itself."
 )
+TEST_MODE_NOTE = "The rule is in test mode: this is what would have been sent, and nothing went out."
+SENT_ELSEWHERE_NOTE = "Marked as sent elsewhere, so the rule does not send it: {0}"
 RETRY_ONLY_FAILED = "Only a failed dispatch is sent again."
 MANAGERS_ONLY = "Only a Versandbote Manager or a System Manager sends a dispatch again."
 UNINSTALL_REFUSED = (
@@ -235,6 +245,8 @@ TEXTS = (
 	DISPATCH_WRITTEN_BY_APP,
 	DISPATCH_NOT_DELETED,
 	HAND_OVER_OPEN,
+	TEST_MODE_NOTE,
+	SENT_ELSEWHERE_NOTE,
 	RETRY_ONLY_FAILED,
 	QUEUE_STOPPED,
 	DIALOG_DRAFT,
@@ -245,6 +257,7 @@ TEXTS = (
 	EMAIL_LABEL,
 	HTTP_LABEL,
 	HIDDEN_EMAIL_LABEL,
+	CREATION_LABEL,
 	*PRESET_NOTES.values(),
 	PRESET_UNKNOWN,
 	PRESET_LOADED,

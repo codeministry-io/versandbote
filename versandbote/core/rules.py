@@ -8,10 +8,16 @@ from versandbote.core import filetypes, http, texts
 from versandbote.core.addresses import invalid_emails, split
 
 SUBMIT = "Submit"
+INSERT = "Insert"
 MANUAL = "Manual"
-EVENTS = (SUBMIT, MANUAL)
+EVENTS = (SUBMIT, INSERT, MANUAL)
 # The events that send a document by themselves, without a person or an app asking for it.
-SENDING_BY_ITSELF = frozenset({SUBMIT})
+SENDING_BY_ITSELF = frozenset({SUBMIT, INSERT})
+
+# What a sending, its record or its error makes: a rule on the insert of one would send without end.
+MADE_BY_A_SENDING = frozenset(
+	{"Dispatch", "Email Queue", "Communication", "File", "Error Log", "Version", "Comment"}
+)
 
 FROM_CONTACT = "Contact of the Document"
 FROM_FIELD = "Document Field"
@@ -32,6 +38,11 @@ MAIL_CHANNELS = frozenset({EMAIL, HIDDEN_EMAIL})
 # The fields of a document that hold addresses, and those that hold a stored file.
 ADDRESS_FIELDTYPES = frozenset({"Data", "Small Text", "Read Only"})
 FILE_FIELDTYPES = frozenset({"Attach", "Attach Image"})
+# The date of a document a rule compares with its start: the field it names, or the first of these that has a value,
+# or the moment the document was made.
+DATE_FIELDTYPES = frozenset({"Date", "Datetime"})
+DATE_FIELDS = ("posting_date", "transaction_date")
+CREATION = "creation"
 # The sources of an attachment of a linked document.
 LINKED_SOURCES = (STORED_FILE, PRINT_FORMAT)
 
@@ -70,6 +81,13 @@ def problems(rule: Mapping, facts: Facts) -> list[str]:
 	found: list[str] = []
 	if rule.get("event") == SUBMIT and not facts.submittable:
 		found.append("submit_not_submittable")
+	if rule.get("event") == INSERT and facts.submittable:
+		found.append("insert_submittable")
+	if rule.get("event") == INSERT and rule.get("document_type") in MADE_BY_A_SENDING:
+		found.append("insert_of_a_sending")
+	date_field = rule.get("date_field")
+	if date_field and date_field != CREATION and facts.fieldtypes.get(date_field) not in DATE_FIELDTYPES:
+		found.append("date_field_invalid")
 	if condition_problem(rule.get("condition")):
 		found.append("condition_invalid")
 	channel = rule.get("channel") or ""

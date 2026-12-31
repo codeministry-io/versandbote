@@ -1,4 +1,4 @@
-<!-- translated from docs/en/interfaces.md sha256 e61ec1465c8c6fbd75dae9517ff7ca8ba36a93b8fa8e13d777520384dd466672 -->
+<!-- translated from docs/en/interfaces.md sha256 7130d1a1a123e84bc275e963f1d683845a2dc978080ce4dcda00b74a5db2281c -->
 # Schnittstellen
 
 [English](../en/interfaces.md)
@@ -14,6 +14,7 @@ Versandbote importiert keine andere App der Familie, und keine App der Familie i
 | [Ein Dokument versenden](#ein-dokument-versenden) | `versandbote.api.send` | andere Apps rufen Versandbote | verfügbar seit 0.1.0 |
 | [Einen fehlgeschlagenen Versand wiederholen](#einen-fehlgeschlagenen-versand-wiederholen) | `versandbote.api.retry` | andere Apps rufen Versandbote | verfügbar seit 0.1.0 |
 | [Ein Dokument auf Anfrage erneut senden](#ein-dokument-auf-anfrage-erneut-senden) | `versandbote.api.send_again` | andere Apps rufen Versandbote | verfügbar seit 0.1.0 |
+| [Ein Dokument als anderweitig versendet markieren](#ein-dokument-als-anderweitig-versendet-markieren) | `versandbote.api.mark_as_sent` | andere Apps rufen Versandbote | verfügbar seit 0.2.0 |
 | [Eine Regel vor dem Versand prüfen](#eine-regel-vor-dem-versand-prüfen) | `versandbote.api.check_rule` | andere Apps rufen Versandbote | verfügbar seit 0.1.0 |
 | [Die Versände eines Dokuments](#die-versände-eines-dokuments) | `versandbote.api.dispatches` | andere Apps rufen Versandbote | verfügbar seit 0.1.0 |
 | [Die Schnittstelle beschreiben](#die-schnittstelle-beschreiben) | `versandbote.api.describe` | andere Apps rufen Versandbote | verfügbar seit 0.1.0 |
@@ -46,6 +47,10 @@ Versandbote importiert keine andere App der Familie, und keine App der Familie i
 
 `versandbote.api.send_again(dispatch, reason, *, ignore_permissions=False)` versendet das Dokument eines Versands absichtlich noch einmal, nachdem dieser Versand abgeschlossen ist (`Sent`, `Failed`, `Unknown` oder `Not Sent`): ein neuer Versand mit der Herkunft `Send Again`, dem Grund `reason` (Pflicht) und einem Verweis auf den ersten in `previous`, neu zusammengestellt aus der Regel oder, ohne Regel, aus dem ersten Versand. Die Funktion braucht das Recht `email` am Dokument und schreibt wie `send` in der Transaktion des Aufrufers. Stand: verfügbar seit 0.1.0.
 
+## Ein Dokument als anderweitig versendet markieren
+
+`versandbote.api.mark_as_sent(rule, doctype, name, reason, *, ignore_permissions=False)` hält fest, dass ein Dokument auf anderem Weg versendet wurde, etwa durch das zuvor genutzte System, sodass die Regel es nie versendet, und gibt die Namen der Versände zurück, die das sagen: einen für das Dokument oder, bei einer Regel mit einem Versand je Anhang, einen für jede angehängte Datei. Jeder hat die Herkunft `Sent Elsewhere`, den Status `Not Sent`, den Grund `reason` (Pflicht) in `error` und die Dateien mit ihrem SHA-256, sodass ein Ziel, das jede Datei nur einmal nimmt, sie als versendet zählt. Ein Versand der Regel, der wartet oder fehlgeschlagen ist, wird zu diesem Datensatz; ein übergebener kommt unverändert zurück. Ein Entwurf lässt sich vor dem Buchen markieren; ein storniertes Dokument, ein Dokument eines anderen DocTypes als dem der Regel und, bei einer Regel mit einem Versand je Anhang, ein Dokument ohne Datei werden abgelehnt. Es braucht das Recht `email` am Dokument und schreibt wie `send` in der Transaktion des Aufrufers. Stand: verfügbar seit 0.2.0.
+
 ## Eine Regel vor dem Versand prüfen
 
 `versandbote.api.check_rule(rule, doctype, name=None, *, ignore_permissions=False)` gibt den Ablehnungscode zurück, auf den ein Versand nach der Regel träfe, oder `None`, wenn nichts entgegensteht; es legt nichts an, hält nichts fest, versendet nichts und löst für eine Regel oder ein Dokument, das es nicht beurteilen kann, nie aus: Es antwortet mit einem Code. Ohne `name` prüft es die Regel für den DocType, mit `name` auch für dieses Dokument. Es führt die Funktionen aus, die `send` ausführt, bevor es einen Versand anlegt, und, soweit sie nur lesen, die der Übergabe: Es ermittelt die Empfänger genau wie der Versand, aus dem Kontakt des Dokuments (seine Kontakt-E-Mail, sonst die E-Mail seiner Kontaktperson; bei einer Mahnung zuerst die Kontaktperson), aus dem Feld des Dokuments oder aus den festen Adressen, sodass `no_recipient` einem Aufrufer vor dem Versand sagt, dass ein Dokument keinen Empfänger hat; es prüft die E-Mail-Vorlage der Sprache des Dokuments und die gespeicherten Dateien des Dokuments und seiner verknüpften Dokumente, wie der Versand sie prüft. Mit `name` fragt es wie `send` nach dem Recht `email` am Dokument, außer mit `ignore_permissions=True`, und antwortet ohne es `not_permitted`; keine Ausnahme gehört zu seinem Vertrag. Stand: verfügbar seit 0.1.0.
@@ -64,6 +69,7 @@ Versandbote importiert keine andere App der Familie, und keine App der Familie i
 | `document_cancelled` | das Dokument ist storniert | mit `name` |
 | `document_draft` | das Dokument lässt sich buchen und ist nicht gebucht | mit `name` |
 | `rule_does_not_apply` | Unternehmen, Rückgaben-Einstellung oder Bedingung der Regel gelten nicht für das Dokument | mit `name` |
+| `document_before_start` | das Dokument ist aus der Zeit vor dem Tag, an dem die Regel beginnt | mit `name` |
 | `condition_error` | die Bedingung der Regel lässt sich für das Dokument nicht auswerten | mit `name` |
 | `channel_unknown` | keine installierte App bietet den Kanal der Regel an | mit `name` |
 | `no_recipient` | die Regel findet keinen Empfänger für das Dokument | mit `name` |

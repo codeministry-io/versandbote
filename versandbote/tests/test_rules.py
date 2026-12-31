@@ -95,6 +95,14 @@ class RuleProblemsTest(TestCase):
 		)
 		self.assertEqual(rules.problems(RULE | {"event": "Insert", "date_field": "from_date"}, facts), [])
 		self.assertEqual(rules.problems(RULE | {"event": "Insert", "date_field": "creation"}, facts), [])
+		own = {
+			"event": "Insert",
+			"document_type": "Dispatch",
+			"email_template": None,
+			"channel": "letter_post",
+		}
+		facts = rules.Facts(FACTS.fieldtypes, False, frozenset({"letter_post"}))
+		self.assertEqual(rules.problems(RULE | own, facts), ["insert_of_a_sending"])
 
 	def test_a_channel_that_sends_to_a_target_needs_one_of_its_own(self):
 		facts = rules.Facts(
@@ -257,6 +265,12 @@ class RuleProblemsTest(TestCase):
 			codes |= set(rules.problems(RULE | changes, FACTS))
 		for changes, _code in HTTP_CASES:
 			codes |= set(rules.problems(HTTP_RULE | changes, HTTP_FACTS))
+		codes |= set(
+			rules.problems(
+				RULE | {"event": "Insert", "document_type": "File"},
+				rules.Facts(FACTS.fieldtypes, False, FACTS.channels),
+			)
+		)
 		codes.discard(None)
 		self.assertEqual(sorted(codes), sorted(messages.RULE_PROBLEMS))
 
