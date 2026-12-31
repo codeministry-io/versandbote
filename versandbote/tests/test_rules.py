@@ -157,6 +157,7 @@ class RuleProblemsTest(TestCase):
 			rules.problems(HTTP_RULE | {"http_body": "Raw File", "http_fields": []}, HTTP_FACTS), []
 		)
 		self.assertEqual(rules.problems(WEBHOOK, HTTP_FACTS), [])
+		self.assertEqual(rules.problems(HTTP_RULE | ALL, HTTP_FACTS), [])
 		for changes, code in HTTP_CASES:
 			with self.subTest(changes=changes):
 				self.assertEqual(rules.problems(HTTP_RULE | changes, HTTP_FACTS), [code])
@@ -281,9 +282,13 @@ WEBHOOK = HTTP_RULE | {
 	"http_fields": [{"field_name": "name", "value": "{{ doc.name }}"}],
 	"attachment_source": rules.NO_ATTACHMENT,
 }
+ALL = {"attachment_source": rules.ALL_FILES, "split_attachments": 1}
 FILE_CASES = (
 	({"accepted_types": "PDF, DOCX"}, "accepted_type_unknown"),
 	({"largest_file": -1}, "largest_file_invalid"),
+	({"split_attachments": 1}, "split_needs_all_files"),
+	(ALL | {"linked_attachments": [{"enabled": 1}]}, "split_needs_all_files"),
+	(ALL | {"event": "Manual"}, "split_only_by_itself"),
 )
 NO_FILE = {"attachment_source": rules.NO_ATTACHMENT}
 HTTP_CASES = (

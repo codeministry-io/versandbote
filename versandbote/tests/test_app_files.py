@@ -109,7 +109,10 @@ class HooksTest(TestCase):
 					"on_submit": "versandbote.dispatching.on_submit",
 					"on_cancel": "versandbote.dispatching.on_cancel",
 				},
-				"File": {"after_insert": "versandbote.dispatching.on_file_inserted"},
+				"File": {
+					"after_insert": "versandbote.dispatching.on_file_inserted",
+					"on_update": "versandbote.dispatching.on_file_updated",
+				},
 			},
 		)
 

@@ -63,6 +63,11 @@ class FingerprintTest(TestCase):
 			with self.subTest(other=other):
 				self.assertNotEqual(key, fingerprint.dispatch_key(*other))
 
+	def test_the_key_of_a_file_is_one_per_rule_document_and_file(self):
+		key = fingerprint.rule_key("rule-1", "Sales Invoice", "RE-0001", "file-1")
+		self.assertNotEqual(key, fingerprint.rule_key("rule-1", "Sales Invoice", "RE-0001"))
+		self.assertNotEqual(key, fingerprint.rule_key("rule-1", "Sales Invoice", "RE-0001", "file-2"))
+
 	def test_the_rule_key_is_one_per_rule_and_document(self):
 		key = fingerprint.rule_key("rule-1", "Sales Invoice", "RE-0001")
 		self.assertEqual(len(key), 64)
