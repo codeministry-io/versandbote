@@ -108,6 +108,26 @@ class RuleProblemsTest(TestCase):
 		}
 		self.assertEqual(rules.problems(rule, facts), [])
 
+	def test_a_rule_of_a_channel_without_recipients_names_none(self):
+		facts = rules.Facts(
+			FACTS.fieldtypes,
+			True,
+			frozenset({"service"}),
+			target_channels=frozenset({"service"}),
+			targets={"t": "service"},
+			recipientless=frozenset({"service"}),
+		)
+		rule = RULE | {
+			"channel": "service",
+			"target": "t",
+			"recipient_source": rules.FIXED,
+			"recipients": None,
+			"bcc": "",
+		}
+		self.assertEqual(rules.problems(rule, facts), [])
+		self.assertEqual(rules.problems(rule | {"cc": "a@example.com"}, facts), ["copies_not_used"])
+		self.assertEqual(rules.problems(rule | {"bcc": "a@example.com"}, facts), ["copies_not_used"])
+
 	def test_the_choices_of_the_rule(self):
 		self.assertEqual(rules.EVENTS, ("Submit", "Manual"))
 		self.assertEqual(

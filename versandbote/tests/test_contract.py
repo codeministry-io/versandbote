@@ -11,6 +11,8 @@ from versandbote.channels.contract import (
 	check_sent,
 	check_status,
 	collect,
+	hands_over_once,
+	uses_recipients,
 )
 
 
@@ -41,10 +43,18 @@ class ChannelTest(TestCase):
 			({"uses_target": 1}, "channel_uses_target"),
 			({"send": "not callable"}, "channel_callable"),
 			({"contact": None}, "channel_callable"),
+			({"uses_recipients": 0}, "channel_flag"),
+			({"hands_over_once": "yes"}, "channel_flag"),
 		):
 			with self.subTest(changes=changes), self.assertRaises(ContractError) as raised:
 				check_channel(channel(**changes))
 			self.assertEqual(raised.exception.code, code)
+
+	def test_a_channel_says_whether_it_has_recipients_and_whether_it_hands_over_once(self):
+		self.assertEqual((uses_recipients(channel()), hands_over_once(channel())), (True, False))
+		once = channel(uses_recipients=False, hands_over_once=True)
+		check_channel(once)
+		self.assertEqual((uses_recipients(once), hands_over_once(once)), (False, True))
 
 	def test_two_channels_of_the_same_name_are_refused(self):
 		with self.assertRaises(ContractError) as raised:
@@ -83,8 +93,24 @@ class AnswerTest(TestCase):
 			"c1",
 		)
 
+	def test_an_answer_of_send_that_says_why_nothing_or_perhaps_nothing_went_out(self):
+		for status in ("Failed", "Unknown"):
+			with self.subTest(status=status):
+				found = check_sent({"status": status, "error": "HTTP 503", "response": "HTTP 503: later"})
+				self.assertEqual(
+					(found["status"], found["error"], found["response"]),
+					(status, "HTTP 503", "HTTP 503: later"),
+				)
+		self.assertEqual(check_sent({"status": "Sent", "response": "HTTP 201"})["response"], "HTTP 201")
+
 	def test_an_answer_of_send_in_another_form_is_refused(self):
 		for answer in (
+			{"status": "Unknown"},
+			{"status": "Failed", "error": " "},
+			{"status": "Failed", "error": 503},
+			{"status": "Sent", "error": "HTTP 503"},
+			{"status": "Sent", "response": 201},
+			{"status": "Waiting", "error": "later"},
 			None,
 			"Queued",
 			{"status": "Failed"},

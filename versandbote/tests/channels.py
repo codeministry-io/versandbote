@@ -29,3 +29,40 @@ class UploadChannel:
 
 
 CHANNEL = UploadChannel()
+
+
+ONCE_HOOK_ENTRY = "versandbote.tests.channels.ONCE_CHANNEL"
+
+
+class OnceChannel:
+	"""A channel without recipients whose hand-over cannot be taken back; it keeps what the dispatch said at the
+	moment it was handed the message."""
+
+	name = "example_once"
+	label = "Example Once"
+	uses_target = True
+	uses_recipients = False
+	hands_over_once = True
+
+	def __init__(self):
+		self.handed: list[dict] = []
+		self.status_while_sending: list[str] = []
+		self.answer: dict = {"status": "Sent"}
+
+	def send(self, message: dict) -> dict:
+		import frappe
+
+		self.handed.append(message)
+		self.status_while_sending.append(frappe.db.get_value("Dispatch", message["dispatch"], "status"))
+		if isinstance(self.answer, Exception):
+			raise self.answer
+		return self.answer
+
+	def status(self, reference_type, reference_name):
+		return None
+
+	def contact(self, document) -> list[str]:
+		return []
+
+
+ONCE_CHANNEL = OnceChannel()
