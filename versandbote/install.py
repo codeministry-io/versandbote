@@ -21,6 +21,7 @@ ROLES = (MANAGER_ROLE,)
 DOCTYPES = (
 	"Dispatch Rule",
 	"Dispatch Rule Template",
+	"Dispatch Rule Field",
 	"Dispatch Rule Linked Attachment",
 	"Dispatch",
 	"Dispatch Recipient",

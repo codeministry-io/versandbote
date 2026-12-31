@@ -28,6 +28,12 @@
   "sender_account",
   "column_break_email",
   "sender_name",
+  "http_section",
+  "http_body",
+  "http_path",
+  "column_break_http",
+  "http_file_field",
+  "http_fields",
   "texts_section",
   "email_template",
   "templates",
@@ -196,6 +202,45 @@
    "description": "The name the recipient sees as the sender; empty: the name of the e-mail account."
   },
   {
+   "fieldname": "http_section",
+   "fieldtype": "Section Break",
+   "label": "HTTP Request",
+   "depends_on": "eval:doc.channel==\"http\""
+  },
+  {
+   "fieldname": "http_body",
+   "fieldtype": "Select",
+   "label": "Request Body",
+   "options": "Multipart Form\nRaw File\nJSON Without a File",
+   "default": "Multipart Form",
+   "description": "What the request carries: a form with the file and the fields, the file itself, or the fields alone as JSON."
+  },
+  {
+   "fieldname": "http_path",
+   "fieldtype": "Data",
+   "label": "Path",
+   "description": "The path below the base URL of the target, a template such as documents/{{ doc.name }}; empty: the base URL itself."
+  },
+  {
+   "fieldname": "column_break_http",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "http_file_field",
+   "fieldtype": "Data",
+   "label": "Form Field of the File",
+   "default": "file",
+   "depends_on": "eval:doc.http_body==\"Multipart Form\"",
+   "description": "The name the service expects the file under."
+  },
+  {
+   "fieldname": "http_fields",
+   "fieldtype": "Table",
+   "label": "Fields",
+   "options": "Dispatch Rule Field",
+   "depends_on": "eval:doc.http_body!=\"Raw File\""
+  },
+  {
    "fieldname": "texts_section",
    "fieldtype": "Section Break",
    "label": "Texts"
@@ -289,7 +334,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-29 12:00:00.000000",
+ "modified": "2026-12-31 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Versandbote",
  "name": "Dispatch Rule",

@@ -47,4 +47,4 @@ doc_events = {
 scheduler_events = {"cron": {"*/5 * * * *": ["versandbote.dispatching.sweep"]}}
 
 # The channels of this app; another app offers one the same way (docs/en/interfaces.md).
-versandbote_channels = ["versandbote.channels.email.CHANNEL"]
+versandbote_channels = ["versandbote.channels.email.CHANNEL", "versandbote.channels.http.CHANNEL"]

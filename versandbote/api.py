@@ -83,6 +83,8 @@ def _send_by_rule(document, rule, print_format: str | None = None):
 def _send_through_channel(
 	document, channel, *, addresses, subject, message, attachments, print_format, sender_account, target
 ):
+	if channel.name == rules.HTTP:
+		raise refusal("channel_needs_rule")
 	dispatching.checked_target(channel, target)
 	reason = dispatching.end_reason(document, None)
 	if reason:

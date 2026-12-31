@@ -4,7 +4,7 @@ code that messages.py words. The controller of the DocType gives it the facts of
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 
-from versandbote.core import texts
+from versandbote.core import http, texts
 from versandbote.core.addresses import invalid_emails, split
 
 SUBMIT = "Submit"
@@ -25,6 +25,7 @@ NO_ATTACHMENT = "None"
 ATTACHMENT_SOURCES = (STORED_FILE, ALL_FILES, PRINT_FORMAT, NO_ATTACHMENT)
 
 EMAIL = "email"
+HTTP = "http"
 # The fields of a document that hold addresses, and those that hold a stored file.
 ADDRESS_FIELDTYPES = frozenset({"Data", "Small Text", "Read Only"})
 FILE_FIELDTYPES = frozenset({"Attach", "Attach Image"})
@@ -81,6 +82,8 @@ def problems(rule: Mapping, facts: Facts) -> list[str]:
 	found += template_problems(rule, facts.template)
 	found += _language_problems(rule, facts)
 	found += _attachment_problems(rule, facts)
+	if channel == HTTP:
+		found += _http_problems(rule)
 	return list(dict.fromkeys(found))
 
 
@@ -182,6 +185,41 @@ def _attachment_problems(rule: Mapping, facts: Facts) -> Iterable[str]:
 		and facts.fieldtypes.get(rule.get("attachment_field") or "") not in FILE_FIELDTYPES
 	):
 		yield "attachment_field_invalid"
+
+
+def _http_problems(rule: Mapping) -> Iterable[str]:
+	"""A request carries exactly one file, as a part of a form or as its body, or the fields alone as JSON."""
+	body = rule.get("http_body")
+	fields = rule.get("http_fields") or []
+	if body not in http.BODIES:
+		yield "http_body_invalid"
+		return
+	if texts.problem(rule.get("http_path")):
+		yield "http_path_invalid"
+	if any(
+		not http.FIELD_NAME.fullmatch(row.get("field_name") or "") or texts.problem(row.get("value"))
+		for row in fields
+	):
+		yield "http_field_invalid"
+	linked = any(row.get("enabled") for row in rule.get("linked_attachments") or [])
+	source = rule.get("attachment_source")
+	if body == http.JSON:
+		if source != NO_ATTACHMENT or linked:
+			yield "http_no_file"
+		names = [row.get("field_name") for row in fields]
+		if not names:
+			yield "http_fields_missing"
+		if len(set(names)) != len(names):
+			yield "http_field_twice"
+		return
+	if body == http.RAW and fields:
+		yield "http_fields_not_used"
+	if body == http.MULTIPART and not http.FIELD_NAME.fullmatch(rule.get("http_file_field") or ""):
+		yield "http_file_field_invalid"
+	if source == NO_ATTACHMENT and not linked:
+		yield "http_file_missing"
+	elif source == ALL_FILES or linked:
+		yield "http_one_file"
 
 
 def fields_of(fields: Iterable[tuple[str, str]], fieldtypes: frozenset[str]) -> list[str]:

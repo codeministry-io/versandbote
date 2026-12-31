@@ -9,6 +9,7 @@ document itself, so that a template cannot call its methods or change it."""
 
 from collections.abc import Mapping
 from types import MappingProxyType
+from urllib.parse import quote
 
 from jinja2 import StrictUndefined, TemplateSyntaxError, UndefinedError
 from jinja2.sandbox import SandboxedEnvironment, SecurityError
@@ -52,12 +53,18 @@ def _filled(value):
 	return value
 
 
+def _segment(value) -> str:
+	"""A value put into the path of an address: one segment of it, whatever characters it has."""
+	return quote(str(_filled(value)), safe="")
+
+
 _ENVIRONMENTS = {
 	html: SandboxedEnvironment(
 		autoescape=html, undefined=StrictUndefined, keep_trailing_newline=False, finalize=_filled
 	)
 	for html in (True, False)
 }
+_PATH = SandboxedEnvironment(undefined=StrictUndefined, finalize=_segment)
 
 
 def frozen(value, name: str = ""):
@@ -84,12 +91,21 @@ def problem(template: str | None) -> str | None:
 
 
 def render(template: str | None, context: Mapping, *, html: bool) -> str:
+	rendered = _rendered(_ENVIRONMENTS[html], template, context)
+	return rendered if html else " ".join(rendered.split())
+
+
+def render_path(template: str | None, context: Mapping) -> str:
+	"""A path from its template, each value escaped to one segment, so that no document leads a request elsewhere."""
+	return _rendered(_PATH, template, context).strip()
+
+
+def _rendered(environment: SandboxedEnvironment, template: str | None, context: Mapping) -> str:
 	try:
-		rendered = _ENVIRONMENTS[html].from_string(template or "").render(**context)
+		return environment.from_string(template or "").render(**context)
 	except UndefinedError as error:
 		raise TextError("text_undefined", str(error)) from error
 	except TemplateSyntaxError as error:
 		raise TextError("text_syntax", str(error)) from error
 	except SecurityError as error:
 		raise TextError("text_unsafe", str(error)) from error
-	return rendered if html else " ".join(rendered.split())

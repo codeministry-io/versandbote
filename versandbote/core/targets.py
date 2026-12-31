@@ -7,6 +7,7 @@ either may hold a mistyped secret."""
 import json
 import re
 from base64 import b64encode
+from ipaddress import ip_address
 from urllib.parse import quote, quote_plus, urlsplit
 
 SCHEMES = frozenset({"http", "https"})
@@ -40,6 +41,32 @@ def base_url_problem(url: str) -> str | None:
 	return None
 
 
+# The channel of this app that makes a request to the base URL of a target (channels/http.py).
+HTTP = "http"
+# The endings of a host name that no public name server answers for.
+INTERNAL_ENDINGS = (".internal", ".local", ".localdomain", ".localhost", ".lan", ".home.arpa", ".svc")
+
+
+def internal(host: str) -> bool:
+	"""Whether a host lies inside a network of one's own: a private or loopback address, a name without a dot, or
+	one with an ending reserved for such networks."""
+	try:
+		address = ip_address(host)
+	except ValueError:
+		return "." not in host or host.endswith(INTERNAL_ENDINGS)
+	return address.is_private and not address.is_link_local
+
+
+def unencrypted_problem(url: str, allowed: bool) -> str | None:
+	"""Why an address must not be used without encryption, or None: only a target that allows it, and only inside."""
+	parts = urlsplit(url)
+	if parts.scheme != "http":
+		return None
+	if not allowed:
+		return "http_not_allowed"
+	return None if internal(parts.hostname or "") else "http_not_internal"
+
+
 NONE = "No Authentication"
 IN_HEADER = "Header Secret"
 BASIC = "Basic"
@@ -52,10 +79,26 @@ MASK = "****"
 
 def target_problem(values: dict, has_secret: bool) -> str | None:
 	"""Why a target cannot be saved, or None: its base URL first, then what its kind of authentication needs. A
-	missing base URL is left to the desk, which refuses an empty required field itself."""
-	problem = base_url_problem(values.get("base_url") or "") if values.get("base_url") else None
+	missing base URL without a channel is left to the desk, which refuses an empty required field itself."""
+	base_url = values.get("base_url") or ""
+	if values.get("channel") and not base_url:
+		return "base_url_missing"
+	problem = base_url_problem(base_url) if base_url else None
 	if problem:
 		return problem
+	return _unencrypted(values) or _authentication_problem(values, has_secret)
+
+
+def _unencrypted(values: dict) -> str | None:
+	"""The addresses the channel HTTP Request uses must be encrypted; another channel answers for its own."""
+	if values.get("channel") != HTTP:
+		return None
+	urls = [values["base_url"], values.get("token_url") if values.get("authentication") == OAUTH2 else None]
+	found = (unencrypted_problem(url or "", bool(values.get("allow_http"))) for url in urls)
+	return next((problem for problem in found if problem), None)
+
+
+def _authentication_problem(values: dict, has_secret: bool) -> str | None:
 	kind = values.get("authentication") or NONE
 	if kind == NONE:
 		return "secret_not_used" if has_secret else None

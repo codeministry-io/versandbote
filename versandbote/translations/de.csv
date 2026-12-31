@@ -402,3 +402,56 @@ Response,Antwort
 Response,Antwort,Dispatch Attempt
 "What the receiving service answered, in short.","Was der empfangende Dienst geantwortet hat, in Kürze."
 This channel sends to its dispatch target only and takes no recipients.,Dieser Kanal sendet nur an sein Versandziel und nimmt keine Empfänger.
+Choose what the request carries.,"Wählen, was die Anfrage enthält."
+The path of the request is no valid template.,Der Pfad der Anfrage ist keine gültige Vorlage.
+"Name the form field that carries the file, without spaces or quotes.","Das Formularfeld nennen, das die Datei trägt, ohne Leerzeichen und Anführungszeichen."
+A form field needs a name without spaces or quotes and a value that is a valid template.,"Ein Formularfeld braucht einen Namen ohne Leerzeichen und Anführungszeichen und einen Wert, der eine gültige Vorlage ist."
+A request whose body is the file itself carries no form fields.,"Eine Anfrage, deren Inhalt die Datei selbst ist, enthält keine Formularfelder."
+"Choose the file the request carries, or a request without a file.","Die Datei wählen, die die Anfrage enthält, oder eine Anfrage ohne Datei."
+A request carries exactly one file.,Eine Anfrage enthält genau eine Datei.
+A request without a file takes no attachment; choose None and no linked documents.,Eine Anfrage ohne Datei nimmt keinen Anhang; Keiner wählen und keine verknüpften Dokumente.
+A request without a file needs at least one field.,Eine Anfrage ohne Datei braucht mindestens ein Feld.
+Name each field of a request without a file once.,Jedes Feld einer Anfrage ohne Datei nur einmal nennen.
+This channel needs the base URL of the service.,Dieser Kanal braucht die Basis-URL des Dienstes.
+The address must begin with https://; an internal host may use http:// when the target allows it.,"Die Adresse muss mit https:// beginnen; ein interner Host darf http:// verwenden, wenn das Ziel es erlaubt."
+Only an internal host may be reached with http://.,Nur ein interner Host darf mit http:// erreicht werden.
+The service could not be reached; nothing was handed over.,Der Dienst war nicht erreichbar; es wurde nichts übergeben.
+"No secure connection to the service could be made, for example because its certificate is not trusted; nothing was handed over.","Zum Dienst kam keine sichere Verbindung zustande, zum Beispiel weil seinem Zertifikat nicht vertraut wird; es wurde nichts übergeben."
+The address or a header of the request is not valid; nothing was handed over.,Die Adresse oder eine Kopfzeile der Anfrage ist ungültig; es wurde nichts übergeben.
+"The service took the request and gave no answer, so whether the document arrived is unknown.","Der Dienst hat die Anfrage angenommen und nicht geantwortet, deshalb ist unbekannt, ob das Dokument angekommen ist."
+"The service answered with a redirect ({0}), which is not followed; correct the base URL or the path.","Der Dienst hat mit einer Weiterleitung geantwortet ({0}), der nicht gefolgt wird; Basis-URL oder Pfad berichtigen."
+The service refused the request with the status {0}.,Der Dienst hat die Anfrage mit dem Status {0} abgelehnt.
+"The service answered with the status {0}, which does not say whether it kept the document.","Der Dienst hat mit dem Status {0} geantwortet, der nicht sagt, ob er das Dokument behalten hat."
+The token address issued no access token; nothing was handed over.,Die Token-Adresse hat kein Zugriffstoken ausgestellt; es wurde nichts übergeben.
+The path of the request leads out of the base URL or carries a query; nothing was handed over.,Der Pfad der Anfrage führt aus der Basis-URL heraus oder enthält eine Abfrage; es wurde nichts übergeben.
+The request needs exactly one file; nothing was handed over.,Die Anfrage braucht genau eine Datei; es wurde nichts übergeben.
+The file changed while it was being sent; nothing was handed over.,Die Datei hat sich während des Versands geändert; es wurde nichts übergeben.
+HTTP Request,HTTP-Anfrage
+"This channel sends only by a rule, which says what the request carries.","Dieser Kanal versendet nur nach einer Regel, die sagt, was die Anfrage enthält."
+Dispatch Rule Field,Feld der Versandregel
+One field of the request a rule makes.,"Ein Feld der Anfrage, die eine Regel stellt."
+Field Name,Feldname
+Field Name,Feldname,Dispatch Rule Field
+Value,Wert
+Value,Wert,Dispatch Rule Field
+A template such as {{ doc.name }}; {{ attachment.file_name }} is the name of the file. A field whose value is empty is left out.,Eine Vorlage wie {{ doc.name }}; {{ attachment.file_name }} ist der Name der Datei. Ein Feld mit leerem Wert entfällt.
+HTTP Request,HTTP-Anfrage,Dispatch Rule
+Request Body,Inhalt der Anfrage
+Request Body,Inhalt der Anfrage,Dispatch Rule
+"What the request carries: a form with the file and the fields, the file itself, or the fields alone as JSON.","Was die Anfrage enthält: ein Formular mit der Datei und den Feldern, die Datei selbst oder nur die Felder als JSON."
+Path,Pfad
+Path,Pfad,Dispatch Rule
+"The path below the base URL of the target, a template such as documents/{{ doc.name }}; empty: the base URL itself.","Der Pfad unterhalb der Basis-URL des Ziels, eine Vorlage wie documents/{{ doc.name }}; leer: die Basis-URL selbst."
+Form Field of the File,Formularfeld der Datei
+Form Field of the File,Formularfeld der Datei,Dispatch Rule
+The name the service expects the file under.,"Der Name, unter dem der Dienst die Datei erwartet."
+Fields,Felder
+Fields,Felder,Dispatch Rule
+Multipart Form,Mehrteiliges Formular
+Raw File,Datei als Inhalt
+JSON Without a File,JSON ohne Datei
+Allow HTTP to an Internal Host,HTTP zu einem internen Host erlauben
+Allow HTTP to an Internal Host,HTTP zu einem internen Host erlauben,Dispatch Target
+"Without it the address must be https. Documents and credentials then travel unencrypted, so only a host inside the own network is accepted.","Ohne diese Angabe muss die Adresse https sein. Dokumente und Zugangsdaten gehen dann unverschlüsselt über die Leitung, deshalb wird nur ein Host im eigenen Netz angenommen."
+HTTP Request,HTTP-Anfrage,Dispatch
+"The path, the kind of body and the fields of the request, without the address and the credentials of the target.","Pfad, Art des Inhalts und Felder der Anfrage, ohne die Adresse und die Zugangsdaten des Ziels."

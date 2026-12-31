@@ -12,6 +12,7 @@ status of what the channels queued, one dispatch per transaction. A channel that
 sends has left the site when it returns, always runs in a job of its own, and its dispatch is Unknown and committed
 before the channel is asked (begin)."""
 
+import json
 from contextlib import contextmanager
 from decimal import Decimal
 
@@ -894,6 +895,29 @@ def linked_files(dispatch, rule, document) -> list:
 	return files
 
 
+def request_of(rule, document, files: list) -> dict | None:
+	"""The path and the fields of the request a rule of the channel HTTP Request makes, rendered from the document
+	and its first file; a field whose value is empty is left out. None for a rule of any other channel."""
+	if rule.channel != rules.HTTP:
+		return None
+	context = template_context(document)
+	if files:
+		name = files[0].file_name or files[0].name
+		context["attachment"] = texts.frozen({"file_name": name}, "attachment")
+	try:
+		fields = [
+			[row.field_name, texts.render(row.value, context, html=False)] for row in rule.get("http_fields")
+		]
+		return {
+			"path": texts.render_path(rule.http_path, context),
+			"body": rule.http_body,
+			"file_field": rule.http_file_field or None,
+			"fields": [field for field in fields if field[1]],
+		}
+	except texts.TextError as error:
+		raise frappe.ValidationError(_(messages.TEXT_PROBLEMS[error.code]).format(error.detail)) from error
+
+
 def compose_from_rule(dispatch, rule, document, channel) -> tuple[dict, list]:
 	files = stored_files(rule, document)
 	check_stored(dispatch, rule, document, files)
@@ -908,6 +932,7 @@ def compose_from_rule(dispatch, rule, document, channel) -> tuple[dict, list]:
 			files.append(file)
 	subject, body = rendered(rule, document)
 	values = {
+		"request": request_of(rule, document, files),
 		**addresses,
 		"email_template": template_for(rule, document) or None,
 		"subject": subject,
@@ -924,6 +949,7 @@ def compose_from_record(dispatch) -> tuple[dict, list]:
 	}
 	values = {
 		**addresses,
+		"request": json.loads(dispatch.request) if dispatch.get("request") else None,
 		"email_template": dispatch.email_template or None,
 		"subject": dispatch.subject or "",
 		"message": dispatch.message or "",
@@ -1005,9 +1031,12 @@ def keep_message(dispatch, message: dict, sent: set[str]) -> None:
 	digests = [attachment["sha256"] for attachment in message["attachments"]]
 	dispatch.subject = message["subject"]
 	dispatch.message = message["message"]
+	dispatch.request = json.dumps(message["request"], ensure_ascii=False) if message["request"] else None
 	dispatch.email_template = message.get("email_template")
 	dispatch.sender_account = message["sender_account"]
-	dispatch.content_hash = fingerprint.content_hash(message["subject"], message["message"], digests)
+	dispatch.content_hash = fingerprint.content_hash(
+		message["subject"], dispatch.request or message["message"], digests
+	)
 	dispatch.set("recipients", [])
 	for kind, field in KINDS:
 		for address in message[field]:

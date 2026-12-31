@@ -38,6 +38,7 @@
   "email_template",
   "subject",
   "message",
+  "request",
   "communication",
   "attachments_section",
   "attachments",
@@ -269,6 +270,15 @@
    "read_only": 1
   },
   {
+   "fieldname": "request",
+   "fieldtype": "Code",
+   "label": "HTTP Request",
+   "options": "JSON",
+   "read_only": 1,
+   "depends_on": "eval:doc.request",
+   "description": "The path, the kind of body and the fields of the request, without the address and the credentials of the target."
+  },
+  {
    "fieldname": "communication",
    "fieldtype": "Link",
    "label": "Communication",
@@ -326,7 +336,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-29 12:00:00.000000",
+ "modified": "2026-12-31 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Versandbote",
  "name": "Dispatch",

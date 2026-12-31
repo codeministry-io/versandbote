@@ -5,7 +5,8 @@ import json
 import socket
 import threading
 from email import message_from_bytes
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler
+from socketserver import TCPServer
 from unittest import TestCase, mock
 
 from versandbote import messages
@@ -14,7 +15,7 @@ from versandbote.core.targets import forms_of
 
 ISSUED = "issued-token-0001"
 HEADER_VALUE = "Token example-1"
-PASSWORD_VALUE = "pässword-1"
+BASIC_VALUE = "pässword-1"
 CLIENT_VALUE = "example-secret-1"
 
 
@@ -50,7 +51,7 @@ class Service(BaseHTTPRequestHandler):
 
 class HttpTestCase(TestCase):
 	def setUp(self):
-		self.service = HTTPServer(("127.0.0.1", 0), Service)
+		self.service = TCPServer(("127.0.0.1", 0), Service)
 		self.service.requests = []
 		self.service.answers = []
 		self.service.behaviour = ""
@@ -65,10 +66,10 @@ class HttpTestCase(TestCase):
 			self.service.server_close()
 
 		self.addCleanup(stop)
-		self.url = f"http://127.0.0.1:{self.service.server_port}"
+		self.url = f"http://127.0.0.1:{self.service.server_address[1]}"
 
-	def post(self, status: int = 201, answer: bytes = b"", headers: dict | None = None, **changes):
-		self.service.answers.append((status, headers or {}, answer))
+	def post(self, status: int = 201, answer: bytes = b"", **changes):
+		self.service.answers.append((status, {}, answer))
 		values = {
 			"url": f"{self.url}/inbox",
 			"body": b"content",
@@ -87,6 +88,7 @@ class PostTest(HttpTestCase):
 		self.assertEqual((path, body), ("/inbox", b"content"))
 		self.assertEqual(headers["Content-Type"], "application/pdf")
 		self.assertEqual(headers["Content-Length"], "7")
+		self.assertEqual(headers["X-Key"], "k1")
 		self.assertNotIn("Authorization", headers)
 
 	def test_each_status_of_the_service_says_what_it_knows(self):
@@ -114,8 +116,6 @@ class PostTest(HttpTestCase):
 				self.assertEqual((answer.status, answer.code, answer.http_status), (expected, code, status))
 
 	def test_a_redirect_is_not_followed(self):
-		self.post(307, headers={}, answer=b"")
-		self.service.requests.clear()
 		self.service.answers.append((307, {"Location": f"{self.url}/elsewhere"}, b""))
 		http.post(f"{self.url}/inbox", b"content", "application/pdf", {})
 		self.assertEqual([path for path, _headers, _body in self.service.requests], ["/inbox"])
@@ -231,9 +231,7 @@ class AuthenticationTest(HttpTestCase):
 			{"Authorization": "Token example-1"},
 		)
 		self.assertEqual(
-			http.authentication(
-				self.endpoint(authentication="Basic", username="muster", secret=PASSWORD_VALUE)
-			),
+			http.authentication(self.endpoint(authentication="Basic", username="muster", secret=BASIC_VALUE)),
 			{"Authorization": "Basic bXVzdGVyOnDDpHNzd29yZC0x"},
 		)
 

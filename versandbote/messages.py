@@ -28,6 +28,16 @@ RULE_PROBLEMS = {
 	"target_missing": "This channel sends to a dispatch target; choose one.",
 	"target_other_channel": "The dispatch target belongs to another channel.",
 	"target_not_used": "This channel sends to no dispatch target; leave the target empty.",
+	"http_body_invalid": "Choose what the request carries.",
+	"http_path_invalid": "The path of the request is no valid template.",
+	"http_file_field_invalid": "Name the form field that carries the file, without spaces or quotes.",
+	"http_field_invalid": "A form field needs a name without spaces or quotes and a value that is a valid template.",
+	"http_fields_not_used": "A request whose body is the file itself carries no form fields.",
+	"http_file_missing": "Choose the file the request carries, or a request without a file.",
+	"http_one_file": "A request carries exactly one file.",
+	"http_no_file": "A request without a file takes no attachment; choose None and no linked documents.",
+	"http_fields_missing": "A request without a file needs at least one field.",
+	"http_field_twice": "Name each field of a request without a file once.",
 	"copies_not_used": "This channel sends to its dispatch target only; leave CC and BCC empty.",
 }
 
@@ -43,6 +53,9 @@ TARGET_PROBLEMS = {
 	"username_missing": "Basic authentication needs a username.",
 	"token_url_invalid": "OAuth2 client credentials need the address that issues the token, with https:// or http://.",
 	"client_id_missing": "OAuth2 client credentials need a client ID.",
+	"base_url_missing": "This channel needs the base URL of the service.",
+	"http_not_allowed": "The address must begin with https://; an internal host may use http:// when the target allows it.",
+	"http_not_internal": "Only an internal host may be reached with http://.",
 	"secret_missing": "This kind of authentication needs a secret.",
 	"secret_not_used": "A target without authentication keeps no secret; empty the secret or choose a kind of authentication.",
 }
@@ -60,6 +73,7 @@ SEND_PROBLEMS = {
 	"no_recipient": "The document has no recipient for this sending.",
 	"recipient_invalid": "A recipient is no e-mail address.",
 	"recipients_not_used": "This channel sends to its dispatch target only and takes no recipients.",
+	"channel_needs_rule": "This channel sends only by a rule, which says what the request carries.",
 	"attachment_not_of_document": "An attachment is not attached to the document.",
 	"target_missing": "This channel sends to a dispatch target; name one.",
 	"target_other_channel": "The dispatch target belongs to another channel.",
@@ -96,6 +110,21 @@ SEND_PROBLEMS = {
 	"einvoice_missing": "The stored PDF contains no embedded e-invoice.",
 	"handover_interrupted": "The hand-over was started {0} times without finishing, for example because the stored PDF stopped the reader.",
 	"unsubscribed": "A recipient was left out because the address unsubscribed from e-mails of the document or of the site.",
+}
+
+# How a request over HTTP ended, or why it was not made; {0} is the status of the service.
+HTTP_PROBLEMS = {
+	"http_not_reached": "The service could not be reached; nothing was handed over.",
+	"http_not_secured": "No secure connection to the service could be made, for example because its certificate is not trusted; nothing was handed over.",
+	"http_request_invalid": "The address or a header of the request is not valid; nothing was handed over.",
+	"http_no_answer": "The service took the request and gave no answer, so whether the document arrived is unknown.",
+	"http_moved": "The service answered with a redirect ({0}), which is not followed; correct the base URL or the path.",
+	"http_refused": "The service refused the request with the status {0}.",
+	"http_unclear": "The service answered with the status {0}, which does not say whether it kept the document.",
+	"http_no_token": "The token address issued no access token; nothing was handed over.",
+	"http_path_invalid": "The path of the request leads out of the base URL or carries a query; nothing was handed over.",
+	"http_one_file": "The request needs exactly one file; nothing was handed over.",
+	"http_file_changed": "The file changed while it was being sent; nothing was handed over.",
 }
 
 TEXT_PROBLEMS = {
@@ -136,6 +165,7 @@ PRESET_LOADED = "The preset is loaded."
 
 # The labels of the channels this app brings.
 EMAIL_LABEL = "E-Mail"
+HTTP_LABEL = "HTTP Request"
 
 DISPATCH_WRITTEN_BY_APP = "Only Versandbote writes a dispatch."
 DISPATCH_NOT_DELETED = "A dispatch is a record and is never deleted."
@@ -169,6 +199,7 @@ TEXTS = (
 	TARGET_DISABLED,
 	RULES_OVERLAP,
 	*SEND_PROBLEMS.values(),
+	*HTTP_PROBLEMS.values(),
 	*TEXT_PROBLEMS.values(),
 	*CHANNEL_PROBLEMS.values(),
 	DISPATCH_WRITTEN_BY_APP,
@@ -182,6 +213,7 @@ TEXTS = (
 	MANAGERS_ONLY,
 	UNINSTALL_REFUSED,
 	EMAIL_LABEL,
+	HTTP_LABEL,
 	*PRESET_NOTES.values(),
 	PRESET_UNKNOWN,
 	PRESET_LOADED,

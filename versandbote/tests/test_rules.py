@@ -3,7 +3,7 @@
 from unittest import TestCase
 
 from versandbote import messages
-from versandbote.core import rules
+from versandbote.core import http, rules
 
 FACTS = rules.Facts(
 	fieldtypes={
@@ -178,6 +178,7 @@ class RuleProblemsTest(TestCase):
 				"event": rules.EVENTS,
 				"recipient_source": rules.RECIPIENT_SOURCES,
 				"attachment_source": rules.ATTACHMENT_SOURCES,
+				"http_body": http.BODIES,
 			},
 		)
 

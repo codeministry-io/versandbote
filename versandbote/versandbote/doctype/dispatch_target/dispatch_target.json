@@ -11,6 +11,7 @@
   "disabled",
   "endpoint_section",
   "base_url",
+  "allow_http",
   "column_break_endpoint",
   "authentication",
   "header_name",
@@ -62,6 +63,14 @@
    "reqd": 1,
    "in_list_view": 1,
    "description": "The address the channel sends to, with scheme, host and port, such as https://archive.example.com; the channel sends only to addresses at or below it."
+  },
+  {
+   "fieldname": "allow_http",
+   "fieldtype": "Check",
+   "label": "Allow HTTP to an Internal Host",
+   "default": "0",
+   "depends_on": "eval:doc.channel==\"http\"",
+   "description": "Without it the address must be https. Documents and credentials then travel unencrypted, so only a host inside the own network is accepted."
   },
   {
    "fieldname": "column_break_endpoint",
@@ -118,7 +127,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-29 12:00:00.000000",
+ "modified": "2026-12-31 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Versandbote",
  "name": "Dispatch Target",
