@@ -52,6 +52,17 @@ class FingerprintTest(TestCase):
 		)
 		self.assertEqual(fingerprint.digest(b"x"), hashlib.sha256(b"x").hexdigest())
 
+	def test_the_key_of_a_dispatch_is_the_same_for_each_attempt_and_another_on_a_site_made_anew(self):
+		key = fingerprint.dispatch_key("erp.example.com", "DSP-00001", "2026-03-02 10:00:00")
+		self.assertEqual(key, fingerprint.dispatch_key("erp.example.com", "DSP-00001", "2026-03-02 10:00:00"))
+		for other in (
+			("erp.example.com", "DSP-00002", "2026-03-02 10:00:00"),
+			("test.example.com", "DSP-00001", "2026-03-02 10:00:00"),
+			("erp.example.com", "DSP-00001", "2026-04-02 10:00:00"),
+		):
+			with self.subTest(other=other):
+				self.assertNotEqual(key, fingerprint.dispatch_key(*other))
+
 	def test_the_rule_key_is_one_per_rule_and_document(self):
 		key = fingerprint.rule_key("rule-1", "Sales Invoice", "RE-0001")
 		self.assertEqual(len(key), 64)

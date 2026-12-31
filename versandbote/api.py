@@ -76,7 +76,7 @@ def _send_by_rule(document, rule, print_format: str | None = None):
 		if not found:
 			raise frappe.QueryDeadlockError(_(messages.SEND_PROBLEMS["sending_concurrent"]))
 		return frappe.get_doc(DISPATCH, found)
-	dispatching.hand_over(dispatch)
+	dispatching.start(dispatch)
 	return dispatch
 
 
@@ -87,9 +87,13 @@ def _send_through_channel(
 	reason = dispatching.end_reason(document, None)
 	if reason:
 		raise refusal(reason)
-	to = split("\n".join(addresses["To"] or [])) or contract.check_contact(channel.contact(document))
-	if not to:
-		raise refusal("no_recipient")
+	to = ()
+	if contract.uses_recipients(channel):
+		to = split("\n".join(addresses["To"] or [])) or contract.check_contact(channel.contact(document))
+		if not to:
+			raise refusal("no_recipient")
+	elif any(addresses.values()):
+		raise refusal("recipients_not_used")
 	files = list(attachments or [])
 	attached = set(
 		frappe.get_all(
@@ -127,7 +131,7 @@ def _send_through_channel(
 			return dispatch
 	for file in files:
 		dispatch.append("attachments", {"file": file})
-	dispatching.hand_over(dispatch)
+	dispatching.start(dispatch)
 	return dispatch
 
 
@@ -144,7 +148,7 @@ def retry(dispatch: str, *, ignore_permissions: bool = False):
 	record.error = None
 	record.waiting_since = None
 	record.handovers_started = 0
-	dispatching.hand_over(record)
+	dispatching.start(record)
 	return record
 
 
@@ -184,7 +188,7 @@ def send_again(dispatch: str, reason: str, *, ignore_permissions: bool = False):
 	for row in first.attachments:
 		again.append("attachments", {"file": row.file})
 	dispatching.write(again)
-	dispatching.hand_over(again)
+	dispatching.start(again)
 	return again
 
 

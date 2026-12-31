@@ -8,7 +8,9 @@ Not Sent with the reason. The job hands the message to the channel inside a save
 new status of the Dispatch are written together, and a failure of the channel is rolled back to the savepoint and
 recorded as Failed. Each hand-over is one attempt of the Dispatch; sending a failed dispatch again goes only to the
 recipients the channel has not reported as sent. The sweep every five minutes hands over what waits and follows the
-status of what the channels queued, one dispatch per transaction."""
+status of what the channels queued, one dispatch per transaction. A channel that hands over only once, because what it
+sends has left the site when it returns, always runs in a job of its own, and its dispatch is Unknown and committed
+before the channel is asked (begin)."""
 
 from contextlib import contextmanager
 from decimal import Decimal
@@ -133,6 +135,8 @@ def template_problem(rule, doctype: str, document=None) -> str | None:
 
 
 def recipient_problem(recipients, cc, bcc, channel) -> str | None:
+	if not contract.uses_recipients(channel):
+		return None
 	if not recipients:
 		return "no_recipient"
 	if channel.name == rules.EMAIL and invalid_emails(list(recipients) + list(cc) + list(bcc)):
@@ -223,9 +227,7 @@ def rule_problem(rule, doctype: str, document=None) -> str | None:
 	if rule.channel not in registry.channels():
 		return "channel_unknown"
 	channel = registry.channel(rule.channel)
-	problem = recipient_problem(
-		recipients_of(rule, document, channel), split(rule.cc), split(rule.bcc), channel
-	)
+	problem = recipient_problem(**addresses_of(rule, document, channel), channel=channel)
 	if problem:
 		return problem
 	try:
@@ -492,7 +494,7 @@ def _each_on_its_own(names: list[str], step) -> None:
 
 def sweep() -> None:
 	"""Every five minutes: the Waiting dispatches once more, and the status of what the channels queued."""
-	_each_on_its_own(waiting_to_hand_over(), process)
+	_each_on_its_own(waiting_to_hand_over(), swept)
 	_each_on_its_own(
 		frappe.get_all(
 			DISPATCH,
@@ -503,6 +505,16 @@ def sweep() -> None:
 		),
 		follow,
 	)
+
+
+def swept(name: str) -> None:
+	"""A waiting dispatch in the sweep: handed over at once, or, where its channel hands over only once, in a job of
+	its own, so that a slow service never lets the time of the sweep run out in the middle of a hand-over."""
+	channel = registry.channels().get(frappe.db.get_value(DISPATCH, name, "channel"))
+	if channel is not None and contract.hands_over_once(channel):
+		schedule(name)
+	else:
+		process(name)
 
 
 def waiting_to_hand_over() -> list[str]:
@@ -644,6 +656,17 @@ def recipients_of(rule, document, channel) -> tuple[str, ...]:
 	if rule.recipient_source == rules.FROM_FIELD:
 		return split(document.get(rule.recipient_field))
 	return contract.check_contact(channel.contact(document))
+
+
+def addresses_of(rule, document, channel) -> dict:
+	"""The recipients of a rule for a document, by kind; none for a channel that sends to its target only."""
+	if not contract.uses_recipients(channel):
+		return {"recipients": (), "cc": (), "bcc": ()}
+	return {
+		"recipients": recipients_of(rule, document, channel),
+		"cc": split(rule.cc),
+		"bcc": split(rule.bcc),
+	}
 
 
 def formatted_of(document) -> dict:
@@ -874,11 +897,7 @@ def linked_files(dispatch, rule, document) -> list:
 def compose_from_rule(dispatch, rule, document, channel) -> tuple[dict, list]:
 	files = stored_files(rule, document)
 	check_stored(dispatch, rule, document, files)
-	addresses = {
-		"recipients": recipients_of(rule, document, channel),
-		"cc": split(rule.cc),
-		"bcc": split(rule.bcc),
-	}
+	addresses = addresses_of(rule, document, channel)
 	if rule.attachment_source == rules.PRINT_FORMAT:
 		print_format = (
 			dispatch.get("print_format") or rule.print_format or default_print_format(document.doctype)
@@ -974,6 +993,7 @@ def message_for(dispatch, channel, values: dict, files: list) -> dict:
 		"dispatch": dispatch.name,
 		"document_type": dispatch.document_type,
 		"document_name": dispatch.document_name,
+		"key": fingerprint.dispatch_key(frappe.local.site, dispatch.name, str(dispatch.creation)),
 		"target": checked_target(channel, dispatch.target),
 		"attachments": attachments,
 		**values,
@@ -1105,6 +1125,63 @@ def hand_over(dispatch) -> None:
 		handed_over(dispatch)
 
 
+def start(dispatch) -> None:
+	"""Hands a Dispatch over in the transaction of the caller, or, where its channel hands over only once, leaves it
+	Waiting for a job of its own: that hand-over commits before it begins, which only a job may do."""
+	channel = registry.channels().get(dispatch.channel)
+	if channel is not None and contract.hands_over_once(channel):
+		dispatch.status = dispatch_status.WAITING
+		write(dispatch)
+		schedule(dispatch.name)
+	else:
+		hand_over(dispatch)
+
+
+def begin(dispatch) -> None:
+	"""Records a hand-over that cannot be taken back before it begins: the dispatch and its attempt are Unknown and
+	committed, so that whatever happens from here on, a stopped worker included, never makes it go out twice; only
+	the answer of the channel makes them Sent or Failed."""
+	dispatch.status = dispatch_status.UNKNOWN
+	dispatch.error = _(messages.HAND_OVER_OPEN)
+	dispatch.queued_on = now_datetime()
+	follow_attempt(dispatch, dispatch_status.UNKNOWN)
+	record_attempt(dispatch, dispatch_status.UNKNOWN, error=dispatch.error)
+	write(dispatch)
+	if getattr(frappe.local, "job", None):
+		frappe.db.commit()  # nosemgrep: frappe-manual-commit -- the record must outlive a hand-over that never comes back
+
+
+def handed_over_once(dispatch, channel, message: dict) -> None:
+	"""The one hand-over of a channel that cannot take it back. An answer decides; an error of the channel says
+	nothing about what arrived, so the dispatch stays Unknown with that error."""
+	begin(dispatch)
+	attempt = dispatch.attempts[-1]
+	try:
+		sent = contract.check_sent(channel.send(message))
+	except Exception as error:
+		sent = {"status": dispatch_status.UNKNOWN, "error": strip_html(str(error)) or type(error).__name__}
+	status = sent["status"]
+	error = dispatch_status.short_error(without_secrets(sent.get("error"), dispatch.target)) or None
+	follow_attempt(dispatch, status)
+	attempt.update(
+		{
+			"status": status,
+			"error": error,
+			"response": without_secrets(sent.get("response"), dispatch.target) or None,
+			"reference_type": sent.get("reference_type"),
+			"reference_name": sent.get("reference_name"),
+		}
+	)
+	dispatch.update(
+		{
+			"status": status,
+			"error": error,
+			"sent_on": now_datetime() if status == dispatch_status.SENT else None,
+		}
+	)
+	write(dispatch)
+
+
 def handed_over(dispatch) -> None:
 	savepoint = f"versandbote_{frappe.generate_hash(length=8)}"
 	frappe.db.savepoint(savepoint)
@@ -1124,8 +1201,9 @@ def handed_over(dispatch) -> None:
 		sent_before = already_sent(dispatch)
 		keep_message(dispatch, message, sent_before)
 		remaining = without(message, sent_before)
-		left = any(remaining[field] for _kind, field in KINDS)
-		sent = contract.check_sent(channel.send(remaining)) if left else None
+		left = not contract.uses_recipients(channel) or any(remaining[field] for _kind, field in KINDS)
+		once = contract.hands_over_once(channel)
+		sent = contract.check_sent(channel.send(remaining)) if left and not once else None
 	except NotReady:
 		frappe.db.rollback(save_point=savepoint)
 		wait(dispatch, rule)
@@ -1138,6 +1216,9 @@ def handed_over(dispatch) -> None:
 		frappe.db.rollback(save_point=savepoint)
 		fail(dispatch, error)
 		return
+	if once and left:
+		handed_over_once(dispatch, channel, remaining)
+		return
 	moment = now_datetime()
 	status = sent["status"] if sent else dispatch_status.SENT
 	dropped = {address for address, state in (sent or {}).get("recipients", {}).items() if state == "Failed"}
@@ -1145,8 +1226,10 @@ def handed_over(dispatch) -> None:
 	for row in dispatch.recipients:
 		if (row.address or "").lower() in dropped:
 			row.status = dispatch_status.FAILED
-		elif status == dispatch_status.SENT:
-			row.status = dispatch_status.SENT
+		elif status != dispatch_status.QUEUED:
+			row.status = status
+	if sent and sent.get("error"):
+		dispatch.error = dispatch_status.short_error(without_secrets(sent["error"], dispatch.target))
 	status = settle_recipients(dispatch, status)
 	dispatch.update(
 		{
@@ -1163,5 +1246,6 @@ def handed_over(dispatch) -> None:
 		reference_type=sent and sent["reference_type"],
 		reference_name=sent and sent["reference_name"],
 		error=dispatch.error,
+		response=without_secrets((sent or {}).get("response"), dispatch.target) or None,
 	)
 	write(dispatch)

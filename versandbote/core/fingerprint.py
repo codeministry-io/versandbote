@@ -18,6 +18,12 @@ def content_hash(subject: str, message: str, digests: Iterable[str]) -> str:
 	return digest(canonical.encode("utf-8"))
 
 
+def dispatch_key(site: str, dispatch: str, created: str) -> str:
+	"""The key a service may tell a repeated hand-over of the same dispatch by: the same for every attempt of a
+	dispatch, and another one for a dispatch of the same name on a site made anew."""
+	return digest("\x1f".join((site, dispatch, created)).encode("utf-8"))
+
+
 def rule_key(rule: str, document_type: str, document_name: str) -> str:
 	"""The key of the one dispatch a rule may make for a document, unique on the site."""
 	return digest("\x1f".join((rule, document_type, document_name)).encode("utf-8"))

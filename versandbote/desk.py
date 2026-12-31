@@ -6,7 +6,7 @@ import frappe
 from frappe import _
 
 from versandbote import api, dialog, dispatching, messages, presets
-from versandbote.channels import registry
+from versandbote.channels import contract, registry
 from versandbote.core import fingerprint, rules
 from versandbote.core import status as dispatch_status
 
@@ -32,7 +32,12 @@ def rule_choices(document_type: str) -> dict:
 	"""The channels of the site, and the fields of a document type that may hold a recipient or a stored file."""
 	frappe.has_permission("Dispatch Rule", "write", throw=True)
 	channels = [
-		{"value": name, "label": _(channel.label), "uses_target": channel.uses_target}
+		{
+			"value": name,
+			"label": _(channel.label),
+			"uses_target": channel.uses_target,
+			"uses_recipients": contract.uses_recipients(channel),
+		}
 		for name, channel in sorted(registry.channels().items())
 	]
 	if not (document_type and frappe.db.exists("DocType", document_type)):

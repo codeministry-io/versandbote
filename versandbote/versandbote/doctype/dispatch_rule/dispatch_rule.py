@@ -8,7 +8,7 @@ from frappe.model.document import Document
 from frappe.utils import escape_html
 
 from versandbote import messages
-from versandbote.channels import registry
+from versandbote.channels import contract, registry
 from versandbote.core import rules
 
 RULE_FIELDS = ("name", "title", "document_type", "event", "company", "disabled")
@@ -23,6 +23,9 @@ def facts_of(document_type: str, template: str | None = None, language_templates
 		channels=frozenset(channels),
 		template=template_of(template),
 		target_channels=frozenset(name for name, channel in channels.items() if channel.uses_target),
+		recipientless=frozenset(
+			name for name, channel in channels.items() if not contract.uses_recipients(channel)
+		),
 		targets=dict(frappe.get_all("Dispatch Target", fields=["name", "channel"], as_list=True)),
 		language_templates={name: template_of(name) for name in language_templates if name},
 	)

@@ -199,6 +199,14 @@ class RuleProblemsTest(TestCase):
 		for target in (None, "t"):
 			codes |= set(rules.problems(RULE | {"target": target}, with_targets))
 		codes |= set(rules.problems(RULE | {"target": "t"}, FACTS))
+		recipientless = rules.Facts(
+			FACTS.fieldtypes,
+			True,
+			FACTS.channels,
+			recipientless=frozenset({"email"}),
+			template=FACTS.template,
+		)
+		codes |= set(rules.problems(RULE | {"cc": "a@example.com"}, recipientless))
 		codes |= set(rules.problems(RULE | {"templates": [{"language": "de"}, {"language": "de"}]}, FACTS))
 		for row in LINKED_ROWS:
 			codes.add(rules.linked_problem(row, DUNNING_FIELDS, CHILD_FIELDS, LINKED_FIELDS))

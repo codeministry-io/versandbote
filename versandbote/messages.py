@@ -28,6 +28,7 @@ RULE_PROBLEMS = {
 	"target_missing": "This channel sends to a dispatch target; choose one.",
 	"target_other_channel": "The dispatch target belongs to another channel.",
 	"target_not_used": "This channel sends to no dispatch target; leave the target empty.",
+	"copies_not_used": "This channel sends to its dispatch target only; leave CC and BCC empty.",
 }
 
 TARGET_PROBLEMS = {
@@ -58,6 +59,7 @@ SEND_PROBLEMS = {
 	"document_draft": "The document is not submitted.",
 	"no_recipient": "The document has no recipient for this sending.",
 	"recipient_invalid": "A recipient is no e-mail address.",
+	"recipients_not_used": "This channel sends to its dispatch target only and takes no recipients.",
 	"attachment_not_of_document": "An attachment is not attached to the document.",
 	"target_missing": "This channel sends to a dispatch target; name one.",
 	"target_other_channel": "The dispatch target belongs to another channel.",
@@ -108,6 +110,7 @@ CHANNEL_PROBLEMS = {
 	"channel_label": "A channel has no label.",
 	"channel_uses_target": "A channel does not say whether it uses a dispatch target.",
 	"channel_callable": "A channel lacks a function of the contract.",
+	"channel_flag": "A channel does not say with yes or no what it says of itself.",
 	"channel_twice": "Two apps offer a channel of the same name.",
 	"sent_shape": "The channel answered the sending in a form Versandbote does not know.",
 	"status_shape": "The channel answered the status in a form Versandbote does not know.",
@@ -149,6 +152,10 @@ SUBMIT_NEXT_TO_ON_REQUEST = (
 	"Another rule sends these documents on request; this rule sends each of them by itself on submit as well, also "
 	"where another app decides that they go out only after a confirmation."
 )
+HAND_OVER_OPEN = (
+	"The hand-over was begun and its outcome was not recorded, so whether the document arrived is unknown. It is not "
+	"handed over again by itself."
+)
 RETRY_ONLY_FAILED = "Only a failed dispatch is sent again."
 MANAGERS_ONLY = "Only a Versandbote Manager or a System Manager sends a dispatch again."
 UNINSTALL_REFUSED = (
@@ -166,6 +173,7 @@ TEXTS = (
 	*CHANNEL_PROBLEMS.values(),
 	DISPATCH_WRITTEN_BY_APP,
 	DISPATCH_NOT_DELETED,
+	HAND_OVER_OPEN,
 	RETRY_ONLY_FAILED,
 	QUEUE_STOPPED,
 	DIALOG_DRAFT,

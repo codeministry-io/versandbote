@@ -44,6 +44,8 @@ class Facts:
 	# The channels that send to a Dispatch Target, and each target by name with its channel.
 	target_channels: frozenset[str] = frozenset()
 	targets: Mapping[str, str] = field(default_factory=dict)
+	# The channels that send to their target only, so that a rule of them names no recipient.
+	recipientless: frozenset[str] = frozenset()
 	# The e-mail templates the rows of the table of templates by language name, each as `template` above, or None.
 	language_templates: Mapping[str, Mapping | None] = field(default_factory=dict)
 
@@ -151,6 +153,10 @@ def template_problems(rule: Mapping, template: Mapping | None) -> list[str]:
 
 
 def _recipient_problems(rule: Mapping, facts: Facts) -> Iterable[str]:
+	if rule.get("channel") in facts.recipientless:
+		if split(rule.get("cc")) or split(rule.get("bcc")):
+			yield "copies_not_used"
+		return
 	source = rule.get("recipient_source")
 	if (
 		source == FROM_FIELD

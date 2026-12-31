@@ -9,7 +9,12 @@ from collections.abc import Iterable, Mapping
 
 NAME = re.compile(r"[a-z][a-z0-9_]*")
 CALLABLES = ("send", "status", "contact")
+# What a channel may say of itself beyond the attributes it must have, with what holds when it says nothing.
+FLAGS = {"uses_recipients": True, "hands_over_once": False}
 AFTER_SEND = ("Queued", "Sent")
+# What `send` answers instead of raising when it knows more than that something went wrong: nothing went out, or
+# nobody can say; both need an error that says why.
+AFTER_SEND_WITH_ERROR = ("Failed", "Unknown")
 AFTER_STATUS = ("Queued", "Sent", "Failed", "Unknown")
 RECIPIENT_STATUSES = ("Queued", "Sent", "Failed", "Unknown")
 
@@ -35,6 +40,20 @@ def check_channel(channel: object) -> None:
 	for attribute in CALLABLES:
 		if not callable(getattr(channel, attribute, None)):
 			raise ContractError("channel_callable", f"{name}.{attribute}")
+	for flag, default in FLAGS.items():
+		if not isinstance(getattr(channel, flag, default), bool):
+			raise ContractError("channel_flag", f"{name}.{flag}")
+
+
+def uses_recipients(channel: object) -> bool:
+	"""Whether a sending through the channel has recipients; one that sends to its target only has none."""
+	return getattr(channel, "uses_recipients", FLAGS["uses_recipients"])
+
+
+def hands_over_once(channel: object) -> bool:
+	"""Whether the channel hands a message to the outside at once, so that a hand-over that was begun can neither be
+	rolled back nor repeated without the risk of a second one."""
+	return getattr(channel, "hands_over_once", FLAGS["hands_over_once"])
 
 
 def collect(channels: Iterable[object]) -> dict[str, object]:
@@ -52,9 +71,19 @@ def _optional_text(value: object) -> bool:
 	return value is None or (isinstance(value, str) and bool(value))
 
 
+def _outcome(result: Mapping) -> bool:
+	"""Whether the status of an answer of `send` goes with its error, and its response is a text."""
+	status, error, response = result.get("status"), result.get("error"), result.get("response")
+	if response is not None and not isinstance(response, str):
+		return False
+	if status in AFTER_SEND_WITH_ERROR:
+		return isinstance(error, str) and bool(error.strip())
+	return status in AFTER_SEND and error is None
+
+
 def check_sent(result: object) -> dict:
 	"""The answer of `send`, as Versandbote records it."""
-	if not isinstance(result, Mapping) or result.get("status") not in AFTER_SEND:
+	if not isinstance(result, Mapping) or not _outcome(result):
 		raise ContractError("sent_shape", repr(result))
 	reference_type, reference_name = result.get("reference_type"), result.get("reference_name")
 	if not (_optional_text(reference_type) and _optional_text(reference_name)):
@@ -64,7 +93,9 @@ def check_sent(result: object) -> dict:
 	if not (_optional_text(result.get("sender_account")) and _optional_text(result.get("communication"))):
 		raise ContractError("sent_shape", repr(result))
 	recipients = _recipient_statuses(result, "sent_shape")
+	told = {key: result[key] for key in ("error", "response") if result.get(key) is not None}
 	return {
+		**told,
 		"recipients": recipients,
 		"status": result["status"],
 		"reference_type": reference_type,

@@ -395,3 +395,10 @@ Token URL,Token-URL,Dispatch Target
 Client ID,Client-ID,Dispatch Target
 Scope,Scope,Dispatch Target
 Secret,Geheimnis,Dispatch Target
+This channel sends to its dispatch target only; leave CC and BCC empty.,Dieser Kanal sendet nur an sein Versandziel; CC und BCC leer lassen.
+A channel does not say with yes or no what it says of itself.,"Ein Kanal sagt nicht mit Ja oder Nein, was er über sich angibt."
+"The hand-over was begun and its outcome was not recorded, so whether the document arrived is unknown. It is not handed over again by itself.","Die Übergabe wurde begonnen und ihr Ausgang nicht festgehalten, deshalb ist unbekannt, ob das Dokument angekommen ist. Es wird nicht von selbst erneut übergeben."
+Response,Antwort
+Response,Antwort,Dispatch Attempt
+"What the receiving service answered, in short.","Was der empfangende Dienst geantwortet hat, in Kürze."
+This channel sends to its dispatch target only and takes no recipients.,Dieser Kanal sendet nur an sein Versandziel und nimmt keine Empfänger.
