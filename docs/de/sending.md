@@ -1,4 +1,4 @@
-<!-- translated from docs/en/sending.md sha256 e5ae5c82d1d35b49bc16ac271927070185b7ca9c2adbab34251b9ef7c157e528 -->
+<!-- translated from docs/en/sending.md sha256 4568875b55b4a224133e39e1064e070bba7018b9dfdb460e589c64f5a59623e3 -->
 # Versand
 
 [English](../en/sending.md)
@@ -20,12 +20,14 @@ Eine **Versandregel** (Dispatch Rule) sagt, welche Dokumente eines Typs wann, ü
 |---|---|
 | Titel | der Name, den Listen und Formulare zeigen |
 | Dokumenttyp | der DocType, den die Regel versendet, etwa Ausgangsrechnung |
-| Ereignis | **Buchen**: versendet, sobald das Dokument gebucht ist; **Von Hand**: versendet nur, wenn eine Person oder eine andere App es verlangt |
+| Ereignis | **Buchen**: versendet, sobald das Dokument gebucht ist; **Anlegen**: versendet, sobald das Dokument angelegt ist, für einen Typ, der nicht gebucht werden kann, etwa einen Kontoauszug; **Von Hand**: versendet nur, wenn eine Person oder eine andere App es verlangt |
 | Deaktiviert | eine deaktivierte Regel versendet nichts |
+| Testbetrieb | jeder Versand wird festgehalten, und es geht nichts hinaus ([Wie eine Regel beginnt](#wie-eine-regel-beginnt)) |
 | Unternehmen | nur Dokumente dieses Unternehmens; leer: jedes Unternehmen |
 | Auch Rückgaben senden | ohne das Häkchen wird eine Rückgabe, etwa eine Gutschrift aus einer Rechnung, nicht versendet |
+| Beginnt am, Datum des Dokuments | Dokumente aus der Zeit vor diesem Tag werden nicht versendet ([Wie eine Regel beginnt](#wie-eine-regel-beginnt)) |
 | Bedingung | für Fachleute, nur von einem System Manager geschrieben: ein Python-Ausdruck über eine Kopie der Werte des Dokuments, etwa `doc.grand_total > 0`; leer: jedes Dokument |
-| Kanal | wie das Dokument versendet wird; heute der eingebaute Kanal E-Mail; Formulare und Listen zeigen die übersetzte Bezeichnung des Kanals |
+| Kanal | wie das Dokument versendet wird: [E-Mail](#wenn-ein-dokument-gebucht-wird), [HTTP-Anfrage](#der-http-kanal), [E-Mail an eine geheime Adresse](#e-mail-an-eine-geheime-adresse) oder ein Kanal einer anderen App; Formulare und Listen zeigen die übersetzte Bezeichnung des Kanals |
 | Versandziel | der Endpunkt eines Kanals, der an einen sendet ([Versandziele](#versandziele)) |
 | Empfänger aus | **Kontakt des Dokuments** (bei E-Mail: seine Kontakt-E-Mail, sonst die E-Mail seiner Kontaktperson; bei einer Mahnung umgekehrt, siehe [die Vorlage](#die-vorlage-mahnung-per-e-mail-auf-anfrage)), **Feld des Dokuments** (ein Textfeld des Dokuments, aus einer Liste gewählt) oder **Feste Adressen** |
 | CC, BCC | Adressen, die eine Kopie oder Blindkopie erhalten |
@@ -37,6 +39,8 @@ Eine **Versandregel** (Dispatch Rule) sagt, welche Dokumente eines Typs wann, ü
 | Auf die gespeicherte Datei warten (Stunden) | wie lange ein Versand auf seine gespeicherte Datei wartet, bevor er fehlschlägt; ab Werk 4 |
 | Gespeicherte Datei aus dem E-Mail-Dialog senden | der E-Mail-Dialog eines gebuchten Dokuments, für das diese Regel gilt, sendet die gespeicherte Datei statt eines neuen Ausdrucks ([Der E-Mail-Dialog](#der-e-mail-dialog)) |
 | Anhang | **Gespeicherte Datei aus Feld**: die Datei, die in einem Anhangfeld des Dokuments gespeichert ist, aus einer Liste gewählt, nie ein neuer Ausdruck; **Alle gespeicherten Anhänge**: jede Datei, die am Dokument hängt; **Druckformat**: ein PDF des Dokuments in einem Druckformat, ohne eines im Standard-Druckformat des Dokumenttyps; **Keiner** |
+| Ein Versand je Anhang | jede angehängte Datei geht in einem eigenen Versand hinaus ([Ein Versand je Anhang](#ein-versand-je-anhang)) |
+| Angenommene Dateitypen, Größte Datei (MB), Fotos als PDF senden | welche Dateien der Empfänger nimmt ([Welche Dateien angenommen werden](#welche-dateien-angenommen-werden)) |
 | Anhänge verknüpfter Dokumente | Dateien von Dokumenten, auf die das Dokument verweist, an dieselbe E-Mail angehängt ([Verknüpfte Dokumente](#verknüpfte-dokumente)) |
 
 Mehrere Regeln dürfen denselben Dokumenttyp beim selben Ereignis versenden; das Speichern einer Regel warnt, wenn eine andere aktive Regel desselben Typs und Ereignisses dasselbe Dokument versenden kann. Das Speichern lehnt eine Regel ab, die nicht versenden könnte: das Ereignis Buchen bei einem DocType, der sich nicht buchen lässt, eine Bedingung, die kein Python-Ausdruck ist, einen Kanal, den keine App anbietet, ein Empfängerfeld, das keinen Text enthält, eine Adresse, die keine E-Mail-Adresse ist, eine E-Mail-Regel ohne Konto oder E-Mail-Vorlage, eine Vorlage, die nicht im HTML-Modus oder für einen anderen Dokumenttyp ist, einen Betreff oder Text, der keine gültige Vorlage ist, oder ein Anhangfeld, das kein Anhangfeld ist.
@@ -86,7 +90,7 @@ Das Stornieren eines Dokuments beendet seine wartenden oder fehlgeschlagenen Ver
 | In Warteschlange | dem Kanal übergeben, der ihn noch nicht als versendet gemeldet hat |
 | Versendet | der Kanal hat ihn an jeden Empfänger als versendet gemeldet |
 | Fehlgeschlagen | er ließ sich nicht übergeben, oder der Kanal hat gemeldet, dass er nicht jeden Empfänger erreicht hat; das Feld Fehler sagt, warum |
-| Unbekannt | der eigene Datensatz des Kanals zur Nachricht ist verschwunden, sodass unbekannt ist, ob sie hinausging; er wird nicht zum erneuten Senden angeboten |
+| Unbekannt | ob er hinausging, ist unbekannt: Der eigene Datensatz des Kanals zur E-Mail ist verschwunden, oder eine Übergabe, die nur einmal geschieht, wurde begonnen und gab keine klare Antwort; er wird nicht zum erneuten Senden angeboten |
 | Nicht versendet | die Regel oder das Dokument erlaubte den Versand nicht mehr; das Feld Fehler sagt, warum |
 
 Jeder Empfänger hat seinen eigenen Status, der dem Versuch folgt: Ein Empfänger, den der Kanal nicht als versendet gemeldet hat, ist Fehlgeschlagen, wenn der Versuch fehlschlägt, und Nicht versendet, wenn der Versand endet, nie In Warteschlange für eine E-Mail, die in keine Warteschlange kam. Einen Empfänger, den die Warteschlange von Frappe auslässt, weil sich die Adresse von E-Mails des Dokuments oder der ganzen Site abgemeldet hat, markiert Versandbote sofort mit diesem Grund als Fehlgeschlagen, und der Versand ist nie Versendet, solange ein Empfänger ausgelassen wurde. Die Adresse „immer BCC“ eines E-Mail-Kontos erhält jede E-Mail des Kontos, ohne Empfänger des Versands zu sein. Ein Versand, der fehlschlägt, erscheint so in der Liste der Versände und im Hinweis im Formular seines Dokuments; Versandbote schickt keine eigene Benachrichtigung. Der Durchlauf alle fünf Minuten verfolgt die Einträge der E-Mail-Warteschlange: Sent macht den Versand Versendet, und Error nach den eigenen Wiederholungen von Frappe markiert jeden Empfänger, den die Nachricht nicht erreicht hat, als Fehlgeschlagen und den Versand als Fehlgeschlagen, mit der letzten Zeile des Fehlers. Ein Eintrag der Warteschlange, den es nicht mehr gibt, macht den Versand Unbekannt. Der Durchlauf behandelt jeden Versand in einer eigenen Transaktion, sodass ein Versand, der fehlschlägt, die anderen nicht aufhält.
@@ -98,6 +102,49 @@ Hängt eine Regel eine **Gespeicherte Datei aus Feld** an und ist das Feld nach 
 Jeder Versand hält das Feld, die gespeicherte Datei, die er genommen hat, und ihren SHA-256 fest. Sobald ein Versand eine gespeicherte Datei an seinen Kanal übergeben hat (In Warteschlange, Versendet oder Unbekannt), muss jeder spätere Versand aus diesem Feld des Dokuments, nach einer Regel, erneut gesendet oder aus dem E-Mail-Dialog, dieselbe Datei senden; ein Feld, das seitdem auf eine andere Datei verweist, wird mit diesem Grund abgelehnt. Ein Versand, der vor der Übergabe fehlschlug, etwa weil sein PDF keine E-Rechnung hatte, legt nichts fest, sodass ein repariertes PDF bei Erneut senden hinausgeht. Eine andere Regel, die ein anderes Feld sendet, ist nicht betroffen. Ist die neue Datei gewollt, nutzt ein Versandbote Manager oder System Manager **Neue gespeicherte Datei annehmen** am fehlgeschlagenen Versand: Es fragt nach einem Grund, hält den Grund, den zuvor übergebenen SHA-256, den neuen SHA-256 und wer sie wann angenommen hat am Versand fest und sendet ihn erneut. Das Feld der Vorlage lässt sich nach dem Buchen ohnehin nicht ändern.
 
 Mit **Das gespeicherte PDF muss eine E-Rechnung enthalten** muss das gespeicherte PDF eine eingebettete XML-Datei unter einem Namen tragen, den ein Standard hybrider E-Rechnungen festlegt: `factur-x.xml` (Factur-X 1.0, ZUGFeRD 2.1 und später), `zugferd-invoice.xml` (ZUGFeRD 2.0), `ZUGFeRD-invoice.xml` (ZUGFeRD 1.0) oder `xrechnung.xml` (das XRechnung-Profil von ZUGFeRD), verglichen ohne Rücksicht auf Groß- und Kleinschreibung. Ein PDF ohne sie oder eines über 20 MB lässt den Versand mit dem Grund fehlschlagen, und es wird nichts versendet. Versandbote liest das PDF mit pypdf, das Frappe installiert; die App gibt für eine Site keine Version davon an. Ihre Entwicklungsanforderungen legen eine Version für die Tests ohne Bench fest, die auch auf der Version laufen, die aktuelle Frappe-Sites haben. Ein Auftrag zählt jede Übergabe, die er beginnt, bevor er anfängt: Eine Übergabe, die nie abschließt, weil ein PDF das Lesen oder den Auftrag anhält, rückt den Versand ans Ende des Durchlaufs, und der dritte solche Beginn lässt ihn mit diesem Grund fehlschlagen.
+
+## Wie eine Regel beginnt
+
+**Beginnt am** hält jedes Dokument aus der Zeit vor diesem Tag zurück, auch eines, das später gebucht wird oder eine Datei bekommt. Verglichen wird das Feld aus Datum des Dokuments; ohne Angabe das Buchungsdatum, sonst das Vorgangsdatum, sonst der Tag, an dem das Dokument angelegt wurde.
+
+Im **Testbetrieb** durchläuft ein Versand jede Prüfung und wird mit Empfängern, Texten, Dateien und Anfrage festgehalten; dann endet er als Nicht versendet mit dem Hinweis, dass nichts hinausging; der Kanal wird nicht aufgerufen. Was dem Versand im Weg stünde, lässt ihn wie sonst fehlschlagen. Ein im Testbetrieb festgehaltenes Dokument wird nach dessen Ende nicht von selbst versendet; Nach Regel senden versendet es.
+
+Ein Dokument, das ein anderes System bereits versendet hat, wird an der Regel mit **Ein Dokument als anderweitig versendet markieren** markiert, viele Dokumente mit `versandbote.api.mark_as_sent` ([Schnittstellen](interfaces.md#ein-dokument-als-anderweitig-versendet-markieren)). Die Regel versendet es dann nie von selbst, und ein Ziel, das jede Datei nur einmal sendet, kennt seine Dateien.
+
+Eine Regel auf **Anlegen** wartet auf ihre gespeicherte Datei wie eine auf Buchen. Sie wird für einen Typ abgelehnt, der gebucht werden kann, und für die Typen, die ein Versand selbst anlegt, etwa Kommunikation.
+
+## Ein Versand je Anhang
+
+Mit Alle gespeicherten Anhänge trägt ein Versand die Dateien, die bei der Übergabe am Dokument hängen; eine später angehängte Datei wird nicht versendet, und nichts meldet sie. Mit **Ein Versand je Anhang**, für eine Regel, die von selbst versendet, hat jede Datei einen Versand mit eigenem Status, und Erneut senden wiederholt nur den fehlgeschlagenen:
+
+- Vor dem Ereignis angehängte Dateien bekommen ihren Versand mit ihm; eine später angehängte oder an das Dokument verschobene Datei bekommt sofort einen eigenen, solange die Regel gilt und das Dokument nicht storniert ist.
+- Ein Dokument ohne Datei hinterlässt einen wartenden Versand, der die erste eintreffende Datei nimmt und mit sichtbarem Grund fehlschlägt, wenn innerhalb der Stunden der Regel keine kam.
+- Dieselbe Datei zweimal an einem Dokument geht einmal hinaus; der zweite Versand endet als Nicht versendet und nennt den ersten.
+
+**Jede Datei nur einmal senden** am Versandziel tut dasselbe über Dokumente und Regeln hinweg: Eine Datei, deren Inhalt bereits an das Ziel ging oder dort angekommen sein kann (In Warteschlange, Versendet, Unbekannt) oder als anderweitig versendet markiert wurde, geht nicht noch einmal dorthin. Verglichen wird der SHA-256, ein neuer Scan desselben Papiers ist also eine andere Datei. Auf Anfrage erneut senden versendet sie mit einem Grund trotzdem.
+
+## Welche Dateien angenommen werden
+
+**Angenommene Dateitypen** und **Größte Datei** werden am Inhalt einer Datei beurteilt, nicht an ihrem Namen. Eine Datei, die nicht passt, lässt den Versand mit dem Grund fehlschlagen; nichts wird stillschweigend umgewandelt. **Fotos als PDF senden** macht aus einem gespeicherten JPEG oder PNG vor dieser Prüfung ein PDF mit einer Seite. Das Foto bleibt unverändert am Dokument, und der Versand behält das PDF und den SHA-256 von beiden. HEIC-Fotos werden nicht gelesen; sie lassen den Versand fehlschlagen, wo die angenommenen Typen sie nicht nennen.
+
+## Der HTTP-Kanal
+
+**HTTP-Anfrage** übergibt eine gespeicherte Datei an einen Dienst an einem [Versandziel](#versandziele), in einer POST-Anfrage ohne Empfänger. Die Regel bestimmt den Inhalt: **Mehrteiliges Formular** (die Datei unter dem Namen aus dem Formularfeld der Datei, mit weiteren Feldern), **Datei als Inhalt** (nur die Datei) oder **JSON ohne Datei** (die Felder als JSON-Objekt, ein Webhook über das Dokument). Der Pfad und die Werte der Felder sind Vorlagen des Dokuments, etwa `documents/{{ doc.name }}`; ein leerer oder fehlender Wert hält den Versand an, und ein Feld, dessen Vorlage bewusst nichts ergibt, entfällt.
+
+- Jede Anfrage trägt den Header `Idempotency-Key`, bei jedem Versuch eines Versands denselben, sodass ein Dienst, der den Header kennt, ein wiederholtes Dokument einmal behält.
+- Umleitungen wird nicht gefolgt. Die Adresse muss `https` sein, außer das Ziel erlaubt `http` zu einem internen Host.
+- Ein Status 2xx ist Versendet. Eine Ablehnung (4xx, 501, 503, 505), eine Umleitung und eine Verbindung, die nie stand, sind Fehlgeschlagen. Eine Antwort, die es offen lässt (303, 409, 500, 502, 504), eine Zeitüberschreitung oder ein Abbruch nach Beginn der Anfrage ist **Unbekannt**.
+- Der Versand behält die Anfrage ohne ihre Zugangsdaten und von der Antwort den Status und höchstens 200 Zeichen, mit maskierten Geheimnissen.
+
+Der Versand wird vor Beginn der Anfrage als Unbekannt festgehalten, sodass ein Worker, der mittendrin anhält, ihn so hinterlässt. Weder ein unbekannter noch ein fehlgeschlagener Versand dieses Kanals wird von selbst wiederholt; eine Person entscheidet mit Erneut senden (Fehlgeschlagen) oder Auf Anfrage erneut senden (Unbekannt).
+
+## E-Mail an eine geheime Adresse
+
+Manche Dienste nehmen Dokumente per E-Mail von jedem, der eine Adresse kennt. **E-Mail an eine geheime Adresse** sendet die E-Mail einer Regel an die Adresse, die ihr Versandziel verschlüsselt aufbewahrt. Die Adresse steht in keiner Regel, keinem Versand, keiner Meldung und keinem Fehler; sie zeigen den Titel des Ziels.
+
+Die E-Mail-Warteschlange von Frappe hielte die Adresse im Klartext in der Warteschlange, ihren Empfängern, der Kommunikation und dem Fehlerprotokoll. Der Kanal spricht deshalb selbst mit dem Mailserver des Absenderkontos, immer über eine geprüfte TLS-Verbindung, und hinterlässt keinen Eintrag in der Warteschlange und keine Kommunikation. Fußzeile, Signatur, die Adresse „immer BCC“ und die Kopie im Gesendet-Ordner des Kontos kommen nicht hinzu. Stummgeschaltete E-Mails und eine angehaltene Warteschlange werden beachtet. Konten des Dienstes Frappe Mail werden abgelehnt. Der Mailserver und das Postfach des Empfängers sehen die Adresse weiterhin, wie bei jeder E-Mail, und ein System Manager kann sie über Frappes Methoden für Passwörter lesen.
+
+Wie bei HTTP wird die E-Mail einmal übergeben: Ein Abbruch, nachdem der Mailserver mit der Annahme begann, ist Unbekannt und wird nicht von selbst wiederholt.
 
 ## Erneut senden
 
@@ -145,7 +192,7 @@ Im Formular eines gebuchten Dokuments mit Regeln listet das Menü **Nach Regel s
 
 ## Versandziele
 
-Ein Kanal, der Dokumente an einen Dienst übergibt, etwa ein späterer Kanal für Briefe per Post, sendet an ein **Versandziel** (Dispatch Target): seine Basis-URL, die Art der Authentifizierung (keine, ein Geheimnis im Header, Basic-Authentifizierung oder OAuth2 Client Credentials) mit ihren Feldern und das Geheimnis, das verschlüsselt gespeichert und in keiner Liste gezeigt wird. Eine Regel eines solchen Kanals nennt ihr Ziel im Feld Versandziel. Der Versandbote Manager pflegt die Ziele und deaktiviert eines, das nicht mehr genutzt wird; niemand löscht eines. Versandbote selbst bringt keinen Kanal mit, der ein Ziel nutzt; wie ein Kanal einer anderen App eines nutzt, beschreiben die [Schnittstellen](interfaces.md#versandziele).
+Ein Kanal, der Dokumente an einen Dienst übergibt, etwa der HTTP-Kanal, sendet an ein **Versandziel** (Dispatch Target): seine Basis-URL, die Art der Authentifizierung (keine, ein Geheimnis im Header, Basic-Authentifizierung oder OAuth2 Client Credentials) mit ihren Feldern und das Geheimnis, das verschlüsselt gespeichert und in keiner Liste gezeigt wird. Eine Regel eines solchen Kanals nennt ihr Ziel im Feld Versandziel. Der Versandbote Manager pflegt die Ziele und deaktiviert eines, das nicht mehr genutzt wird; niemand löscht eines. Ein Ziel des Kanals E-Mail an eine geheime Adresse hält statt einer Basis-URL diese Adresse. Wie ein Kanal einer anderen App eines nutzt, beschreiben die [Schnittstellen](interfaces.md#versandziele).
 
 ## Was ein Versand belegt
 

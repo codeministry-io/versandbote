@@ -1,4 +1,4 @@
-<!-- translated from docs/en/index.md sha256 330cbb20ec3a3d9f331e40fb75ac896022b98ded2272e0a9a4d2e6e6f6b1ea96 -->
+<!-- translated from docs/en/index.md sha256 5d87aa6977917ae8ebb3be9f1c10d5b35947cbd5bd6ab5bd55efdeb95c5c2d14 -->
 # Dokumentation von Versandbote
 
 [English](../en/index.md)
@@ -15,4 +15,4 @@ Versandbote ist eine Frappe-App für ERPNext 16, die jedes Dokument über einen 
 
 ## Stand
 
-Die App lässt sich auf einer Site mit ERPNext 16 installieren und zeigt ihren Arbeitsbereich mit dem Block „Über Versandbote“. Regeln versenden Dokumente beim Buchen oder auf Anfrage über den eingebauten E-Mail-Kanal, und jeder Versand hinterlässt einen Versanddatensatz; andere Apps versenden über die Funktionen und melden Kanäle über den Hook an, die die [Schnittstellen](interfaces.md) beschreiben. Das Entfernen nimmt weg, was die App angelegt hat.
+Die App lässt sich auf einer Site mit ERPNext 16 installieren und zeigt ihren Arbeitsbereich mit dem Block „Über Versandbote“. Regeln versenden Dokumente beim Buchen, beim Anlegen oder auf Anfrage per E-Mail oder über HTTP, und jeder Versand hinterlässt einen Versanddatensatz; andere Apps versenden über die Funktionen und melden Kanäle über den Hook an, die die [Schnittstellen](interfaces.md) beschreiben. Das Entfernen nimmt weg, was die App angelegt hat.

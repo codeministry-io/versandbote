@@ -4,6 +4,22 @@
 
 All notable changes to Versandbote are recorded in this file. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The German mirror is [CHANGELOG.de.md](CHANGELOG.de.md); a change is entered in both in the same pull request.
 
+## [Unreleased]
+
+### Added
+
+- The channel HTTP Request hands a stored file (as a form or as it is) or a JSON webhook about a document to a Dispatch Target, with path and fields as templates, the header `Idempotency-Key`, no redirects and `https` unless the target allows an internal host. An ending that does not say whether the service has the document is Unknown and never repeated by itself ([Sending](docs/en/sending.md#the-http-channel)).
+- The channel E-Mail to a Secret Address sends a rule's mail to an address its Dispatch Target keeps encrypted, past Frappe's queue, which would store it in clear text ([Sending](docs/en/sending.md#e-mail-to-a-secret-address)).
+- One Dispatch per Attachment gives each attached file a dispatch of its own, also one attached after the submit; Send Each File Only Once on a Dispatch Target keeps the same file from going there twice.
+- A rule can accept only some file types, judged by content, and a largest size, and send stored photos (JPEG, PNG) as PDF.
+- The event Insert sends documents that cannot be submitted; Starts On keeps back older documents; Test Mode records what would be sent and sends nothing; a document can be marked as sent elsewhere, also with `versandbote.api.mark_as_sent`.
+- Channels of other apps may declare `uses_recipients` and `hands_over_once`, and `send` may answer `Failed` or `Unknown` with an error ([Interfaces](docs/en/interfaces.md#register-a-channel)).
+
+### Changed
+
+- A stored text file, such as a bank statement, is hashed and handed over byte for byte; before, a byte order mark was dropped.
+- A Dispatch Target with an `http` address must allow HTTP to an internal host when it is saved again.
+
 ## [0.1.1] - 2026-12-30
 
 ### Fixed

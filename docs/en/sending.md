@@ -19,12 +19,14 @@ A **Dispatch Rule** (German: Versandregel) says which documents of a type are se
 |---|---|
 | Title | the name lists and forms show |
 | Document Type | the DocType the rule sends, such as Sales Invoice |
-| Event | **Submit**: sent once the document is submitted; **Manual**: sent only when a person or another app asks for it |
+| Event | **Submit**: sent once the document is submitted; **Insert**: sent once the document is made, for a type that cannot be submitted, such as a bank statement; **Manual**: sent only when a person or another app asks for it |
 | Disabled | a disabled rule sends nothing |
+| Test Mode | every dispatch is recorded and nothing goes out ([How a rule begins](#how-a-rule-begins)) |
 | Company | only documents of this company; empty: every company |
 | Also Send Returns | without it, a return, such as a credit note made from an invoice, is not sent |
+| Starts On, Date of the Document | documents from before this day are not sent ([How a rule begins](#how-a-rule-begins)) |
 | Condition | for experts, written only by a System Manager: a Python expression on a read-only copy of the values of the document, such as `doc.grand_total > 0`; empty: every document |
-| Channel | how the document is sent; today the built-in channel E-Mail; forms and lists show the channel's translated label |
+| Channel | how the document is sent: [E-Mail](#when-a-document-is-submitted), [HTTP Request](#the-http-channel), [E-Mail to a Secret Address](#e-mail-to-a-secret-address), or a channel of another app; forms and lists show the channel's translated label |
 | Dispatch Target | the endpoint of a channel that sends to one ([Dispatch targets](#dispatch-targets)) |
 | Recipients From | **Contact of the Document** (for e-mail: its contact e-mail, else the e-mail of its contact person; for a Dunning the other way round, see [the preset](#the-preset-dunning-by-e-mail-on-request)), **Document Field** (a text field of the document, chosen from a list) or **Fixed Addresses** |
 | CC, BCC | addresses that get a copy or a blind copy |
@@ -36,6 +38,8 @@ A **Dispatch Rule** (German: Versandregel) says which documents of a type are se
 | Wait for the Stored File (Hours) | how long a sending waits for its stored file before it fails; default 4 |
 | Send the Stored File from the E-Mail Dialog | the e-mail dialog of a submitted document this rule holds for sends the stored file instead of a new print ([The e-mail dialog](#the-e-mail-dialog)) |
 | Attachment | **Stored File from Field**: the file stored in an attach field of the document, chosen from a list, never a new print; **All Stored Attachments**: every file attached to the document; **Print Format**: a PDF of the document in a print format, without one the default print format of the document type; **None** |
+| One Dispatch per Attachment | each attached file goes out in a dispatch of its own ([One dispatch per attachment](#one-dispatch-per-attachment)) |
+| Accepted File Types, Largest File (MB), Send Photos as PDF | which files the recipient takes ([Which files are accepted](#which-files-are-accepted)) |
 | Attachments of Linked Documents | files of documents the document links, attached to the same e-mail ([Linked documents](#linked-documents)) |
 
 Several rules may send the same document type on the same event; saving a rule warns when another enabled rule of the same type and event can send the same document. Saving refuses a rule that could not send: the event Submit on a DocType that cannot be submitted, a condition that is no Python expression, a channel no app offers, a recipient field that holds no text, an address that is no e-mail address, an e-mail rule without account or e-mail template, a template not in HTML mode or meant for another document type, a subject or text that is no valid template, or an attachment field that is no attach field.
@@ -85,7 +89,7 @@ Cancelling a document ends its dispatches that wait or failed as Not Sent with t
 | Queued | handed to the channel, which has not reported it sent |
 | Sent | the channel reported it sent to every recipient |
 | Failed | it could not be handed over, or the channel reported that it did not reach every recipient; the field Error says why |
-| Unknown | the channel's own record of the mail is gone, so whether it went out is unknown; it is not offered for sending again |
+| Unknown | whether it went out is unknown: the channel's own record of the mail is gone, or a hand-over that happens once was begun and gave no clear answer; it is not offered for sending again |
 | Not Sent | the rule or the document no longer allowed the sending; the field Error says why |
 
 Each recipient has its own status, which follows the attempt: a recipient the channel has not reported as sent is Failed when the attempt fails and Not Sent when the dispatch ends, never Queued for a mail that went into no queue. A recipient Frappe's queue leaves out, because the address unsubscribed from e-mails of the document or of the whole site, is Failed with that reason at once, and the dispatch is never Sent while a recipient was left out. The "always BCC" address of an e-mail account receives every mail of the account without being a recipient of the dispatch. A dispatch that fails is shown as such in the list of dispatches and in the note on the form of its document; Versandbote sends no notification of its own. The sweep every five minutes follows the entries of the e-mail queue: Sent makes the Dispatch Sent, and Error, after Frappe's own retries, marks each recipient the mail did not reach as Failed and the Dispatch as Failed, with the last line of the error. An entry of the queue that no longer exists makes the Dispatch Unknown. The sweep handles each dispatch in a transaction of its own, so one dispatch that fails does not stop the others.
@@ -97,6 +101,49 @@ When a rule attaches a **Stored File from Field** and the field is still empty a
 Each dispatch records the field, the stored file it took and its SHA-256. Once a dispatch handed a stored file over to its channel (Queued, Sent or Unknown), every later sending from that field of the document, by a rule, sent again or from the e-mail dialog, must send the same file; a field pointed at another file since is refused with that reason. A dispatch that failed before the hand-over, for example because its PDF had no e-invoice, fixes nothing, so a repaired PDF goes out on Send Again. Another rule that sends another field is not affected. When the new file is meant, a Versandbote Manager or System Manager uses **Accept a New Stored File** on the failed dispatch: it asks for a reason, records the reason, the SHA-256 handed over before, the new SHA-256, who accepted it and when on the dispatch, and sends it again. The field of the preset cannot be changed after submit anyway.
 
 With **The Stored PDF Must Contain an E-Invoice**, the stored PDF must carry an embedded XML file under a name a standard of hybrid e-invoices fixes: `factur-x.xml` (Factur-X 1.0, ZUGFeRD 2.1 and later), `zugferd-invoice.xml` (ZUGFeRD 2.0), `ZUGFeRD-invoice.xml` (ZUGFeRD 1.0) or `xrechnung.xml` (the XRechnung profile of ZUGFeRD), compared without regard to case. A PDF without one, or one larger than 20 MB, fails the dispatch with the reason, and nothing is sent. Versandbote reads the PDF with pypdf, which Frappe installs; the app declares no version of it for a site. Its development requirements pin a version for the tests without a bench, which also run on the version current Frappe sites have. A job counts each hand-over it starts before it begins: a hand-over that never finishes, because a PDF stops the reader or the worker, moves the dispatch to the back of the sweep, and the third such start fails it with that reason.
+
+## How a rule begins
+
+**Starts On** keeps back every document from before that day, also one that is submitted or gets a file later. The date compared is the field chosen in Date of the Document; left empty it is the posting date, else the transaction date, else the day the document was made.
+
+In **Test Mode** a dispatch goes through every check and is recorded with its recipients, texts, files and request, then ends as Not Sent with the note that nothing went out; the channel is not called. What would stand in the way of the sending fails the dispatch as usual. A document recorded in test mode is not sent by itself once the test mode is off; Send by Rule sends it.
+
+A document another system sent already is marked with **Mark a Document as Sent Elsewhere** on the rule, or for many documents with `versandbote.api.mark_as_sent` ([Interfaces](interfaces.md#mark-a-document-as-sent-elsewhere)). The rule then never sends it by itself, and a target that sends each file only once knows its files.
+
+A rule on **Insert** waits for its stored file as one on Submit does. It is refused for a type that can be submitted, and for the types a sending itself makes, such as Communication.
+
+## One dispatch per attachment
+
+With All Stored Attachments, one dispatch carries the files attached when it is handed over; a file attached later is not sent, and nothing reports it. With **One Dispatch per Attachment**, for a rule that sends by itself, each file has a dispatch with its own status, and Send Again repeats only the one that failed:
+
+- Files attached before the event get their dispatches with it; a file attached or moved to the document later gets its own at once, as long as the rule holds and the document is not cancelled.
+- A document without a file leaves one waiting dispatch, which takes the first file that comes and fails with a visible reason when none came within the hours of the rule.
+- The same file attached twice to one document goes out once; the second dispatch ends as Not Sent and names the first.
+
+**Send Each File Only Once** on the Dispatch Target does the same across documents and rules: a file whose content already went to the target, or may have (Queued, Sent, Unknown), or was marked as sent elsewhere, is not sent there again. Files are compared by their SHA-256, so a new scan of the same paper is another file. Send Again on Request sends it all the same, with its reason.
+
+## Which files are accepted
+
+**Accepted File Types** and **Largest File** are judged on the content of a file, not on its name. A file that does not fit fails the dispatch with the reason; nothing is converted silently. **Send Photos as PDF** makes a stored JPEG or PNG into a PDF of one page before that check. The photo stays unchanged at the document, and the dispatch keeps the PDF and the SHA-256 of both. HEIC photos are not read; they fail the dispatch where the accepted types do not name them.
+
+## The HTTP channel
+
+**HTTP Request** hands one stored file to a service at a [Dispatch Target](#dispatch-targets), in one POST request without recipients. The rule sets the body: **Multipart Form** (the file under the name in Form Field of the File, with further fields), **Raw File** (the file alone), or **JSON Without a File** (the fields as a JSON object, a webhook about the document). The path and the values of the fields are templates of the document, such as `documents/{{ doc.name }}`; an empty or missing value stops the sending, and a field whose template chooses to give nothing is left out.
+
+- Each request carries the header `Idempotency-Key`, the same for every attempt of a dispatch, so that a service that knows the header keeps a repeated document once.
+- Redirects are not followed. The address must be `https`, unless the target allows `http` to an internal host.
+- A status 2xx is Sent. A refusal (4xx, 501, 503, 505), a redirect and a connection that never stood are Failed. An answer that leaves it open (303, 409, 500, 502, 504), a timeout or a break after the request began is **Unknown**.
+- The dispatch keeps the request without its credentials, and of the answer the status and at most 200 characters, with the secrets masked.
+
+The dispatch is marked Unknown before the request begins, so a worker that stops halfway leaves it Unknown. Neither an Unknown nor a Failed dispatch of this channel is sent again by itself; a person decides with Send Again (Failed) or Send Again on Request (Unknown).
+
+## E-Mail to a secret address
+
+Some services take documents by e-mail from whoever knows an address. **E-Mail to a Secret Address** sends the mail of a rule to the address its Dispatch Target keeps encrypted. The address appears in no rule, dispatch, message or error; they show the title of the target.
+
+Frappe's e-mail queue would keep the address in clear text in the queue, its recipients, the Communication and the error log. The channel therefore speaks to the mail server of the Sender Account itself, always over a verified TLS connection, and leaves no entry in the queue and no Communication. Footer, signature, the "always BCC" address and the copy in the sent folder of the account are not added. Muted e-mails and a suspended queue are respected. Accounts of the service Frappe Mail are refused. The mail server and the mailbox of the recipient still see the address, as with every mail, and a System Manager can read it through Frappe's methods for passwords.
+
+As with HTTP, the mail is handed over once: a break after the mail server began to take it is Unknown and not repeated by itself.
 
 ## Sending again
 
@@ -144,7 +191,7 @@ On the form of a submitted document with rules, the menu **Send by Rule** lists 
 
 ## Dispatch targets
 
-A channel that hands documents to a service, such as a later channel for letters by post, sends to a **Dispatch Target** (German: Versandziel): its base URL, the kind of authentication (none, a secret in a header, basic authentication, or OAuth2 client credentials) with its fields, and the secret, which is stored encrypted and shown in no list. A rule of such a channel names its target in the field Dispatch Target. The Versandbote Manager keeps the targets and disables one that is no longer used; nobody deletes one. Versandbote itself brings no channel that uses a target; how a channel of another app uses one is described in the [Interfaces](interfaces.md#dispatch-targets).
+A channel that hands documents to a service, such as the HTTP channel, sends to a **Dispatch Target** (German: Versandziel): its base URL, the kind of authentication (none, a secret in a header, basic authentication, or OAuth2 client credentials) with its fields, and the secret, which is stored encrypted and shown in no list. A rule of such a channel names its target in the field Dispatch Target. The Versandbote Manager keeps the targets and disables one that is no longer used; nobody deletes one. A target of the channel E-Mail to a Secret Address holds that address instead of a base URL. How a channel of another app uses one is described in the [Interfaces](interfaces.md#dispatch-targets).
 
 ## What a dispatch proves
 

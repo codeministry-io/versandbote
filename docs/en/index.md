@@ -14,4 +14,4 @@ Versandbote is a Frappe app for ERPNext 16 that is meant to send any document th
 
 ## State
 
-The app installs on a site with ERPNext 16 and shows its workspace with the block "About Versandbote". Rules send documents on submit or on request through the built-in e-mail channel, and every sending leaves a Dispatch; other apps send through the functions and register channels through the hook the [Interfaces](interfaces.md) describe. Removing the app takes away what it made.
+The app installs on a site with ERPNext 16 and shows its workspace with the block "About Versandbote". Rules send documents on submit, on insert or on request by e-mail or over HTTP, and every sending leaves a Dispatch; other apps send through the functions and register channels through the hook the [Interfaces](interfaces.md) describe. Removing the app takes away what it made.

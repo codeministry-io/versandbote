@@ -1,9 +1,25 @@
-<!-- translated from CHANGELOG.md sha256 d23f2d979e6b23d1ea324901f3526ad58d414bf589478a2891e895b2b027a015 -->
+<!-- translated from CHANGELOG.md sha256 17f0a6ee114ae478afa35bff63a1c27592943d02059bbf5df70a2118d2b9a1e5 -->
 # Änderungen
 
 [English](CHANGELOG.md)
 
 Alle nennenswerten Änderungen an Versandbote stehen in dieser Datei. Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), die Versionen folgen [Semantic Versioning](https://semver.org/lang/de/). Diese Datei ist der deutsche Spiegel von [CHANGELOG.md](CHANGELOG.md); eine Änderung wird im selben Pull Request in beide eingetragen.
+
+## [Unveröffentlicht]
+
+### Hinzugefügt
+
+- Der Kanal HTTP-Anfrage übergibt eine gespeicherte Datei (als Formular oder unverändert) oder einen JSON-Webhook über ein Dokument an ein Versandziel, mit Pfad und Feldern als Vorlagen, dem Header `Idempotency-Key`, ohne Umleitungen und mit `https`, außer das Ziel erlaubt einen internen Host. Ein Ende, das nicht sagt, ob der Dienst das Dokument hat, ist Unbekannt und wird nie von selbst wiederholt ([Versand](docs/de/sending.md#der-http-kanal)).
+- Der Kanal E-Mail an eine geheime Adresse sendet die E-Mail einer Regel an eine Adresse, die ihr Versandziel verschlüsselt aufbewahrt, an Frappes Warteschlange vorbei, die sie im Klartext speichern würde ([Versand](docs/de/sending.md#e-mail-an-eine-geheime-adresse)).
+- Ein Versand je Anhang gibt jeder angehängten Datei einen eigenen Versand, auch einer nach dem Buchen angehängten; Jede Datei nur einmal senden am Versandziel verhindert, dass dieselbe Datei zweimal dorthin geht.
+- Eine Regel kann nur bestimmte Dateitypen, beurteilt am Inhalt, und eine größte Größe annehmen und gespeicherte Fotos (JPEG, PNG) als PDF senden.
+- Das Ereignis Anlegen versendet Dokumente, die nicht gebucht werden können; Beginnt am hält ältere Dokumente zurück; der Testbetrieb hält fest, was versendet würde, und versendet nichts; ein Dokument lässt sich als anderweitig versendet markieren, auch mit `versandbote.api.mark_as_sent`.
+- Kanäle anderer Apps dürfen `uses_recipients` und `hands_over_once` angeben, und `send` darf `Failed` oder `Unknown` mit einem Fehler antworten ([Schnittstellen](docs/de/interfaces.md#einen-kanal-anmelden)).
+
+### Geändert
+
+- Eine gespeicherte Textdatei, etwa ein Kontoauszug, wird Byte für Byte gehasht und übergeben; zuvor ging eine Byte-Reihenfolge-Markierung verloren.
+- Ein Versandziel mit einer `http`-Adresse muss beim nächsten Speichern HTTP zu einem internen Host erlauben.
 
 ## [0.1.1] - 2026-12-30
 
