@@ -58,6 +58,7 @@ class WorkspaceTest(IntegrationTestCase):
 				"Dispatch Attempt",
 				"Dispatch Recipient",
 				"Dispatch Rule",
+				"Dispatch Rule Field",
 				"Dispatch Rule Linked Attachment",
 				"Dispatch Rule Template",
 				"Dispatch Target",

@@ -221,7 +221,10 @@ class FormTest(IntegrationTestCase):
 		rule(title="Dialog", use_in_email_dialog=1, event="Manual")
 		desk.boot(bootinfo)
 		self.assertEqual(bootinfo.versandbote_dialog_doctypes, ["Sales Invoice"])
-		self.assertEqual(bootinfo.versandbote_channel_labels, {"email": "E-Mail"})
+		self.assertEqual(
+			bootinfo.versandbote_channel_labels,
+			{"email": "E-Mail", "http": "HTTP Request", "secret_email": "E-Mail to a Secret Address"},
+		)
 
 
 class DialogStateTest(IntegrationTestCase):

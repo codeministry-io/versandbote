@@ -3,10 +3,13 @@ its own, the dispatch says Unknown and is committed before the channel is asked,
 that, and nothing but a person sends an Unknown dispatch again. The channel of the tests stands for a service
 (tests/channels.py)."""
 
+import threading
+import traceback
 from unittest import mock
 
 import frappe
 from frappe.tests import IntegrationTestCase
+from frappe.utils.background_jobs import execute_job
 
 from versandbote import api, dispatching
 from versandbote.channels import registry
@@ -16,6 +19,14 @@ from versandbote.tests.helpers import invoice
 setUpModule, tearDownModule = helpers.site_guard()
 
 GET_HOOKS = frappe.get_hooks
+# Seconds a thread waits for the other one before the test gives up.
+PATIENCE = 60
+
+
+def caller() -> str:
+	"""The function that called what a mock stands for, so that a commit of anyone else is seen by its name."""
+	frames = [frame for frame in traceback.extract_stack() if frame.filename not in (__file__, mock.__file__)]
+	return frames[-1].name
 
 
 def with_once_channel(hook: str | None = None, *args, **kwargs):
@@ -104,8 +115,9 @@ class OnceTest(OnceTestCase):
 		order: list[str] = []
 		send = channels.ONCE_CHANNEL.send
 		with (
-			mock.patch.object(frappe.local, "job", frappe._dict(), create=True),
-			mock.patch.object(dispatching.frappe.db, "commit", side_effect=lambda: order.append("commit")),
+			# As Frappe fills it for a job; an empty one counts as none.
+			mock.patch.object(frappe.local, "job", frappe._dict(method=dispatching.JOB), create=True),
+			mock.patch.object(dispatching.frappe.db, "commit", side_effect=lambda: order.append(caller())),
 			mock.patch.object(
 				channels.ONCE_CHANNEL,
 				"send",
@@ -113,7 +125,7 @@ class OnceTest(OnceTestCase):
 			),
 		):
 			self.run_scheduled()
-		self.assertEqual(order, ["commit", "commit", "send"])
+		self.assertEqual(order, ["process", "begin", "send"])
 		self.assertEqual(channels.ONCE_CHANNEL.status_while_sending, ["Unknown"])
 
 	def test_a_hand_over_that_never_came_back_stays_unknown_and_is_not_handed_over_again(self):
@@ -178,3 +190,83 @@ class OnceTest(OnceTestCase):
 		frappe.db.set_value("Dispatch Target", sending.target, "disabled", 1)
 		self.run_scheduled()
 		self.assertEqual((self.dispatch_of(document).status, channels.ONCE_CHANNEL.handed), ("Failed", []))
+
+
+class InterruptedJobTest(IntegrationTestCase):
+	"""A job of Frappe in a thread with a connection of its own, stopped in the middle of the hand-over. What this
+	thread reads meanwhile and afterwards is what was committed. The job needs committed data, so the test makes a
+	note, a target and a rule, commits them, and deletes them and what the job wrote when it ends."""
+
+	def setUp(self):
+		channels.ONCE_CHANNEL.handed.clear()
+		for patcher in (
+			mock.patch("frappe.enqueue"),
+			mock.patch.object(registry.frappe, "get_hooks", side_effect=with_once_channel),
+		):
+			patcher.start()
+			self.addCleanup(patcher.stop)
+		self.note = frappe.get_doc(
+			{"doctype": "Note", "title": "Versandbote interrupted note", "public": 1}
+		).insert(ignore_permissions=True)
+		self.target = target()
+		self.rule = once_rule(document_type="Note", company=None, event="Manual", target=self.target.name)
+		self.dispatch = dispatching.record_for_rule(self.rule, self.note).name
+		self.addCleanup(self.remove_everything)
+		frappe.db.commit()  # nosemgrep: frappe-manual-commit -- the job reads in a connection of its own
+
+	def remove_everything(self) -> None:
+		frappe.db.rollback()
+		for child in ("Dispatch Recipient", "Dispatch Attachment", "Dispatch Attempt"):
+			frappe.db.delete(child, {"parent": self.dispatch})
+		for doctype, name in (
+			("Dispatch", self.dispatch),
+			("Dispatch Rule", self.rule.name),
+			("Dispatch Target", self.target.name),
+			("Note", self.note.name),
+		):
+			frappe.db.delete("Version", {"ref_doctype": doctype, "docname": name})
+			frappe.db.delete("Comment", {"reference_doctype": doctype, "reference_name": name})
+			frappe.db.delete(doctype, name)
+		frappe.db.commit()  # nosemgrep: frappe-manual-commit -- removes what the test and its job committed
+
+	def job(self) -> threading.Thread:
+		return threading.Thread(
+			target=execute_job,
+			args=(frappe.local.site, dispatching.JOB, None, dispatching.JOB, {"dispatch": self.dispatch}),
+			kwargs={"user": "Administrator"},
+			daemon=True,
+		)
+
+	def committed(self) -> tuple:
+		frappe.db.rollback()
+		dispatch = frappe.get_doc("Dispatch", self.dispatch)
+		return dispatch.status, [row.status for row in dispatch.attempts]
+
+	def test_what_a_stopped_job_leaves_is_unknown_and_no_later_job_hands_it_over(self):
+		sending, stop = threading.Event(), threading.Event()
+
+		def send(message):
+			channels.ONCE_CHANNEL.handed.append(message)
+			sending.set()
+			stop.wait(PATIENCE)
+			raise SystemExit
+
+		with mock.patch.object(channels.ONCE_CHANNEL, "send", side_effect=send):
+			self.assertEqual(self.committed(), ("Waiting", []))
+			stopped = self.job()
+			stopped.start()
+			try:
+				self.assertTrue(sending.wait(PATIENCE))
+				self.assertEqual(self.committed(), ("Unknown", ["Unknown"]))
+			finally:
+				stop.set()
+				stopped.join(PATIENCE)
+			self.assertFalse(stopped.is_alive())
+			self.assertEqual(self.committed(), ("Unknown", ["Unknown"]))
+			later = self.job()
+			later.start()
+			later.join(PATIENCE)
+			self.assertFalse(later.is_alive())
+		self.assertEqual(self.committed(), ("Unknown", ["Unknown"]))
+		self.assertEqual(len(channels.ONCE_CHANNEL.handed), 1)
+		self.assertNotIn(self.dispatch, dispatching.waiting_to_hand_over())

@@ -54,7 +54,7 @@ class OnceChannel:
 
 		self.handed.append(message)
 		self.status_while_sending.append(frappe.db.get_value("Dispatch", message["dispatch"], "status"))
-		if isinstance(self.answer, Exception):
+		if isinstance(self.answer, BaseException):
 			raise self.answer
 		return self.answer
 
