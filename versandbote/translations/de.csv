@@ -489,3 +489,17 @@ A stored JPEG or PNG goes out as a PDF of one page made from it. The photo stays
 SHA-256 of the Original,SHA-256 des Originals
 SHA-256 of the Original,SHA-256 des Originals,Dispatch Attachment
 "The file of the document this one was made from, or the same file when it went out unchanged.","Die Datei des Dokuments, aus der diese erzeugt wurde, oder dieselbe Datei, wenn sie unverändert hinausging."
+One dispatch per attachment is for a rule that sends all stored attachments and none of linked documents.,"Ein Versand je Anhang gilt für eine Regel, die alle gespeicherten Anhänge und keine verknüpfter Dokumente versendet."
+"One dispatch per attachment is for a rule that sends by itself, not on request.","Ein Versand je Anhang gilt für eine Regel, die von selbst versendet, nicht auf Anfrage."
+"The file already went to this target, or may have, so it is not sent a second time.","Die Datei ging bereits an dieses Ziel oder kann dort angekommen sein, deshalb wird sie nicht ein zweites Mal versendet."
+"One of the files already went to this target, or may have, so the dispatch was not sent; send each attachment in a dispatch of its own.","Eine der Dateien ging bereits an dieses Ziel oder kann dort angekommen sein, deshalb wurde der Versand nicht ausgeführt; jeden Anhang in einem eigenen Versand senden."
+Every file of the document already has a dispatch of its own by this rule.,Jede Datei des Dokuments hat nach dieser Regel bereits einen eigenen Versand.
+The file of this dispatch is no longer attached to the document.,Die Datei dieses Versands ist nicht mehr an das Dokument angehängt.
+One Dispatch per Attachment,Ein Versand je Anhang
+One Dispatch per Attachment,Ein Versand je Anhang,Dispatch Rule
+"Each file goes out in a dispatch of its own, with its own status, also a file attached after the document was submitted. A document without a file leaves a waiting dispatch that fails when no file comes in time.","Jede Datei geht in einem eigenen Versand mit eigenem Status hinaus, auch eine nach dem Buchen angehängte. Ein Dokument ohne Datei hinterlässt einen wartenden Versand, der fehlschlägt, wenn keine Datei rechtzeitig kommt."
+Send Each File Only Once,Jede Datei nur einmal senden
+Send Each File Only Once,Jede Datei nur einmal senden,Dispatch Target
+"A file with the same content goes to this target once, whichever document or rule brings it. A dispatch that would send it again ends as Not Sent and names the first one.","Eine Datei mit demselben Inhalt geht nur einmal an dieses Ziel, gleich welches Dokument oder welche Regel sie bringt. Ein Versand, der sie erneut senden würde, endet als Nicht versendet und nennt den ersten."
+File,Datei,Dispatch
+"The one attachment this dispatch sends, for a rule with one dispatch per attachment.","Der eine Anhang, den dieser Versand sendet, bei einer Regel mit einem Versand je Anhang."

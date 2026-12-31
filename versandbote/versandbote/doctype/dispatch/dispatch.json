@@ -10,6 +10,7 @@
   "rule",
   "channel",
   "print_format",
+  "file",
   "target",
   "origin",
   "column_break_document",
@@ -88,6 +89,15 @@
    "label": "Print Format",
    "description": "The print format the caller chose for this dispatch in place of the rule's.",
    "read_only": 1
+  },
+  {
+   "fieldname": "file",
+   "fieldtype": "Link",
+   "label": "File",
+   "options": "File",
+   "read_only": 1,
+   "depends_on": "eval:doc.file",
+   "description": "The one attachment this dispatch sends, for a rule with one dispatch per attachment."
   },
   {
    "fieldname": "target",

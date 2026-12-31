@@ -40,6 +40,8 @@ RULE_PROBLEMS = {
 	"http_field_twice": "Name each field of a request without a file once.",
 	"accepted_type_unknown": "Name only types Versandbote recognises: PDF, TIFF, JPEG, PNG, XML, ZIP.",
 	"largest_file_invalid": "The largest file size must not be negative.",
+	"split_needs_all_files": "One dispatch per attachment is for a rule that sends all stored attachments and none of linked documents.",
+	"split_only_by_itself": "One dispatch per attachment is for a rule that sends by itself, not on request.",
 	"copies_not_used": "This channel sends to its dispatch target only; leave CC and BCC empty.",
 }
 
@@ -98,6 +100,10 @@ SEND_PROBLEMS = {
 	"file_type_not_accepted": "The content of the file {0} is of no type the rule accepts ({1}), so nothing was sent.",
 	"file_too_large": "The file {0} is larger than the rule accepts ({1} MB), so nothing was sent.",
 	"photo_unreadable": "The photo {0} cannot be opened to make a PDF of it.",
+	"file_already_sent": "The file already went to this target, or may have, so it is not sent a second time.",
+	"some_files_already_sent": "One of the files already went to this target, or may have, so the dispatch was not sent; send each attachment in a dispatch of its own.",
+	"every_file_dispatched": "Every file of the document already has a dispatch of its own by this rule.",
+	"file_no_longer_attached": "The file of this dispatch is no longer attached to the document.",
 	"attachments_too_large": "The attachments together are larger than one e-mail may carry (20 MB).",
 	"another_rule_sends_by_itself": "Another rule sends these documents by itself on submit; they would go out twice.",
 	"reason_missing": "Say why the document is sent again.",

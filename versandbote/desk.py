@@ -128,19 +128,47 @@ def rules_for(doctype: str, name: str) -> list[dict]:
 		rule = frappe.get_doc("Dispatch Rule", rule_name)
 		if not dispatching.rule_holds(rule, document):
 			continue
-		key = fingerprint.rule_key(rule.name, doctype, name)
-		dispatch = frappe.db.get_value("Dispatch", {"rule_key": key}, ["name", "status"], as_dict=True)
-		found.append(
-			{
-				"rule": rule.name,
-				"title": rule.title,
-				"use_in_email_dialog": bool(rule.use_in_email_dialog),
-				"dispatch": dispatch.name if dispatch else None,
-				"status": dispatch.status if dispatch else None,
-				"may_send_again": may_send_again,
-			}
-		)
+		for title, dispatch in dispatches_of(rule, document) or [(rule.title, None)]:
+			found.append(
+				{
+					"rule": rule.name,
+					"title": title,
+					"use_in_email_dialog": bool(rule.use_in_email_dialog),
+					"dispatch": dispatch.name if dispatch else None,
+					"status": dispatch.status if dispatch else None,
+					"may_send_again": may_send_again,
+				}
+			)
 	return found
+
+
+def dispatches_of(rule, document) -> list[tuple]:
+	"""What a rule made for a document, each with the title the form shows it under: the one dispatch, or, for a rule
+	with one dispatch per attachment, one for each file with the name of the file."""
+	if not rule.split_attachments:
+		key = fingerprint.rule_key(rule.name, document.doctype, document.name)
+		dispatch = frappe.db.get_value("Dispatch", {"rule_key": key}, ["name", "status"], as_dict=True)
+		return [(rule.title, dispatch)] if dispatch else []
+	rows = frappe.get_all(
+		"Dispatch",
+		filters={
+			"rule": rule.name,
+			"document_type": document.doctype,
+			"document_name": document.name,
+			"rule_key": ("is", "set"),
+		},
+		fields=["name", "status", "file"],
+		order_by="creation asc, name asc",
+	)
+	names = dict(
+		frappe.get_all(
+			"File",
+			filters={"name": ("in", [row.file for row in rows if row.file] or [""])},
+			fields=["name", "file_name"],
+			as_list=True,
+		)
+	)
+	return [(f"{rule.title}: {names[row.file]}" if row.file in names else rule.title, row) for row in rows]
 
 
 # How often Send by Rule starts anew after another request sent the same document by the same rule at the same moment.

@@ -67,6 +67,8 @@ def _send_by_rule(document, rule, print_format: str | None = None):
 	reason = dispatching.upfront_problem(rule, document)
 	if reason:
 		raise refusal(reason)
+	if rule.split_attachments:
+		return _send_each_attachment(document, rule)
 	found = dispatching.existing(rule.name, document)
 	if found:
 		return frappe.get_doc(DISPATCH, found)
@@ -78,6 +80,25 @@ def _send_by_rule(document, rule, print_format: str | None = None):
 		return frappe.get_doc(DISPATCH, found)
 	dispatching.start(dispatch)
 	return dispatch
+
+
+def _send_each_attachment(document, rule):
+	"""The dispatches of the attachments that have none yet, handed over; the first of them, or, where each has one,
+	the first the rule made for the document."""
+	made = dispatching.record_each(rule, document)
+	for dispatch in made:
+		dispatching.start(dispatch)
+	if made:
+		return made[0]
+	return frappe.get_doc(
+		DISPATCH,
+		{
+			"rule": rule.name,
+			"document_type": document.doctype,
+			"document_name": document.name,
+			"origin": dispatching.RULE_ORIGIN,
+		},
+	)
 
 
 def _send_through_channel(
@@ -175,6 +196,7 @@ def send_again(dispatch: str, reason: str, *, ignore_permissions: bool = False):
 		origin=dispatching.SEND_AGAIN_ORIGIN,
 		target=first.target,
 		rule=first.rule,
+		file=first.file,
 		from_record=int(first.origin != dispatching.RULE_ORIGIN or bool(first.from_record)),
 		previous=first.name,
 		reason=reason.strip(),

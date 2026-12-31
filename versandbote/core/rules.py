@@ -188,6 +188,12 @@ def _attachment_problems(rule: Mapping, facts: Facts) -> Iterable[str]:
 		and facts.fieldtypes.get(rule.get("attachment_field") or "") not in FILE_FIELDTYPES
 	):
 		yield "attachment_field_invalid"
+	if rule.get("split_attachments"):
+		linked = any(row.get("enabled") for row in rule.get("linked_attachments") or [])
+		if source != ALL_FILES or linked:
+			yield "split_needs_all_files"
+		if rule.get("event") not in SENDING_BY_ITSELF:
+			yield "split_only_by_itself"
 	if filetypes.unknown(rule.get("accepted_types")):
 		yield "accepted_type_unknown"
 	if (rule.get("largest_file") or 0) < 0:
@@ -225,7 +231,7 @@ def _http_problems(rule: Mapping) -> Iterable[str]:
 		yield "http_file_field_invalid"
 	if source == NO_ATTACHMENT and not linked:
 		yield "http_file_missing"
-	elif source == ALL_FILES or linked:
+	elif (source == ALL_FILES and not rule.get("split_attachments")) or linked:
 		yield "http_one_file"
 
 

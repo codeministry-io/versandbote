@@ -9,6 +9,7 @@
   "channel",
   "column_break_general",
   "disabled",
+  "once_per_file",
   "endpoint_section",
   "base_url",
   "allow_http",
@@ -51,6 +52,13 @@
    "default": "0",
    "in_standard_filter": 1,
    "description": "Nothing is sent to a disabled target."
+  },
+  {
+   "fieldname": "once_per_file",
+   "fieldtype": "Check",
+   "label": "Send Each File Only Once",
+   "default": "0",
+   "description": "A file with the same content goes to this target once, whichever document or rule brings it. A dispatch that would send it again ends as Not Sent and names the first one."
   },
   {
    "fieldname": "endpoint_section",

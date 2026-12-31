@@ -24,6 +24,8 @@ def dispatch_key(site: str, dispatch: str, created: str) -> str:
 	return digest("\x1f".join((site, dispatch, created)).encode("utf-8"))
 
 
-def rule_key(rule: str, document_type: str, document_name: str) -> str:
-	"""The key of the one dispatch a rule may make for a document, unique on the site."""
-	return digest("\x1f".join((rule, document_type, document_name)).encode("utf-8"))
+def rule_key(rule: str, document_type: str, document_name: str, file: str | None = None) -> str:
+	"""The key of the one dispatch a rule may make for a document, unique on the site; with a file, of the one it may
+	make for that file of the document, for a rule that sends each attachment by itself."""
+	parts = (rule, document_type, document_name) + ((file,) if file else ())
+	return digest("\x1f".join(parts).encode("utf-8"))

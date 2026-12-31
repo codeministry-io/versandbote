@@ -62,11 +62,13 @@ class NotReady(Exception):
 
 
 class Ended(Exception):
-	"""The rule or the document no longer allows the sending; `code` is a key of messages.SEND_PROBLEMS."""
+	"""The rule or the document no longer allows the sending; `code` is a key of messages.SEND_PROBLEMS, `detail`
+	what the attempt adds to it, such as the dispatch that sent the file before."""
 
-	def __init__(self, code: str):
+	def __init__(self, code: str, detail: str | None = None):
 		super().__init__(code)
 		self.code = code
+		self.detail = detail
 
 
 def refusal(code: str, *arguments) -> frappe.ValidationError:
@@ -317,9 +319,9 @@ def new_record(document, channel: str, **values):
 	)
 
 
-def existing(rule: str, document) -> str | None:
+def existing(rule: str, document, file: str | None = None) -> str | None:
 	return frappe.db.get_value(
-		DISPATCH, {"rule_key": fingerprint.rule_key(rule, document.doctype, document.name)}
+		DISPATCH, {"rule_key": fingerprint.rule_key(rule, document.doctype, document.name, file)}
 	)
 
 
@@ -328,18 +330,19 @@ def lock_rule(rule: str) -> None:
 	frappe.db.get_value(RULE, rule, "name", for_update=True)
 
 
-def record_for_rule(rule, document, print_format: str | None = None):
+def record_for_rule(rule, document, print_format: str | None = None, file: str | None = None):
 	"""The Waiting Dispatch of a rule for a document; None when the rule made one before. The unique rule key refuses a
 	second one even when another transaction made the first one meanwhile; the submit relies on it alone and takes no
 	lock, so that submits of documents a rule sends do not wait for each other."""
-	if existing(rule.name, document):
+	if existing(rule.name, document, file):
 		return None
 	dispatch = new_record(
 		document,
 		rule.channel,
 		rule=rule.name,
-		rule_key=fingerprint.rule_key(rule.name, document.doctype, document.name),
+		rule_key=fingerprint.rule_key(rule.name, document.doctype, document.name, file),
 		origin=RULE_ORIGIN,
+		file=file,
 		target=rule.target or None,
 		print_format=print_format or None,
 	)
@@ -351,6 +354,68 @@ def record_for_rule(rule, document, print_format: str | None = None):
 		frappe.db.rollback(save_point=savepoint)
 		return None
 	return dispatch
+
+
+def record_each(rule, document) -> list:
+	"""The new dispatches of a rule for a document: one, or, for a rule with one dispatch per attachment, one for each
+	file attached to it that has none yet, and one that waits for a file where none is attached."""
+	files = attached_files(document) if rule.split_attachments else []
+	made = [record_for_rule(rule, document, file=file) for file in files or [None]]
+	return [dispatch for dispatch in made if dispatch]
+
+
+def waiting_for_a_file(rule, document) -> str | None:
+	"""The dispatch of a rule with one dispatch per attachment that was made when the document had no file, still
+	waiting or failed since because none came."""
+	return frappe.db.get_value(
+		DISPATCH,
+		{
+			"rule_key": fingerprint.rule_key(rule.name, document.doctype, document.name),
+			"status": ("in", (dispatch_status.WAITING, dispatch_status.FAILED)),
+		},
+		"name",
+		for_update=True,
+	)
+
+
+def claim(dispatch, file: str) -> None:
+	"""Makes a dispatch that waited for a file the one of that file."""
+	dispatch.file = file
+	dispatch.rule_key = fingerprint.rule_key(
+		dispatch.rule, dispatch.document_type, dispatch.document_name, file
+	)
+
+
+def record_file(rule, document, file: str):
+	"""The dispatch of a file that was just attached to a document a rule with one dispatch per attachment sends: the
+	one that waits for a file takes it, else it gets one of its own; None when it has one."""
+	if existing(rule.name, document, file):
+		return None
+	waiting_name = waiting_for_a_file(rule, document)
+	if not waiting_name:
+		return record_for_rule(rule, document, file=file)
+	dispatch = frappe.get_doc(DISPATCH, waiting_name)
+	claim(dispatch, file)
+	dispatch.update({"status": dispatch_status.WAITING, "error": None, "waiting_since": None})
+	write(dispatch)
+	return dispatch
+
+
+def take_files(dispatch, rule, document) -> None:
+	"""A dispatch without a file at its hand-over takes a file that was attached without an event of its own, and
+	every further one gets a dispatch of its own."""
+	files = attached_files(document)
+	for file in files:
+		if existing(rule.name, document, file):
+			continue
+		if not dispatch.file:
+			claim(dispatch, file)
+			continue
+		further = record_for_rule(rule, document, file=file)
+		if further:
+			schedule(further.name)
+	if files and not dispatch.file:
+		raise Ended("every_file_dispatched")
 
 
 def schedule(dispatch: str) -> None:
@@ -442,14 +507,14 @@ def record_event(document, event: str) -> list[str]:
 			rule = frappe.get_doc(RULE, name)
 			if not rule_holds(rule, document):
 				continue
-			dispatch = record_for_rule(rule, document)
+			made = record_each(rule, document)
 		except Exception:
 			frappe.db.rollback(save_point=savepoint)
 			frappe.log_error(
 				title=ERROR_TITLE, reference_doctype=document.doctype, reference_name=document.name
 			)
 			continue
-		if dispatch:
+		for dispatch in made:
 			schedule(dispatch.name)
 			recorded.append(dispatch.name)
 	return recorded
@@ -467,19 +532,80 @@ def process(dispatch: str) -> None:
 		fail(frappe.get_doc(DISPATCH, dispatch), refusal("handover_interrupted", INTERRUPTED_HANDOVERS))
 		return
 	frappe.db.set_value(DISPATCH, dispatch, "handovers_started", started)
+	shared = shared_by(dispatch)
 	if getattr(frappe.local, "job", None):
 		# Only in a job of its own: a call inside another transaction leaves the commit to its caller.
 		frappe.db.commit()  # nosemgrep: frappe-manual-commit -- the start must outlive a hand-over that never finishes
 		if frappe.db.get_value(DISPATCH, dispatch, "status", for_update=True) != dispatch_status.WAITING:
 			return
+	for doctype, name in shared:
+		# Before anything else is read, so that what is read next knows what a hand-over that held the lock sent.
+		frappe.db.get_value(doctype, name, "name", for_update=True)
 	record = frappe.get_doc(DISPATCH, dispatch)
 	hand_over(record)
 	frappe.db.set_value(DISPATCH, dispatch, "handovers_started", 0)
 
 
+def shared_by(dispatch: str) -> list[tuple[str, str]]:
+	"""What two dispatches that may send the same file have in common, so that their hand-overs take turns: the rule
+	of a dispatch of one attachment, and a target that takes each file only once."""
+	row = frappe.db.get_value(DISPATCH, dispatch, ["rule", "file", "target"], as_dict=True)
+	found = [(RULE, row.rule)] if row.rule and row.file else []
+	if row.target and frappe.db.get_value("Dispatch Target", row.target, "once_per_file"):
+		found.append(("Dispatch Target", row.target))
+	return found
+
+
+def on_file_updated(file, method=None) -> None:
+	"""A file moved to another document counts as attached to it now; any other change of a file sends nothing."""
+	before = file.get_doc_before_save()
+	if before and (before.attached_to_doctype, before.attached_to_name) != (
+		file.attached_to_doctype,
+		file.attached_to_name,
+	):
+		on_file_inserted(file)
+
+
+def file_attached(file) -> None:
+	"""A file attached to a document after its event, for each rule with one dispatch per attachment that sends the
+	document. It never fails the upload."""
+	names = frappe.get_all(
+		RULE,
+		filters={
+			"document_type": file.attached_to_doctype,
+			"disabled": 0,
+			"split_attachments": 1,
+			"event": ("in", list(rules.SENDING_BY_ITSELF)),
+		},
+		pluck="name",
+		order_by="name asc",
+	)
+	for name in names:
+		savepoint = f"versandbote_{frappe.generate_hash(length=8)}"
+		frappe.db.savepoint(savepoint)
+		try:
+			document = frappe.get_doc(file.attached_to_doctype, file.attached_to_name)
+			rule = frappe.get_doc(RULE, name)
+			dispatch = None if end_reason(document, rule) else record_file(rule, document, file.name)
+		except Exception:
+			frappe.db.rollback(save_point=savepoint)
+			frappe.log_error(
+				title=ERROR_TITLE,
+				reference_doctype=file.attached_to_doctype,
+				reference_name=file.attached_to_name,
+			)
+			continue
+		if dispatch:
+			schedule(dispatch.name)
+
+
 def on_file_inserted(file, method=None) -> None:
-	"""A file attached to a field of a document may be the stored file a Waiting Dispatch of it waits for."""
-	if not (file.attached_to_doctype and file.attached_to_name and file.attached_to_field):
+	"""A file attached to a document gets its dispatch from a rule with one dispatch per attachment, and one attached
+	to a field may be the stored file a Waiting Dispatch of the document waits for."""
+	if not (file.attached_to_doctype and file.attached_to_name) or file.is_folder:
+		return
+	file_attached(file)
+	if not file.attached_to_field:
 		return
 	for name in frappe.get_all(
 		DISPATCH,
@@ -614,24 +740,35 @@ def stored_file_in(document, field: str):
 	return frappe.get_doc("File", found[0])
 
 
+def attached_files(document) -> list[str]:
+	"""The names of the files attached to a document, oldest first."""
+	return frappe.get_all(
+		"File",
+		filters={
+			"attached_to_doctype": document.doctype,
+			"attached_to_name": document.name,
+			"is_folder": 0,
+		},
+		pluck="name",
+		order_by="creation asc, name asc",
+	)
+
+
+def file_of(dispatch, document) -> list:
+	"""The one file of a dispatch of one attachment, still attached to the document; NotReady while it has none."""
+	if not dispatch.file:
+		raise NotReady
+	if dispatch.file not in attached_files(document):
+		raise refusal("file_no_longer_attached")
+	return [frappe.get_doc("File", dispatch.file)]
+
+
 def stored_files(rule, document) -> list:
 	source = rule.attachment_source
 	if source == rules.STORED_FILE:
 		return [stored_file(rule, document)]
 	if source == rules.ALL_FILES:
-		return [
-			frappe.get_doc("File", name)
-			for name in frappe.get_all(
-				"File",
-				filters={
-					"attached_to_doctype": document.doctype,
-					"attached_to_name": document.name,
-					"is_folder": 0,
-				},
-				pluck="name",
-				order_by="creation asc, name asc",
-			)
-		]
+		return [frappe.get_doc("File", name) for name in attached_files(document)]
 	return []
 
 
@@ -981,7 +1118,7 @@ def request_of(rule, document, files: list) -> dict | None:
 
 
 def compose_from_rule(dispatch, rule, document, channel) -> tuple[dict, list]:
-	files = stored_files(rule, document)
+	files = file_of(dispatch, document) if rule.split_attachments else stored_files(rule, document)
 	check_stored(dispatch, rule, document, files)
 	addresses = addresses_of(rule, document, channel)
 	if rule.attachment_source == rules.PRINT_FORMAT:
@@ -1020,6 +1157,53 @@ def compose_from_record(dispatch) -> tuple[dict, list]:
 		"sender_name": None,
 	}
 	return values, [frappe.get_doc("File", row.file) for row in dispatch.attachments]
+
+
+def refuse_sent_before(dispatch, rule, attachments: list[dict]) -> None:
+	"""Ends a dispatch whose file went out before, or may have: to the same target, where the target takes each file
+	only once, or for the same document by the same rule, where that rule sends each attachment by itself. A file is
+	told by its content, a photo by the photo and not by the PDF made from it. A dispatch a person sent again on
+	purpose is not held back."""
+	if dispatch.origin == SEND_AGAIN_ORIGIN or not attachments:
+		return
+	scopes = []
+	if dispatch.target and frappe.db.get_value("Dispatch Target", dispatch.target, "once_per_file"):
+		scopes.append({"target": dispatch.target})
+	if rule is not None and rule.split_attachments:
+		scopes.append(
+			{
+				"rule": rule.name,
+				"document_type": dispatch.document_type,
+				"document_name": dispatch.document_name,
+			}
+		)
+	if not scopes:
+		return
+	digests = {attachment["source_sha256"] for attachment in attachments}
+	rows = frappe.get_all(
+		"Dispatch Attachment",
+		filters={"parenttype": DISPATCH, "parent": ("!=", dispatch.name)},
+		or_filters={"source_sha256": ("in", list(digests)), "sha256": ("in", list(digests))},
+		fields=["parent", "sha256", "source_sha256"],
+	)
+	before = {
+		name
+		for scope in scopes
+		for name in frappe.get_all(
+			DISPATCH,
+			filters={
+				**scope,
+				"name": ("in", [row.parent for row in rows] or [""]),
+				"status": ("in", HANDED_OVER),
+			},
+			pluck="name",
+		)
+	}
+	sent = {digest for row in rows if row.parent in before for digest in (row.sha256, row.source_sha256)}
+	if digests <= sent:
+		raise Ended("file_already_sent", ", ".join(sorted(before)))
+	if digests & sent:
+		raise refusal("some_files_already_sent")
 
 
 def already_sent(dispatch) -> set[str]:
@@ -1280,7 +1464,30 @@ def handed_over_once(dispatch, channel, message: dict) -> None:
 	write(dispatch)
 
 
+def without_file_left(dispatch) -> bool:
+	"""Lets a dispatch that waits for a file take one, in a savepoint of its own, so that the dispatches made for
+	further files stay when this one fails; whether none is left for it. What goes wrong here the hand-over meets
+	again and records."""
+	savepoint = f"versandbote_{frappe.generate_hash(length=8)}"
+	frappe.db.savepoint(savepoint)
+	try:
+		document, rule = document_and_rule(dispatch)
+		open_for_one = (
+			rule is not None and rule.split_attachments and not (dispatch.file or dispatch.from_record)
+		)
+		if open_for_one and not end_reason(document, rule):
+			take_files(dispatch, rule, document)
+	except Ended as ended:
+		end(dispatch, ended.code, ended.detail)
+		return True
+	except Exception:
+		frappe.db.rollback(save_point=savepoint)
+	return False
+
+
 def handed_over(dispatch) -> None:
+	if without_file_left(dispatch):
+		return
 	savepoint = f"versandbote_{frappe.generate_hash(length=8)}"
 	frappe.db.savepoint(savepoint)
 	try:
@@ -1296,6 +1503,7 @@ def handed_over(dispatch) -> None:
 		else:
 			values, files = compose_from_record(dispatch)
 		message = message_for(dispatch, channel, values, files)
+		refuse_sent_before(dispatch, rule, message["attachments"])
 		sent_before = already_sent(dispatch)
 		keep_message(dispatch, message, sent_before)
 		remaining = without(message, sent_before)
@@ -1308,7 +1516,7 @@ def handed_over(dispatch) -> None:
 		return
 	except Ended as ended:
 		frappe.db.rollback(save_point=savepoint)
-		end(dispatch, ended.code)
+		end(dispatch, ended.code, ended.detail)
 		return
 	except Exception as error:
 		frappe.db.rollback(save_point=savepoint)

@@ -41,6 +41,7 @@
   "attachment_source",
   "column_break_attachment",
   "attachment_field",
+  "split_attachments",
   "print_format",
   "linked_attachments",
   "accepted_types",
@@ -288,6 +289,14 @@
    "description": "The attach field of the document that holds the stored file."
   },
   {
+   "fieldname": "split_attachments",
+   "fieldtype": "Check",
+   "label": "One Dispatch per Attachment",
+   "default": "0",
+   "depends_on": "eval:doc.attachment_source==\"All Stored Attachments\"",
+   "description": "Each file goes out in a dispatch of its own, with its own status, also a file attached after the document was submitted. A document without a file leaves a waiting dispatch that fails when no file comes in time."
+  },
+  {
    "fieldname": "print_format",
    "fieldtype": "Link",
    "label": "Print Format",
@@ -336,7 +345,7 @@
    "fieldtype": "Int",
    "label": "Wait for the Stored File (Hours)",
    "default": "4",
-   "depends_on": "eval:doc.attachment_source==\"Stored File from Field\"",
+   "depends_on": "eval:doc.attachment_source==\"Stored File from Field\" || doc.split_attachments",
    "description": "How long a sending waits for its stored file before it fails; it can then be sent again."
   },
   {
