@@ -4,5 +4,6 @@ pre-commit==4.7.0
 pypdf==7.2.0
 pytest==9.2.0
 pytest-cov==7.1.0
+requests==2.33.1
 ruff==0.17.6
 zizmor==1.33.1

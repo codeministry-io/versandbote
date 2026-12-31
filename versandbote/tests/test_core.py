@@ -133,6 +133,13 @@ class TextsTest(TestCase):
 		"doc": texts.frozen({"name": "RE-0001", "customer_name": "Muster & <Söhne>", "items": [{"qty": 1}]})
 	}
 
+	def test_a_value_in_a_path_is_one_segment_of_it(self):
+		context = {"doc": texts.frozen({"name": "RE/2026 1", "note": None}, "doc")}
+		self.assertEqual(texts.render_path("documents/{{ doc.name }}/", context), "documents/RE%2F2026%201/")
+		self.assertEqual(texts.render_path("{{ doc.note | default('', true) }}", context), "")
+		with self.assertRaises(texts.TextError):
+			texts.render_path("{{ doc.note }}", context)
+
 	def test_values_are_escaped_in_the_text_and_plain_in_the_subject(self):
 		self.assertEqual(
 			texts.render("<p>{{ doc.customer_name }}</p>", self.CONTEXT, html=True),

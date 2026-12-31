@@ -128,6 +128,16 @@ class RuleProblemsTest(TestCase):
 		self.assertEqual(rules.problems(rule | {"cc": "a@example.com"}, facts), ["copies_not_used"])
 		self.assertEqual(rules.problems(rule | {"bcc": "a@example.com"}, facts), ["copies_not_used"])
 
+	def test_what_a_request_over_http_needs(self):
+		self.assertEqual(rules.problems(HTTP_RULE, HTTP_FACTS), [])
+		self.assertEqual(
+			rules.problems(HTTP_RULE | {"http_body": "Raw File", "http_fields": []}, HTTP_FACTS), []
+		)
+		self.assertEqual(rules.problems(WEBHOOK, HTTP_FACTS), [])
+		for changes, code in HTTP_CASES:
+			with self.subTest(changes=changes):
+				self.assertEqual(rules.problems(HTTP_RULE | changes, HTTP_FACTS), [code])
+
 	def test_the_choices_of_the_rule(self):
 		self.assertEqual(rules.EVENTS, ("Submit", "Manual"))
 		self.assertEqual(
@@ -210,10 +220,58 @@ class RuleProblemsTest(TestCase):
 		codes |= set(rules.problems(RULE | {"templates": [{"language": "de"}, {"language": "de"}]}, FACTS))
 		for row in LINKED_ROWS:
 			codes.add(rules.linked_problem(row, DUNNING_FIELDS, CHILD_FIELDS, LINKED_FIELDS))
+		for changes, _code in HTTP_CASES:
+			codes |= set(rules.problems(HTTP_RULE | changes, HTTP_FACTS))
 		codes.discard(None)
 		self.assertEqual(sorted(codes), sorted(messages.RULE_PROBLEMS))
 
 
+HTTP_FACTS = rules.Facts(
+	FACTS.fieldtypes,
+	True,
+	frozenset({"http"}),
+	target_channels=frozenset({"http"}),
+	targets={"t": "http"},
+	recipientless=frozenset({"http"}),
+)
+HTTP_RULE = RULE | {
+	"channel": "http",
+	"target": "t",
+	"bcc": "",
+	"sender_account": None,
+	"email_template": None,
+	"http_body": "Multipart Form",
+	"http_path": "documents/{{ doc.name }}/",
+	"http_file_field": "document",
+	"http_fields": [
+		{"field_name": "title", "value": "{{ doc.name }}"},
+		{"field_name": "tag", "value": "1"},
+		{"field_name": "tag", "value": "2"},
+	],
+}
+WEBHOOK = HTTP_RULE | {
+	"http_body": "JSON Without a File",
+	"http_file_field": None,
+	"http_fields": [{"field_name": "name", "value": "{{ doc.name }}"}],
+	"attachment_source": rules.NO_ATTACHMENT,
+}
+NO_FILE = {"attachment_source": rules.NO_ATTACHMENT}
+HTTP_CASES = (
+	({"http_body": "Something"}, "http_body_invalid"),
+	({"http_path": "documents/{{ doc.name"}, "http_path_invalid"),
+	({"http_file_field": ""}, "http_file_field_invalid"),
+	({"http_file_field": 'a"b'}, "http_file_field_invalid"),
+	({"http_fields": [{"field_name": "a b", "value": "x"}]}, "http_field_invalid"),
+	({"http_fields": [{"field_name": "a", "value": "{{ x"}]}, "http_field_invalid"),
+	({"http_body": "Raw File"}, "http_fields_not_used"),
+	(NO_FILE, "http_file_missing"),
+	({"attachment_source": rules.ALL_FILES}, "http_one_file"),
+	({"linked_attachments": [{"enabled": 1}]}, "http_one_file"),
+	(WEBHOOK | {"attachment_source": rules.PRINT_FORMAT}, "http_no_file"),
+	(WEBHOOK | {"linked_attachments": [{"enabled": 1}]}, "http_no_file"),
+	(WEBHOOK | {"http_fields": []}, "http_fields_missing"),
+	(WEBHOOK | {"http_fields": [{"field_name": "a", "value": "1"}] * 2}, "http_field_twice"),
+)
 DUNNING_FIELDS = {"overdue_payments": ("Table", "Overdue Payment"), "customer": ("Link", "Customer")}
 CHILD_FIELDS = {
 	"Overdue Payment": {"sales_invoice": ("Link", "Sales Invoice"), "description": ("Small Text", None)}

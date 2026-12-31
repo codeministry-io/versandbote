@@ -120,8 +120,11 @@ class HooksTest(TestCase):
 		self.assertEqual(hooks.forderungsbote_dispatch_channels, ["email"])
 		self.assertEqual(hooks.forderungsbote_dispatch_rules, "versandbote.api.dunning_rules")
 
-	def test_the_app_offers_its_e_mail_channel_through_the_hook_other_apps_use(self):
-		self.assertEqual(hooks.versandbote_channels, ["versandbote.channels.email.CHANNEL"])
+	def test_the_app_offers_its_channels_through_the_hook_other_apps_use(self):
+		self.assertEqual(
+			hooks.versandbote_channels,
+			["versandbote.channels.email.CHANNEL", "versandbote.channels.http.CHANNEL"],
+		)
 
 	def test_the_e_mail_dialog_is_changed_only_through_the_public_hook_of_whitelisted_methods(self):
 		self.assertEqual(
@@ -147,6 +150,7 @@ class HooksTest(TestCase):
 				"dispatch_attempt",
 				"dispatch_recipient",
 				"dispatch_rule",
+				"dispatch_rule_field",
 				"dispatch_rule_linked_attachment",
 				"dispatch_rule_template",
 				"dispatch_target",

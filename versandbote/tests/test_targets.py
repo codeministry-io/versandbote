@@ -71,6 +71,43 @@ class AuthenticationTest(TestCase):
 			with self.subTest(values=values):
 				self.assertIsNone(target_problem(values, secret))
 
+	def test_a_target_of_the_http_channel_needs_https_unless_it_allows_http_to_an_internal_host(self):
+		inside = {"channel": "http", "base_url": "http://archive:8000/api", "allow_http": 1}
+		for url in (
+			"http://archive:8000",
+			"http://archive.office.svc.cluster.local",
+			"http://localhost:8000",
+			"http://10.0.0.5",
+			"http://[fd00::1]:8000",
+			"http://archive.internal",
+		):
+			with self.subTest(url=url):
+				self.assertIsNone(target_problem(inside | {"base_url": url}, False))
+				self.assertEqual(
+					target_problem({"channel": "http", "base_url": url}, False), "http_not_allowed"
+				)
+		for url in (
+			"http://archive.example.com",
+			"http://8.8.8.8",
+			"http://169.254.169.254",
+			"http://internal.example.com",
+		):
+			with self.subTest(url=url):
+				self.assertEqual(target_problem(inside | {"base_url": url}, False), "http_not_internal")
+		self.assertIsNone(target_problem(BASE | {"channel": "http"}, False))
+		self.assertIsNone(
+			target_problem({"channel": "letter_post", "base_url": "http://post.example.com"}, False)
+		)
+		token = {
+			"channel": "http",
+			"base_url": "https://archive.example.com",
+			"authentication": "OAuth2 Client Credentials",
+			"client_id": "versandbote",
+			"token_url": "http://login.example.com/token",
+		}
+		self.assertEqual(target_problem(token, True), "http_not_allowed")
+		self.assertEqual(target_problem({"channel": "http"}, False), "base_url_missing")
+
 	def test_each_problem_has_its_code_and_message(self):
 		cases = (
 			({"base_url": "ftp://archive.example.com"}, False, "base_url_scheme"),
@@ -118,6 +155,9 @@ class AuthenticationTest(TestCase):
 			"base_url_user_info",
 			"base_url_query",
 			"base_url_fragment",
+			"base_url_missing",
+			"http_not_allowed",
+			"http_not_internal",
 		}
 		self.assertEqual(set(messages.TARGET_PROBLEMS), codes)
 

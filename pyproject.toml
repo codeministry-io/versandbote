@@ -67,6 +67,8 @@ testpaths = [
     "versandbote/tests/test_site_test_files.py",
     "versandbote/tests/test_core.py",
     "versandbote/tests/test_contract.py",
+    "versandbote/tests/test_filetypes.py",
+    "versandbote/tests/test_http.py",
     "versandbote/tests/test_rules.py",
     "versandbote/tests/test_interfaces.py",
     "versandbote/tests/test_scripts.py",
