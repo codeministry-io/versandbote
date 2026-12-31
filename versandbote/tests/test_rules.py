@@ -128,6 +128,21 @@ class RuleProblemsTest(TestCase):
 		self.assertEqual(rules.problems(rule | {"cc": "a@example.com"}, facts), ["copies_not_used"])
 		self.assertEqual(rules.problems(rule | {"bcc": "a@example.com"}, facts), ["copies_not_used"])
 
+	def test_a_mail_to_a_secret_address_needs_an_account_and_a_template(self):
+		facts = rules.Facts(
+			FACTS.fieldtypes,
+			True,
+			frozenset({"secret_email"}),
+			target_channels=frozenset({"secret_email"}),
+			targets={"t": "secret_email"},
+			recipientless=frozenset({"secret_email"}),
+			template=FACTS.template,
+		)
+		rule = RULE | {"channel": "secret_email", "target": "t", "bcc": ""}
+		self.assertEqual(rules.problems(rule, facts), [])
+		self.assertEqual(rules.problems(rule | {"sender_account": None}, facts), ["sender_account_missing"])
+		self.assertEqual(rules.problems(rule | {"email_template": None}, facts), ["email_template_missing"])
+
 	def test_what_a_request_over_http_needs(self):
 		self.assertEqual(rules.problems(HTTP_RULE, HTTP_FACTS), [])
 		self.assertEqual(

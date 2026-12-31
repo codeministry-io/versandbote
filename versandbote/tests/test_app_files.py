@@ -123,7 +123,11 @@ class HooksTest(TestCase):
 	def test_the_app_offers_its_channels_through_the_hook_other_apps_use(self):
 		self.assertEqual(
 			hooks.versandbote_channels,
-			["versandbote.channels.email.CHANNEL", "versandbote.channels.http.CHANNEL"],
+			[
+				"versandbote.channels.email.CHANNEL",
+				"versandbote.channels.http.CHANNEL",
+				"versandbote.channels.secret_email.CHANNEL",
+			],
 		)
 
 	def test_the_e_mail_dialog_is_changed_only_through_the_public_hook_of_whitelisted_methods(self):
@@ -221,6 +225,9 @@ class HooksTest(TestCase):
 		fields = {field["fieldname"]: field for field in target["fields"]}
 		self.assertEqual(fields["secret"]["fieldtype"], "Password")
 		self.assertFalse(fields["secret"].get("in_list_view") or fields["secret"].get("in_standard_filter"))
+		address = fields["secret_address"]
+		self.assertEqual(address["fieldtype"], "Password")
+		self.assertFalse(address.get("in_list_view") or address.get("in_standard_filter"))
 		self.assertEqual(
 			fields["authentication"]["options"].split("\n"),
 			["No Authentication", "Header Secret", "Basic", "OAuth2 Client Credentials"],

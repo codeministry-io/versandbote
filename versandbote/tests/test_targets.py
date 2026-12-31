@@ -108,6 +108,20 @@ class AuthenticationTest(TestCase):
 		self.assertEqual(target_problem(token, True), "http_not_allowed")
 		self.assertEqual(target_problem({"channel": "http"}, False), "base_url_missing")
 
+	def test_a_target_of_a_secret_address_holds_one_address_and_no_endpoint(self):
+		secret = {"channel": "secret_email", "secret_address": "inbox-4711@example.com"}
+		self.assertIsNone(target_problem(secret, False))
+		self.assertIsNone(target_problem(secret | {"secret_address": "*" * 22}, False))
+		for values, code in (
+			({"secret_address": ""}, "secret_address_missing"),
+			({"secret_address": "inbox"}, "secret_address_invalid"),
+			({"secret_address": "a@example.com, b@example.com"}, "secret_address_invalid"),
+			({"base_url": "https://archive.example.com"}, "base_url_not_used"),
+			({"channel": "letter_post", "base_url": "https://post.example.com"}, "secret_address_not_used"),
+		):
+			with self.subTest(code=code):
+				self.assertEqual(target_problem(secret | values, False), code)
+
 	def test_each_problem_has_its_code_and_message(self):
 		cases = (
 			({"base_url": "ftp://archive.example.com"}, False, "base_url_scheme"),
@@ -156,8 +170,12 @@ class AuthenticationTest(TestCase):
 			"base_url_query",
 			"base_url_fragment",
 			"base_url_missing",
+			"base_url_not_used",
 			"http_not_allowed",
 			"http_not_internal",
+			"secret_address_missing",
+			"secret_address_invalid",
+			"secret_address_not_used",
 		}
 		self.assertEqual(set(messages.TARGET_PROBLEMS), codes)
 

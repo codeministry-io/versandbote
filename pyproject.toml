@@ -72,6 +72,7 @@ testpaths = [
     "versandbote/tests/test_rules.py",
     "versandbote/tests/test_interfaces.py",
     "versandbote/tests/test_scripts.py",
+    "versandbote/tests/test_smtp.py",
     "versandbote/tests/test_targets.py",
 ]
 addopts = "--strict-markers"
