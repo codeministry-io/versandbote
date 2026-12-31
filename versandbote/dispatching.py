@@ -1282,7 +1282,8 @@ def checked_target(channel, target: str | None) -> str | None:
 
 def masked_values(target: str | None) -> list[str]:
 	"""What no error text may repeat: every form of the secret of the target a dispatch uses, its secret address as
-	it was entered and in lower case, and every value a channel registered while it handed the dispatch over (api.mask), such as a token its provider handed back."""
+	it was entered and in lower case, and every value a channel registered while it handed the dispatch over
+	(api.mask), such as a token its provider handed back."""
 	found = list(getattr(frappe.local, "versandbote_masked", None) or ())
 	if target and frappe.db.exists("Dispatch Target", target):
 		from frappe.utils.password import get_decrypted_password

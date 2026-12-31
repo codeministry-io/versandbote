@@ -90,15 +90,8 @@ def _send_each_attachment(document, rule):
 		dispatching.start(dispatch)
 	if made:
 		return made[0]
-	return frappe.get_doc(
-		DISPATCH,
-		{
-			"rule": rule.name,
-			"document_type": document.doctype,
-			"document_name": document.name,
-			"origin": dispatching.RULE_ORIGIN,
-		},
-	)
+	files = dispatching.attached_files(document)
+	return frappe.get_doc(DISPATCH, dispatching.existing(rule.name, document, files[0] if files else None))
 
 
 def _send_through_channel(
@@ -197,7 +190,7 @@ def send_again(dispatch: str, reason: str, *, ignore_permissions: bool = False):
 		target=first.target,
 		rule=first.rule,
 		file=first.file,
-		from_record=int(first.origin != dispatching.RULE_ORIGIN or bool(first.from_record)),
+		from_record=int(first.origin not in OF_A_RULE or bool(first.from_record)),
 		previous=first.name,
 		reason=reason.strip(),
 		email_template=first.email_template,
@@ -214,6 +207,10 @@ def send_again(dispatch: str, reason: str, *, ignore_permissions: bool = False):
 	dispatching.write(again)
 	dispatching.start(again)
 	return again
+
+
+# The origins of a dispatch that has a rule to compose it from; what is marked as sent elsewhere has no texts itself.
+OF_A_RULE = (dispatching.RULE_ORIGIN, dispatching.ELSEWHERE_ORIGIN)
 
 
 def mark_as_sent(
