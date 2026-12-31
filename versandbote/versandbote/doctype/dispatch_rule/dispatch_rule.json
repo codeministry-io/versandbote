@@ -182,7 +182,7 @@
    "fieldname": "email_section",
    "fieldtype": "Section Break",
    "label": "E-Mail",
-   "depends_on": "eval:doc.channel==\"email\""
+   "depends_on": "eval:[\"email\", \"secret_email\"].includes(doc.channel)"
   },
   {
    "fieldname": "sender_account",

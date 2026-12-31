@@ -10,6 +10,8 @@ from base64 import b64encode
 from ipaddress import ip_address
 from urllib.parse import quote, quote_plus, urlsplit
 
+from versandbote.core.addresses import invalid_emails, split
+
 SCHEMES = frozenset({"http", "https"})
 # Python's parser drops spaces, tabs and line breaks silently, and a backslash reads as a slash to some clients and not
 # to others; an address with one of them is refused before it is parsed.
@@ -43,6 +45,8 @@ def base_url_problem(url: str) -> str | None:
 
 # The channel of this app that makes a request to the base URL of a target (channels/http.py).
 HTTP = "http"
+# The channel of this app that sends a mail to the encrypted address of a target (channels/secret_email.py).
+HIDDEN_EMAIL = "secret_email"
 # The endings of a host name that no public name server answers for.
 INTERNAL_ENDINGS = (".internal", ".local", ".localdomain", ".localhost", ".lan", ".home.arpa", ".svc")
 
@@ -80,6 +84,10 @@ MASK = "****"
 def target_problem(values: dict, has_secret: bool) -> str | None:
 	"""Why a target cannot be saved, or None: its base URL first, then what its kind of authentication needs. A
 	missing base URL without a channel is left to the desk, which refuses an empty required field itself."""
+	if values.get("channel") == HIDDEN_EMAIL:
+		return _address_problem(values, has_secret)
+	if values.get("secret_address"):
+		return "secret_address_not_used"
 	base_url = values.get("base_url") or ""
 	if values.get("channel") and not base_url:
 		return "base_url_missing"
@@ -87,6 +95,19 @@ def target_problem(values: dict, has_secret: bool) -> str | None:
 	if problem:
 		return problem
 	return _unencrypted(values) or _authentication_problem(values, has_secret)
+
+
+def _address_problem(values: dict, has_secret: bool) -> str | None:
+	"""A target of a secret address holds that one address and nothing of an endpoint. An address kept before comes
+	back from the desk as asterisks and was checked when it was entered."""
+	address = values.get("secret_address") or ""
+	if values.get("base_url"):
+		return "base_url_not_used"
+	if not address:
+		return "secret_address_missing"
+	if address.strip("*") and (len(split(address)) != 1 or invalid_emails(split(address))):
+		return "secret_address_invalid"
+	return _authentication_problem(values, has_secret)
 
 
 def _unencrypted(values: dict) -> str | None:

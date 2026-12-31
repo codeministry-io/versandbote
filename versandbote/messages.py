@@ -56,6 +56,10 @@ TARGET_PROBLEMS = {
 	"base_url_missing": "This channel needs the base URL of the service.",
 	"http_not_allowed": "The address must begin with https://; an internal host may use http:// when the target allows it.",
 	"http_not_internal": "Only an internal host may be reached with http://.",
+	"base_url_not_used": "A target of a secret address has no base URL; leave it empty.",
+	"secret_address_missing": "Enter the secret address of the target.",
+	"secret_address_invalid": "The secret address must be exactly one e-mail address.",
+	"secret_address_not_used": "This channel sends to no secret address; leave it empty.",
 	"secret_missing": "This kind of authentication needs a secret.",
 	"secret_not_used": "A target without authentication keeps no secret; empty the secret or choose a kind of authentication.",
 }
@@ -127,6 +131,19 @@ HTTP_PROBLEMS = {
 	"http_file_changed": "The file changed while it was being sent; nothing was handed over.",
 }
 
+# How a mail to a secret address ended, or why it was not sent; {0} is the reply code of the mail server.
+MAIL_PROBLEMS = {
+	"mail_not_encrypted": "The e-mail account sends without encryption, which would expose the secret address; choose SSL or TLS for its outgoing mail.",
+	"mail_no_connection": "No secure connection to the mail server could be made; nothing was sent.",
+	"mail_login_refused": "The mail server refused the login of the e-mail account; nothing was sent.",
+	"mail_refused": "The mail server refused the mail with the code {0}; nothing was sent.",
+	"mail_broke_off": "The connection to the mail server ended before the mail was handed over; nothing was sent.",
+	"mail_no_answer": "The connection to the mail server ended while the mail was handed over, so whether it went out is unknown.",
+	"mail_file_changed": "The file changed while it was being sent; nothing was sent.",
+	"mail_muted": "This site sends no e-mails at the moment: they are muted, or its e-mail queue is suspended.",
+	"mail_account_unsuitable": "An account of Frappe Mail cannot send to a secret address; choose an account with a mail server.",
+}
+
 TEXT_PROBLEMS = {
 	"text_undefined": "The template names a value the document does not have: {0}",
 	"text_syntax": "The template is no valid template: {0}",
@@ -166,6 +183,7 @@ PRESET_LOADED = "The preset is loaded."
 # The labels of the channels this app brings.
 EMAIL_LABEL = "E-Mail"
 HTTP_LABEL = "HTTP Request"
+HIDDEN_EMAIL_LABEL = "E-Mail to a Secret Address"
 
 DISPATCH_WRITTEN_BY_APP = "Only Versandbote writes a dispatch."
 DISPATCH_NOT_DELETED = "A dispatch is a record and is never deleted."
@@ -200,6 +218,7 @@ TEXTS = (
 	RULES_OVERLAP,
 	*SEND_PROBLEMS.values(),
 	*HTTP_PROBLEMS.values(),
+	*MAIL_PROBLEMS.values(),
 	*TEXT_PROBLEMS.values(),
 	*CHANNEL_PROBLEMS.values(),
 	DISPATCH_WRITTEN_BY_APP,
@@ -214,6 +233,7 @@ TEXTS = (
 	UNINSTALL_REFUSED,
 	EMAIL_LABEL,
 	HTTP_LABEL,
+	HIDDEN_EMAIL_LABEL,
 	*PRESET_NOTES.values(),
 	PRESET_UNKNOWN,
 	PRESET_LOADED,

@@ -455,3 +455,20 @@ Allow HTTP to an Internal Host,HTTP zu einem internen Host erlauben,Dispatch Tar
 "Without it the address must be https. Documents and credentials then travel unencrypted, so only a host inside the own network is accepted.","Ohne diese Angabe muss die Adresse https sein. Dokumente und Zugangsdaten gehen dann unverschlüsselt über die Leitung, deshalb wird nur ein Host im eigenen Netz angenommen."
 HTTP Request,HTTP-Anfrage,Dispatch
 "The path, the kind of body and the fields of the request, without the address and the credentials of the target.","Pfad, Art des Inhalts und Felder der Anfrage, ohne die Adresse und die Zugangsdaten des Ziels."
+A target of a secret address has no base URL; leave it empty.,Ein Ziel mit geheimer Adresse hat keine Basis-URL; leer lassen.
+Enter the secret address of the target.,Die geheime Adresse des Ziels eintragen.
+The secret address must be exactly one e-mail address.,Die geheime Adresse muss genau eine E-Mail-Adresse sein.
+This channel sends to no secret address; leave it empty.,Dieser Kanal sendet an keine geheime Adresse; leer lassen.
+"The e-mail account sends without encryption, which would expose the secret address; choose SSL or TLS for its outgoing mail.","Das E-Mail-Konto sendet unverschlüsselt, was die geheime Adresse offenlegen würde; für den Postausgang SSL oder TLS wählen."
+No secure connection to the mail server could be made; nothing was sent.,Zum Mailserver kam keine sichere Verbindung zustande; es wurde nichts gesendet.
+The mail server refused the login of the e-mail account; nothing was sent.,Der Mailserver hat die Anmeldung des E-Mail-Kontos abgelehnt; es wurde nichts gesendet.
+The mail server refused the mail with the code {0}; nothing was sent.,Der Mailserver hat die Nachricht mit dem Code {0} abgelehnt; es wurde nichts gesendet.
+The connection to the mail server ended before the mail was handed over; nothing was sent.,Die Verbindung zum Mailserver endete vor der Übergabe der Nachricht; es wurde nichts gesendet.
+"The connection to the mail server ended while the mail was handed over, so whether it went out is unknown.","Die Verbindung zum Mailserver endete während der Übergabe der Nachricht, deshalb ist unbekannt, ob sie versendet wurde."
+The file changed while it was being sent; nothing was sent.,Die Datei hat sich während des Versands geändert; es wurde nichts gesendet.
+"This site sends no e-mails at the moment: they are muted, or its e-mail queue is suspended.","Diese Instanz sendet zurzeit keine E-Mails: Sie sind stummgeschaltet, oder die E-Mail-Warteschlange ist angehalten."
+An account of Frappe Mail cannot send to a secret address; choose an account with a mail server.,Ein Konto von Frappe Mail kann nicht an eine geheime Adresse senden; ein Konto mit Mailserver wählen.
+E-Mail to a Secret Address,E-Mail an eine geheime Adresse
+Secret Address,Geheime Adresse
+Secret Address,Geheime Adresse,Dispatch Target
+"The one e-mail address the mail goes to. It is stored encrypted; rules, dispatches and messages show only the title of this target.","Die eine E-Mail-Adresse, an die die Nachricht geht. Sie wird verschlüsselt gespeichert; Regeln, Versände und Meldungen zeigen nur den Titel dieses Ziels."

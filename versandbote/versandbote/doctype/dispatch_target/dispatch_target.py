@@ -1,4 +1,5 @@
-"""Versandziel: an endpoint a channel sends to, with the way the channel authenticates there and its secret. It holds for the whole
+"""Versandziel: an endpoint a channel sends to, with the way the channel authenticates there and its secret, or the one
+secret address a mail goes to, which is kept like a secret. It holds for the whole
 site, without a company. It is named by hash, so that a new title keeps the name a rule or a dispatch links, and it is
 taken out of use by Disabled: a document that links it cannot be deleted. The secret is a Password field, which Frappe
 keeps encrypted outside the table and replaces by asterisks in the history; the server reads it back

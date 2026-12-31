@@ -13,7 +13,7 @@ from versandbote.core import smtp
 from versandbote.core.http import NotHandedOver
 
 SENDER = "billing@example.com"
-SECRET = "inbox-4711@example.com"
+ADDRESS = "inbox-4711@example.com"
 
 
 class Server(StreamRequestHandler):
@@ -26,7 +26,8 @@ class Server(StreamRequestHandler):
 			command = line.split(" ")[0].split(":")[0].upper()
 			server.commands.append(line)
 			reply = server.replies.get(
-				command, {"DATA": "354 go on", "EHLO": "250 example"}.get(command, "250 ok")
+				command,
+				{"DATA": "354 go on", "EHLO": "250 example", "QUIT": "221 bye"}.get(command, "250 ok"),
 			)
 			if reply is None:
 				return
@@ -59,19 +60,22 @@ class DeliverTest(TestCase):
 		self.server.replies = replies
 		self.server.commands.clear()
 		self.server.mails.clear()
-		with smtplib.SMTP(*self.server.server_address, local_hostname="example.com", timeout=5) as session:
-			return smtp.deliver(session, SENDER, SECRET, b"Subject: x\r\n\r\ntext\r\n")
+		session = smtplib.SMTP(*self.server.server_address, local_hostname="example.com", timeout=5)
+		try:
+			return smtp.deliver(session, SENDER, ADDRESS, b"Subject: x\r\n\r\ntext\r\n")
+		finally:
+			smtp.close(session)
 
 	def test_a_mail_the_server_took_is_sent(self):
 		answer = self.deliver()
 		self.assertEqual((answer.status, answer.code, answer.reply), ("Sent", None, 250))
 		self.assertEqual(self.server.mails, [b"Subject: x\r\n\r\ntext\r\n.\r\n"])
-		self.assertIn(f"rcpt TO:<{SECRET}>", self.server.commands)
+		self.assertIn(f"rcpt to:<{ADDRESS}>", self.server.commands)
 
 	def test_a_refusal_at_any_point_sent_nothing(self):
 		for replies, reply in (
 			({"MAIL": "550 no"}, 550),
-			({"RCPT": f"550 5.1.1 {SECRET} unknown"}, 550),
+			({"RCPT": f"550 5.1.1 {ADDRESS} unknown"}, 550),
 			({"DATA": "451 later"}, 451),
 			({"END": "552 too large"}, 552),
 		):
@@ -110,9 +114,11 @@ class ConnectTest(TestCase):
 
 	def test_no_connection_and_no_login_hand_nothing_over_and_close_what_was_opened(self):
 		settings = {"server": "smtp.example.com", "port": 587, "use_tls": 1}
-		with mock.patch.object(smtp.smtplib, "SMTP", side_effect=OSError("refused")):
-			with self.assertRaises(NotHandedOver) as raised:
-				smtp.connect(settings, mock.Mock())
+		with (
+			mock.patch.object(smtp.smtplib, "SMTP", side_effect=OSError("refused")),
+			self.assertRaises(NotHandedOver) as raised,
+		):
+			smtp.connect(settings, mock.Mock())
 		self.assertEqual(raised.exception.code, "mail_no_connection")
 		for error, code in (
 			(smtplib.SMTPAuthenticationError(535, b"no"), "mail_login_refused"),
@@ -129,7 +135,7 @@ class ComposeTest(TestCase):
 	def test_a_mail_with_both_texts_and_its_files(self):
 		content = smtp.compose(
 			sender=("Muster Buchhaltung", SENDER),
-			recipient=SECRET,
+			recipient=ADDRESS,
 			subject="Beleg für März",
 			text="Grüße",
 			html="<p>Grüße</p>",
@@ -144,7 +150,7 @@ class ComposeTest(TestCase):
 			(mail["From"], mail["To"], mail["Subject"], mail["Message-ID"], mail["Date"]),
 			(
 				f"Muster Buchhaltung <{SENDER}>",
-				SECRET,
+				ADDRESS,
 				"Beleg für März",
 				"<key@example.com>",
 				"Mon, 02 Mar 2026 10:00:00 +0100",

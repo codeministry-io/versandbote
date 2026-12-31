@@ -26,6 +26,9 @@ ATTACHMENT_SOURCES = (STORED_FILE, ALL_FILES, PRINT_FORMAT, NO_ATTACHMENT)
 
 EMAIL = "email"
 HTTP = "http"
+HIDDEN_EMAIL = "secret_email"
+# The channels that send a mail from an e-mail account with the subject and the text of a template.
+MAIL_CHANNELS = frozenset({EMAIL, HIDDEN_EMAIL})
 # The fields of a document that hold addresses, and those that hold a stored file.
 ADDRESS_FIELDTYPES = frozenset({"Data", "Small Text", "Read Only"})
 FILE_FIELDTYPES = frozenset({"Attach", "Attach Image"})
@@ -74,7 +77,7 @@ def problems(rule: Mapping, facts: Facts) -> list[str]:
 		found.append("channel_unknown")
 	found += target_problems(channel, rule.get("target"), facts)
 	found += _recipient_problems(rule, facts)
-	if channel == EMAIL:
+	if channel in MAIL_CHANNELS:
 		if not rule.get("sender_account"):
 			found.append("sender_account_missing")
 		if not rule.get("email_template"):
