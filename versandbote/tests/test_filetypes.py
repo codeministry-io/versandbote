@@ -28,6 +28,19 @@ class FileTypeTest(TestCase):
 			with self.subTest(content=content):
 				self.assertIsNone(filetypes.kind_of(content))
 
+	def test_the_accepted_types_as_a_person_writes_them(self):
+		self.assertEqual(filetypes.accepted(" pdf, tiff\nPDF;"), ("PDF", "TIFF"))
+		self.assertEqual(filetypes.accepted(None), ())
+		self.assertEqual(filetypes.unknown("pdf, docx, exe"), ("DOCX", "EXE"))
+
+	def test_what_does_not_fit_has_its_code(self):
+		pdf, photo = SAMPLES["PDF"], SAMPLES["JPEG"]
+		self.assertIsNone(filetypes.problem(photo, (), 0))
+		self.assertIsNone(filetypes.problem(pdf, ("PDF", "TIFF"), len(pdf)))
+		self.assertEqual(filetypes.problem(photo, ("PDF", "TIFF"), 0), "file_type_not_accepted")
+		self.assertEqual(filetypes.problem(b"text", ("PDF",), 0), "file_type_not_accepted")
+		self.assertEqual(filetypes.problem(pdf, ("PDF",), len(pdf) - 1), "file_too_large")
+
 	def test_the_media_type_a_service_is_told(self):
 		self.assertEqual(filetypes.media_type(SAMPLES["PDF"]), "application/pdf")
 		self.assertEqual(filetypes.media_type(SAMPLES["JPEG"]), "image/jpeg")

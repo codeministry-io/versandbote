@@ -81,6 +81,14 @@ class RuleProblemsTest(TestCase):
 			with self.subTest(code=code):
 				self.assertEqual(rules.problems(RULE | changes, facts), [code])
 
+	def test_the_accepted_files_of_a_rule(self):
+		self.assertEqual(
+			rules.problems(RULE | {"accepted_types": "PDF, tiff", "largest_file": 10}, FACTS), []
+		)
+		for changes, code in FILE_CASES:
+			with self.subTest(code=code):
+				self.assertEqual(rules.problems(RULE | changes, FACTS), [code])
+
 	def test_a_channel_that_sends_to_a_target_needs_one_of_its_own(self):
 		facts = rules.Facts(
 			FACTS.fieldtypes,
@@ -236,6 +244,8 @@ class RuleProblemsTest(TestCase):
 		codes |= set(rules.problems(RULE | {"templates": [{"language": "de"}, {"language": "de"}]}, FACTS))
 		for row in LINKED_ROWS:
 			codes.add(rules.linked_problem(row, DUNNING_FIELDS, CHILD_FIELDS, LINKED_FIELDS))
+		for changes, _code in FILE_CASES:
+			codes |= set(rules.problems(RULE | changes, FACTS))
 		for changes, _code in HTTP_CASES:
 			codes |= set(rules.problems(HTTP_RULE | changes, HTTP_FACTS))
 		codes.discard(None)
@@ -271,6 +281,10 @@ WEBHOOK = HTTP_RULE | {
 	"http_fields": [{"field_name": "name", "value": "{{ doc.name }}"}],
 	"attachment_source": rules.NO_ATTACHMENT,
 }
+FILE_CASES = (
+	({"accepted_types": "PDF, DOCX"}, "accepted_type_unknown"),
+	({"largest_file": -1}, "largest_file_invalid"),
+)
 NO_FILE = {"attachment_source": rules.NO_ATTACHMENT}
 HTTP_CASES = (
 	({"http_body": "Something"}, "http_body_invalid"),
