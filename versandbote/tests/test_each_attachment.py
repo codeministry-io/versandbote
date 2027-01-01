@@ -3,6 +3,8 @@ dispatch of its own, attached before the submit or after it, a retry touches onl
 a file is seen, and the same file at two documents goes to a target once. The channel of the tests stands for a service
 (tests/channels.py)."""
 
+from unittest import mock
+
 import frappe
 
 from versandbote import api, desk, dispatching
@@ -61,6 +63,25 @@ class EachAttachmentTest(OnceTestCase):
 		)
 		self.assertEqual([len(row.attachments) for row in found], [1, 1])
 		self.assertEqual(self.sent_digests(), [fingerprint.digest(FIRST), fingerprint.digest(SECOND)])
+
+	def test_an_upload_outlives_a_database_that_lacks_the_columns_of_the_rules(self):
+		split_rule()
+		document = invoice()
+		get_all = frappe.get_all
+
+		def without_the_column(doctype, *arguments, **values):
+			"""What the database answers between the new code and the migration."""
+			filters = values.get("filters")
+			if isinstance(filters, dict) and "split_attachments" in filters:
+				return frappe.db.sql("select no_such_column from `tabDispatch Rule`")
+			return get_all(doctype, *arguments, **values)
+
+		with mock.patch.object(dispatching.frappe, "get_all", side_effect=without_the_column):
+			file = attach(document, FIRST)
+		self.assertTrue(frappe.db.exists("File", file.name))
+		self.assertEqual([row.file for row in self.dispatches(document)], [None])
+		later = attach(document, SECOND, "second.pdf")
+		self.assertIn(later.name, [row.file for row in self.dispatches(document)])
 
 	def test_a_submit_without_a_file_waits_visibly_and_takes_the_file_that_comes(self):
 		sending = split_rule(wait_hours=1)
