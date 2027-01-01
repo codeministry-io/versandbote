@@ -1,4 +1,4 @@
-<!-- translated from CHANGELOG.md sha256 17f0a6ee114ae478afa35bff63a1c27592943d02059bbf5df70a2118d2b9a1e5 -->
+<!-- translated from CHANGELOG.md sha256 cdd617cb8b11a670498c939b9132bf0bf28f2fdadd3eee1f8e83c9c4cf57bf91 -->
 # Änderungen
 
 [English](CHANGELOG.md)
@@ -20,6 +20,12 @@ Alle nennenswerten Änderungen an Versandbote stehen in dieser Datei. Das Format
 
 - Eine gespeicherte Textdatei, etwa ein Kontoauszug, wird Byte für Byte gehasht und übergeben; zuvor ging eine Byte-Reihenfolge-Markierung verloren.
 - Ein Versandziel mit einer `http`-Adresse muss beim nächsten Speichern HTTP zu einem internen Host erlauben.
+- Ein Versandziel verlangt sein Geheimnis erneut, wenn sich Schema, Host oder Port seiner Basis-URL oder Token-URL ändert, damit ein gespeichertes Geheimnis nicht anderswohin geleitet wird.
+- Solange die E-Mails einer Site stummgeschaltet sind oder ihre E-Mail-Warteschlange angehalten ist, übergibt auch der HTTP-Kanal nichts; setzen Sie `mute_emails` auf einer wiederhergestellten Kopie einer Live-Site ([Versand](docs/de/sending.md#der-http-kanal)).
+
+### Behoben
+
+- Das Anhängen einer Datei scheitert nicht mehr zwischen der Installation einer neuen Version und ihrer Migration.
 
 ## [0.1.1] - 2026-12-30
 

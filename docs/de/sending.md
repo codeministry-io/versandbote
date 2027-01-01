@@ -1,4 +1,4 @@
-<!-- translated from docs/en/sending.md sha256 4568875b55b4a224133e39e1064e070bba7018b9dfdb460e589c64f5a59623e3 -->
+<!-- translated from docs/en/sending.md sha256 cec69a5e4292c501d3e546e0e852d1a96005fbf11b584e10b479bb5f7f5ea473 -->
 # Versand
 
 [English](../en/sending.md)
@@ -138,6 +138,8 @@ Mit Alle gespeicherten Anhänge trägt ein Versand die Dateien, die bei der Übe
 
 Der Versand wird vor Beginn der Anfrage als Unbekannt festgehalten, sodass ein Worker, der mittendrin anhält, ihn so hinterlässt. Weder ein unbekannter noch ein fehlgeschlagener Versand dieses Kanals wird von selbst wiederholt; eine Person entscheidet mit Erneut senden (Fehlgeschlagen) oder Auf Anfrage erneut senden (Unbekannt).
 
+Solange die E-Mails der Site stummgeschaltet sind (`mute_emails` in ihrer Konfiguration) oder ihre E-Mail-Warteschlange angehalten ist, stellt auch dieser Kanal keine Anfrage, so wie der Kanal an eine geheime Adresse keine E-Mail sendet: Der Versand schlägt mit diesem Grund fehl, und Erneut senden übergibt ihn, sobald die Site wieder sendet. **Eine wiederhergestellte Kopie einer Live-Site** hat dieselben Ziele, Geheimnisse und wartenden Versände und würde Dokumente an die echten Dienste übergeben: Setzen Sie dort `mute_emails`, bevor ihr Scheduler und ihre Worker starten. Wer nur die E-Mails einer Live-Site stummschaltet, hält auch ihren Versand über HTTP an.
+
 ## E-Mail an eine geheime Adresse
 
 Manche Dienste nehmen Dokumente per E-Mail von jedem, der eine Adresse kennt. **E-Mail an eine geheime Adresse** sendet die E-Mail einer Regel an die Adresse, die ihr Versandziel verschlüsselt aufbewahrt. Die Adresse steht in keiner Regel, keinem Versand, keiner Meldung und keinem Fehler; sie zeigen den Titel des Ziels.
@@ -192,7 +194,7 @@ Im Formular eines gebuchten Dokuments mit Regeln listet das Menü **Nach Regel s
 
 ## Versandziele
 
-Ein Kanal, der Dokumente an einen Dienst übergibt, etwa der HTTP-Kanal, sendet an ein **Versandziel** (Dispatch Target): seine Basis-URL, die Art der Authentifizierung (keine, ein Geheimnis im Header, Basic-Authentifizierung oder OAuth2 Client Credentials) mit ihren Feldern und das Geheimnis, das verschlüsselt gespeichert und in keiner Liste gezeigt wird. Eine Regel eines solchen Kanals nennt ihr Ziel im Feld Versandziel. Der Versandbote Manager pflegt die Ziele und deaktiviert eines, das nicht mehr genutzt wird; niemand löscht eines. Ein Ziel des Kanals E-Mail an eine geheime Adresse hält statt einer Basis-URL diese Adresse. Wie ein Kanal einer anderen App eines nutzt, beschreiben die [Schnittstellen](interfaces.md#versandziele).
+Ein Kanal, der Dokumente an einen Dienst übergibt, etwa der HTTP-Kanal, sendet an ein **Versandziel** (Dispatch Target): seine Basis-URL, die Art der Authentifizierung (keine, ein Geheimnis im Header, Basic-Authentifizierung oder OAuth2 Client Credentials) mit ihren Feldern und das Geheimnis, das verschlüsselt gespeichert und in keiner Liste gezeigt wird. Ändert sich Schema, Host oder Port einer Adresse, muss das Geheimnis erneut eingegeben werden. Eine Regel eines solchen Kanals nennt ihr Ziel im Feld Versandziel. Der Versandbote Manager pflegt die Ziele und deaktiviert eines, das nicht mehr genutzt wird; niemand löscht eines. Ein Ziel des Kanals E-Mail an eine geheime Adresse hält statt einer Basis-URL diese Adresse. Wie ein Kanal einer anderen App eines nutzt, beschreiben die [Schnittstellen](interfaces.md#versandziele).
 
 ## Was ein Versand belegt
 

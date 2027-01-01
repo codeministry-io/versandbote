@@ -19,6 +19,12 @@ All notable changes to Versandbote are recorded in this file. The format follows
 
 - A stored text file, such as a bank statement, is hashed and handed over byte for byte; before, a byte order mark was dropped.
 - A Dispatch Target with an `http` address must allow HTTP to an internal host when it is saved again.
+- A Dispatch Target asks for its secret again when the scheme, host or port of its base URL or token URL changes, so that a stored secret is not led elsewhere.
+- While a site's e-mails are muted or its e-mail queue is suspended, the HTTP channel hands nothing over either; set `mute_emails` on a restored copy of a live site ([Sending](docs/en/sending.md#the-http-channel)).
+
+### Fixed
+
+- Attaching a file no longer fails between the installation of a new version and its migration.
 
 ## [0.1.1] - 2026-12-30
 

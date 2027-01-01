@@ -137,6 +137,8 @@ With All Stored Attachments, one dispatch carries the files attached when it is 
 
 The dispatch is marked Unknown before the request begins, so a worker that stops halfway leaves it Unknown. Neither an Unknown nor a Failed dispatch of this channel is sent again by itself; a person decides with Send Again (Failed) or Send Again on Request (Unknown).
 
+While the e-mails of the site are muted (`mute_emails` in its configuration) or its e-mail queue is suspended, this channel makes no request either, as the channel to a secret address sends no mail: the dispatch fails with that reason, and Send Again hands it over once the site sends again. **A restored copy of a live site** holds the same targets, secrets and waiting dispatches, and would hand documents to the real services: set `mute_emails` on it before its scheduler and workers start. Whoever mutes only the e-mails of a live site stops its HTTP dispatches too.
+
 ## E-Mail to a secret address
 
 Some services take documents by e-mail from whoever knows an address. **E-Mail to a Secret Address** sends the mail of a rule to the address its Dispatch Target keeps encrypted. The address appears in no rule, dispatch, message or error; they show the title of the target.
@@ -191,7 +193,7 @@ On the form of a submitted document with rules, the menu **Send by Rule** lists 
 
 ## Dispatch targets
 
-A channel that hands documents to a service, such as the HTTP channel, sends to a **Dispatch Target** (German: Versandziel): its base URL, the kind of authentication (none, a secret in a header, basic authentication, or OAuth2 client credentials) with its fields, and the secret, which is stored encrypted and shown in no list. A rule of such a channel names its target in the field Dispatch Target. The Versandbote Manager keeps the targets and disables one that is no longer used; nobody deletes one. A target of the channel E-Mail to a Secret Address holds that address instead of a base URL. How a channel of another app uses one is described in the [Interfaces](interfaces.md#dispatch-targets).
+A channel that hands documents to a service, such as the HTTP channel, sends to a **Dispatch Target** (German: Versandziel): its base URL, the kind of authentication (none, a secret in a header, basic authentication, or OAuth2 client credentials) with its fields, and the secret, which is stored encrypted and shown in no list. When the scheme, host or port of an address changes, the secret must be entered again. A rule of such a channel names its target in the field Dispatch Target. The Versandbote Manager keeps the targets and disables one that is no longer used; nobody deletes one. A target of the channel E-Mail to a Secret Address holds that address instead of a base URL. How a channel of another app uses one is described in the [Interfaces](interfaces.md#dispatch-targets).
 
 ## What a dispatch proves
 
