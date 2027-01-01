@@ -67,6 +67,7 @@ TARGET_PROBLEMS = {
 	"secret_address_missing": "Enter the secret address of the target.",
 	"secret_address_invalid": "The secret address must be exactly one e-mail address.",
 	"secret_address_not_used": "This channel sends to no secret address; leave it empty.",
+	"secret_to_enter_again": "The address now leads to another scheme, host or port; enter the secret again, so that the stored one is not sent there.",
 	"secret_missing": "This kind of authentication needs a secret.",
 	"secret_not_used": "A target without authentication keeps no secret; empty the secret or choose a kind of authentication.",
 }

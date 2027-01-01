@@ -215,6 +215,7 @@ A secret in a header needs the name of the header.,Ein Geheimnis im Header brauc
 Basic authentication needs a username.,Basic-Authentifizierung braucht einen Benutzernamen.
 "OAuth2 client credentials need the address that issues the token, with https:// or http://.","OAuth2 Client Credentials brauchen die Adresse, die das Token ausstellt, mit https:// oder http://."
 OAuth2 client credentials need a client ID.,OAuth2 Client Credentials brauchen eine Client-ID.
+"The address now leads to another scheme, host or port; enter the secret again, so that the stored one is not sent there.","Die Adresse führt jetzt zu einem anderen Schema, Host oder Port; geben Sie das Geheimnis erneut ein, damit das gespeicherte nicht dorthin geht."
 This kind of authentication needs a secret.,Diese Art der Authentifizierung braucht ein Geheimnis.
 A target without authentication keeps no secret; empty the secret or choose a kind of authentication.,Ein Ziel ohne Authentifizierung hält kein Geheimnis; leeren Sie das Geheimnis oder wählen Sie eine Art der Authentifizierung.
 No Authentication,Ohne Authentifizierung

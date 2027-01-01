@@ -13,6 +13,7 @@ from urllib.parse import quote, quote_plus, urlsplit
 from versandbote.core.addresses import invalid_emails, split
 
 SCHEMES = frozenset({"http", "https"})
+DEFAULT_PORTS = {"http": 80, "https": 443}
 # Python's parser drops spaces, tabs and line breaks silently, and a backslash reads as a slash to some clients and not
 # to others; an address with one of them is refused before it is parsed.
 UNSAFE = re.compile(r"[\s\x00-\x1f\x7f\\]")
@@ -137,6 +138,30 @@ def _authentication_problem(values: dict, has_secret: bool) -> str | None:
 		if not values.get("client_id"):
 			return "client_id_missing"
 	return None if has_secret else "secret_missing"
+
+
+def _place(url: str | None) -> tuple | None:
+	"""Where an address leads: its scheme, host and port; None without an address."""
+	if not url:
+		return None
+	try:
+		parts = urlsplit(url)
+		return parts.scheme, parts.hostname, parts.port or DEFAULT_PORTS.get(parts.scheme)
+	except ValueError:
+		return (url,)
+
+
+def _places(values: dict) -> tuple:
+	"""Where a target sends its secret: to its base URL, and to its token address once the authentication uses it."""
+	token_url = values.get("token_url") if values.get("authentication") == OAUTH2 else None
+	return _place(values.get("base_url")), _place(token_url)
+
+
+def leads_elsewhere(before: dict, values: dict) -> bool:
+	"""Whether a changed target would send its secret to another place than before, so that a secret nobody entered
+	again must not stay. An address that was empty before counts as another place, or clearing it first would be a way
+	around."""
+	return any(new and new != old for old, new in zip(_places(before), _places(values), strict=True))
 
 
 def forms_of(secret: str, username: str | None = None) -> list[str]:
