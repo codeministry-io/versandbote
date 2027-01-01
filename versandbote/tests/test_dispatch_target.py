@@ -136,14 +136,16 @@ class TargetTest(IntegrationTestCase):
 				self.assertEqual(self.stored(made.name)["secret"], HEADER_VALUE)
 
 	def test_clearing_an_address_or_the_secret_first_is_no_way_around(self):
-		made = target(channel=None).insert(ignore_permissions=True)
-		frappe.get_doc(TARGET, made.name).update({"base_url": ""}).save(ignore_permissions=True)
-		with self.assertRaises(frappe.ValidationError):
-			frappe.get_doc(TARGET, made.name).update({"base_url": "https://archive.example.net"}).save(
-				ignore_permissions=True
-			)
+		made = target(channel="http").insert(ignore_permissions=True)
+		# A target of a secret address has no base URL and may keep the secret.
 		frappe.get_doc(TARGET, made.name).update(
-			{"secret": "", "authentication": "No Authentication", "base_url": "https://archive.example.net"}
+			{"channel": "secret_email", "secret_address": "inbox-4711@example.com", "base_url": ""}
+		).save(ignore_permissions=True)
+		back = {"channel": "http", "secret_address": "", "base_url": "https://archive.example.net"}
+		with self.assertRaises(frappe.ValidationError):
+			frappe.get_doc(TARGET, made.name).update(back).save(ignore_permissions=True)
+		frappe.get_doc(TARGET, made.name).update(
+			back | {"secret": "", "authentication": "No Authentication"}
 		).save(ignore_permissions=True)
 		self.assertIsNone(self.stored(made.name)["secret"])
 		with self.assertRaises(frappe.ValidationError):
