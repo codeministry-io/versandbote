@@ -10,6 +10,7 @@ from versandbote.core.targets import (
 	AUTHENTICATIONS,
 	base_url_problem,
 	forms_of,
+	leads_elsewhere,
 	redact,
 	target_problem,
 	within,
@@ -176,8 +177,59 @@ class AuthenticationTest(TestCase):
 			"secret_address_missing",
 			"secret_address_invalid",
 			"secret_address_not_used",
+			"secret_to_enter_again",
 		}
 		self.assertEqual(set(messages.TARGET_PROBLEMS), codes)
+
+
+class LeadsElsewhereTest(TestCase):
+	"""Whether the secret a target holds would go to another place than the one it was entered for."""
+
+	OAUTH = BASE | {
+		"authentication": "OAuth2 Client Credentials",
+		"token_url": "https://login.example.com/token",
+	}
+
+	def test_another_scheme_host_or_port_is_another_place(self):
+		for url in (
+			"http://archive.example.com",
+			"https://archive.example.net",
+			"https://archive.example.com:8443",
+			"https://archive.example.com.example.net",
+		):
+			with self.subTest(url=url):
+				self.assertTrue(leads_elsewhere(BASE, {"base_url": url}))
+				self.assertTrue(leads_elsewhere({"base_url": url}, BASE))
+				self.assertTrue(leads_elsewhere(self.OAUTH, self.OAUTH | {"token_url": url}))
+
+	def test_the_same_place_with_another_path_or_spelling_is_none(self):
+		for url in (
+			"https://archive.example.com",
+			"https://archive.example.com/inbox/",
+			"https://ARCHIVE.example.com:443/other",
+		):
+			with self.subTest(url=url):
+				self.assertFalse(leads_elsewhere(BASE, {"base_url": url}))
+		self.assertFalse(
+			leads_elsewhere(self.OAUTH, self.OAUTH | {"token_url": "https://login.example.com/v2/token"})
+		)
+
+	def test_an_address_that_was_cleared_and_is_set_again_is_another_place(self):
+		for empty in ("", None):
+			with self.subTest(empty=empty):
+				self.assertFalse(leads_elsewhere(BASE, {"base_url": empty}))
+				self.assertTrue(leads_elsewhere({"base_url": empty}, BASE))
+				self.assertTrue(leads_elsewhere(self.OAUTH | {"token_url": empty}, self.OAUTH))
+
+	def test_a_token_address_counts_from_when_the_authentication_uses_it(self):
+		unused = self.OAUTH | {"authentication": "Basic"}
+		self.assertFalse(leads_elsewhere(unused, unused | {"token_url": "https://login.example.net"}))
+		self.assertTrue(leads_elsewhere(unused, self.OAUTH))
+
+	def test_an_unused_address_kept_unread_never_breaks_the_comparison(self):
+		broken = {"base_url": "https://[2001:db8::1"}
+		self.assertTrue(leads_elsewhere(broken, BASE))
+		self.assertFalse(leads_elsewhere(broken, broken))
 
 
 class RedactTest(TestCase):

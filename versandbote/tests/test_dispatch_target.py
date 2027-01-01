@@ -103,6 +103,71 @@ class TargetTest(IntegrationTestCase):
 		history = str(frappe.get_all("Version", filters={"ref_doctype": TARGET}, fields=["data"]))
 		self.assertNotIn("example-secret", history)
 
+	def stored(self, name: str) -> dict:
+		return api.target_endpoint(name)
+
+	def test_a_secret_goes_to_no_other_place_than_the_one_it_was_entered_for(self):
+		made = target().insert(ignore_permissions=True)
+		for url in (
+			"https://archive.example.net/inbox",
+			"https://archive.example.com:8443/inbox",
+			"http://archive.example.com/inbox",
+		):
+			# As the desk sends the asterisks back, and as a request over REST that names the address only.
+			for values in ({"base_url": url}, {"base_url": url, "secret": "*" * len(HEADER_VALUE)}):
+				with self.subTest(values=values), self.assertRaises(frappe.ValidationError) as raised:
+					frappe.get_doc(TARGET, made.name).update(values).save(ignore_permissions=True)
+				self.assertNotIn("example.", str(raised.exception))
+		self.assertEqual(self.stored(made.name)["base_url"], "https://archive.example.com/inbox")
+		changed = frappe.get_doc(TARGET, made.name)
+		changed.update({"base_url": "https://archive.example.net/inbox", "secret": OTHER_VALUE}).save(
+			ignore_permissions=True
+		)
+		endpoint = self.stored(made.name)
+		self.assertEqual(
+			(endpoint["base_url"], endpoint["secret"]), ("https://archive.example.net/inbox", OTHER_VALUE)
+		)
+
+	def test_a_target_saved_again_or_with_another_path_keeps_its_secret(self):
+		made = target().insert(ignore_permissions=True)
+		for values in ({}, {"title": "Example Archive 2"}, {"base_url": "https://archive.example.com/other"}):
+			with self.subTest(values=values):
+				frappe.get_doc(TARGET, made.name).update(values).save(ignore_permissions=True)
+				self.assertEqual(self.stored(made.name)["secret"], HEADER_VALUE)
+
+	def test_clearing_an_address_or_the_secret_first_is_no_way_around(self):
+		made = target(channel=None).insert(ignore_permissions=True)
+		frappe.get_doc(TARGET, made.name).update({"base_url": ""}).save(ignore_permissions=True)
+		with self.assertRaises(frappe.ValidationError):
+			frappe.get_doc(TARGET, made.name).update({"base_url": "https://archive.example.net"}).save(
+				ignore_permissions=True
+			)
+		frappe.get_doc(TARGET, made.name).update(
+			{"secret": "", "authentication": "No Authentication", "base_url": "https://archive.example.net"}
+		).save(ignore_permissions=True)
+		self.assertIsNone(self.stored(made.name)["secret"])
+		with self.assertRaises(frappe.ValidationError):
+			frappe.get_doc(TARGET, made.name).update({"authentication": "Header Secret"}).save(
+				ignore_permissions=True
+			)
+
+	def test_a_token_address_that_moves_or_comes_into_use_asks_for_the_secret(self):
+		oauth = {"authentication": "OAuth2 Client Credentials", "client_id": "versandbote"}
+		made = target(**oauth, **{"token_url": "https://login.example.com/token"}).insert(
+			ignore_permissions=True
+		)
+		basic = target(**{"token_url": "https://login.example.net/token"}).insert(ignore_permissions=True)
+		for name, values in (
+			(made.name, {"token_url": "https://login.example.net/token"}),
+			(basic.name, oauth),
+		):
+			with self.subTest(values=values), self.assertRaises(frappe.ValidationError):
+				frappe.get_doc(TARGET, name).update(values).save(ignore_permissions=True)
+		frappe.get_doc(TARGET, made.name).update({"token_url": "https://login.example.com/v2"}).save(
+			ignore_permissions=True
+		)
+		self.assertEqual(self.stored(made.name)["secret"], HEADER_VALUE)
+
 
 class ChannelWithTargetTest(IntegrationTestCase):
 	def setUp(self):
