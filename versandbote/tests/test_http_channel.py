@@ -8,7 +8,7 @@ from unittest import mock
 
 import frappe
 
-from versandbote import api
+from versandbote import api, messages
 from versandbote.core import fingerprint, http
 from versandbote.tests import helpers
 from versandbote.tests.helpers import PDF, invoice, store_pdf
@@ -119,6 +119,33 @@ class HttpChannelTest(OnceTestCase):
 		self.assertEqual(dispatch.status, "Unknown")
 		first, second = self.posted
 		self.assertEqual(first["headers"]["Idempotency-Key"], second["headers"]["Idempotency-Key"])
+
+	def test_a_site_that_sends_no_mails_makes_no_request_either_until_a_person_sends_again(self):
+		default = frappe.db.get_default
+
+		def suspended(key, *arguments):
+			return 1 if key == "suspend_email_queue" else default(key, *arguments)
+
+		for held in (
+			mock.patch.object(frappe, "are_emails_muted", return_value=True),
+			mock.patch.object(frappe.db, "get_default", side_effect=suspended),
+		):
+			with self.subTest(held=held.attribute):
+				self.posted.clear()
+				http_rule(title=f"Held by {held.attribute}")
+				document = invoice()
+				store_pdf(document)
+				with held, mock.patch.object(http, "issued_token") as token:
+					self.run_scheduled()
+				dispatch = self.dispatch_of(document)
+				self.assertEqual((dispatch.status, self.posted), ("Failed", []))
+				token.assert_not_called()
+				self.assertEqual(dispatch.error, frappe._(messages.HTTP_PROBLEMS["http_muted"]))
+				api.retry(dispatch.name)
+				self.run_scheduled()
+				self.assertEqual(self.dispatch_of(document).status, "Sent")
+				self.assertEqual(len(self.posted), 1)
+				frappe.db.set_value("Dispatch Rule", dispatch.rule, "disabled", 1)
 
 	def test_a_webhook_carries_the_fields_as_json_and_no_file(self):
 		http_rule(

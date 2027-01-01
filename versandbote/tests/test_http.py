@@ -276,3 +276,4 @@ class AuthenticationTest(HttpTestCase):
 class MessagesTest(TestCase):
 	def test_every_code_has_a_message(self):
 		self.assertEqual(sorted(messages.HTTP_PROBLEMS), sorted(http.CODES))
+		self.assertIn("http_muted", http.CODES)
