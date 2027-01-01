@@ -10,11 +10,18 @@ from frappe import _
 from frappe.model.document import Document
 
 from versandbote import messages
-from versandbote.core.targets import target_problem
+from versandbote.core.targets import leads_elsewhere, target_problem
 
 
 class DispatchTarget(Document):
 	def validate(self) -> None:
 		problem = target_problem(self.as_dict(), bool(self.secret))
+		if not problem and self.keeps_its_secret() and leads_elsewhere(self.get_doc_before_save(), self):
+			problem = "secret_to_enter_again"
 		if problem:
 			frappe.throw(_(messages.TARGET_PROBLEMS[problem]))
+
+	def keeps_its_secret(self) -> bool:
+		"""Whether the secret is the one stored before: Frappe hands a Password field nobody changed over as
+		asterisks, from the desk as well as for a request that leaves the field out."""
+		return bool(self.get_doc_before_save() and self.secret and self.is_dummy_password(self.secret))
