@@ -147,6 +147,7 @@ HTTP_PROBLEMS = {
 	"http_path_invalid": "The path of the request leads out of the base URL or carries a query; nothing was handed over.",
 	"http_one_file": "The request needs exactly one file; nothing was handed over.",
 	"http_file_changed": "The file changed while it was being sent; nothing was handed over.",
+	"http_muted": "This site hands nothing over at the moment: its e-mails are muted, or its e-mail queue is suspended.",
 }
 
 # How a mail to a secret address ended, or why it was not sent; {0} is the reply code of the mail server.

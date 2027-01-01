@@ -16,11 +16,11 @@ from email.utils import formatdate
 import frappe
 from frappe import _
 from frappe.core.utils import html_to_plain_text
-from frappe.utils import cint, strip_html
+from frappe.utils import strip_html
 from frappe.utils.password import get_decrypted_password
 
 from versandbote import messages
-from versandbote.channels.http import failed, file_content
+from versandbote.channels.http import failed, file_content, sends_nothing
 from versandbote.core import fingerprint, smtp
 from versandbote.core.http import NotHandedOver
 
@@ -86,7 +86,7 @@ class SecretEmailChannel:
 
 	def prepared(self, message: dict) -> tuple:
 		"""The open conversation, the two addresses and the mail, complete before anything of it leaves the site."""
-		if frappe.are_emails_muted() or cint(frappe.db.get_default("suspend_email_queue")):
+		if sends_nothing():
 			raise NotHandedOver("mail_muted")
 		account = account_of(message["sender_account"])
 		recipient = get_decrypted_password("Dispatch Target", message["target"], "secret_address")

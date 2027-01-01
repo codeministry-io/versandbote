@@ -464,6 +464,7 @@ The mail server refused the mail with the code {0}; nothing was sent.,Der Mailse
 The connection to the mail server ended before the mail was handed over; nothing was sent.,Die Verbindung zum Mailserver endete vor der Übergabe der Nachricht; es wurde nichts gesendet.
 "The connection to the mail server ended while the mail was handed over, so whether it went out is unknown.","Die Verbindung zum Mailserver endete während der Übergabe der Nachricht, deshalb ist unbekannt, ob sie versendet wurde."
 The file changed while it was being sent; nothing was sent.,Die Datei hat sich während des Versands geändert; es wurde nichts gesendet.
+"This site hands nothing over at the moment: its e-mails are muted, or its e-mail queue is suspended.","Diese Instanz übergibt zurzeit nichts: Ihre E-Mails sind stummgeschaltet, oder ihre E-Mail-Warteschlange ist angehalten."
 "This site sends no e-mails at the moment: they are muted, or its e-mail queue is suspended.","Diese Instanz sendet zurzeit keine E-Mails: Sie sind stummgeschaltet, oder die E-Mail-Warteschlange ist angehalten."
 An account of Frappe Mail cannot send to a secret address; choose an account with a mail server.,Ein Konto von Frappe Mail kann nicht an eine geheime Adresse senden; ein Konto mit Mailserver wählen.
 E-Mail to a Secret Address,E-Mail an eine geheime Adresse

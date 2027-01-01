@@ -51,6 +51,7 @@ CODES = (
 	"http_path_invalid",
 	"http_one_file",
 	"http_file_changed",
+	"http_muted",
 )
 
 

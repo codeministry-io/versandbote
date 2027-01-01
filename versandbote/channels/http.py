@@ -4,12 +4,13 @@ sends has left the site when the request ends, it hands over only once (contract
 not say whether the service has the document is Unknown and never repeated by itself.
 
 Each request carries the header Idempotency-Key, the same for every attempt of a dispatch, so that a service that
-knows the header keeps a repeated document once. The credentials come from the target when the request is made and
-appear in no error, response or record."""
+knows the header keeps a repeated document once. A site that sends no e-mails, because they are muted or its queue is
+suspended, such as a restored copy of a live site, makes no request either. The credentials come from the target when
+the request is made and appear in no error, response or record."""
 
 import frappe
 from frappe import _
-from frappe.utils import strip_html
+from frappe.utils import cint, strip_html
 
 from versandbote import files, messages
 from versandbote.core import fingerprint, http
@@ -17,6 +18,11 @@ from versandbote.core import fingerprint, http
 
 def file_content(name: str) -> bytes:
 	return files.file_content(frappe.get_doc("File", name))
+
+
+def sends_nothing() -> bool:
+	"""Whether the site sends no e-mails at the moment; what leaves it past Frappe's queue stays here then too."""
+	return bool(frappe.are_emails_muted() or cint(frappe.db.get_default("suspend_email_queue")))
 
 
 def failed(text: str) -> dict:
@@ -48,6 +54,8 @@ class HttpChannel:
 
 	def prepared(self, message: dict, secrets: list[str]) -> dict:
 		"""The request of a message, complete before anything of it leaves the site."""
+		if sends_nothing():
+			raise http.NotHandedOver("http_muted")
 		request = message["request"]
 		endpoint = frappe.get_attr("versandbote.api.target_endpoint")(message["target"])
 		secrets += secrets_of(endpoint)
