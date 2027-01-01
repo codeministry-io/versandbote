@@ -619,18 +619,28 @@ def on_file_updated(file, method=None) -> None:
 
 def file_attached(file) -> None:
 	"""A file attached to a document after its event, for each rule with one dispatch per attachment that sends the
-	document. It never fails the upload."""
-	names = frappe.get_all(
-		RULE,
-		filters={
-			"document_type": file.attached_to_doctype,
-			"disabled": 0,
-			"split_attachments": 1,
-			"event": ("in", list(rules.SENDING_BY_ITSELF)),
-		},
-		pluck="name",
-		order_by="name asc",
-	)
+	document. It never fails the upload, not even while the database lacks the columns a new version brings; the
+	savepoint keeps the transaction of the upload usable after a query that failed."""
+	savepoint = f"versandbote_{frappe.generate_hash(length=8)}"
+	frappe.db.savepoint(savepoint)
+	try:
+		names = frappe.get_all(
+			RULE,
+			filters={
+				"document_type": file.attached_to_doctype,
+				"disabled": 0,
+				"split_attachments": 1,
+				"event": ("in", list(rules.SENDING_BY_ITSELF)),
+			},
+			pluck="name",
+			order_by="name asc",
+		)
+	except Exception:
+		frappe.db.rollback(save_point=savepoint)
+		frappe.logger("versandbote").exception(
+			"The rules with one dispatch per attachment could not be read."
+		)
+		return
 	for name in names:
 		savepoint = f"versandbote_{frappe.generate_hash(length=8)}"
 		frappe.db.savepoint(savepoint)
